@@ -1,0 +1,34 @@
+{
+  "name": "hex-farm",
+  "version": "0.10.1",
+  "private": true,
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HEX-FARM/hex-farm.git"
+  },
+  "homepage": "https://github.com/HEX-FARM/hex-farm",
+  "bugs": "https://github.com/HEX-FARM/hex-farm/issues",
+  "description": "HEX-FARM – Druckfarm-Manager (nur überwachen)",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "SIM_ALLE=1 LOGIN_AUS=1 DATEN_DIR=./data-dev DRUCKER_DATEI=./seed/demo-drucker.json node --watch src/server.js",
+    "test": "node --test test/*.test.js",
+    "passwort": "node tools/passwort-hash.js",
+    "vapid": "node tools/vapid-schluessel.js",
+    "notfall": "node tools/zugang-notfall.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.11.1",
+    "dotenv": "^18.0.4",
+    "express": "^4.22.3",
+    "mqtt": "^5.16.0"
+  },
+  "devDependencies": {
+    "aedes": "^0.51.3"
+  }
+}

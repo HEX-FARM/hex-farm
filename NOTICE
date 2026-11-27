@@ -1,0 +1,16 @@
+HEX-FARM
+Copyright 2026 HEX-GROW
+
+Dieses Produkt steht unter der Apache License, Version 2.0 (siehe LICENSE).
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+HEX-FARM ist nicht mit Bambu Lab, Creality, den Projekten Klipper und Moonraker oder anderen Druckerherstellern verbunden. Genannte Marken- und
+Produktnamen gehören ihren Inhabern und dienen nur zur Beschreibung, mit welchen Geräten HEX-FARM zusammenarbeitet.
+HEX-FARM is not affiliated with Bambu Lab, Creality, the Klipper or Moonraker projects or any other printer manufacturer. Product names and
+trademarks belong to their respective owners and are used only to describe compatibility.
+
+Die Meldungstexte der Drucker (Bambu HMS) sind nicht Teil von HEX-FARM; jede Installation legt sie bei Bedarf
+selbst in ihren Datenordner (siehe README).
+
+Die Test-Nachrichten in test/fixtures/bambu folgen im Aufbau den Beispiel-Payloads von ha-bambulab
+(MIT-Lizenz, Copyright (c) 2023 ha-bambulab contributors; Lizenztext in test/fixtures/bambu/README.md).

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>HEX-FARM</title>
+  <!-- Gleiches Motiv wie tools/icons-erzeugen.js: Sechseck-Umkreisradius 0,36 × Kante, „H“ in Einheiten davon -->
+  <rect width="512" height="512" rx="102.4" fill="#1c1c1c"/>
+  <polygon points="256,71.7 415.6,163.8 415.6,348.2 256,440.3 96.4,348.2 96.4,163.8" fill="#c9a227"/>
+  <path d="M178.6 163.8H222.8V237.6H289.2V163.8H333.4V348.2H289.2V274.4H222.8V348.2H178.6Z" fill="#1c1c1c"/>
+</svg>

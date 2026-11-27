@@ -1,0 +1,49 @@
+# HEX-FARM auf einem Raspberry Pi – nur lesend.
+# Wird von deploy/pi/installieren.sh nach /etc/systemd/system/hex-farm.service geschrieben
+# (@NUTZER@, @CODE@, @DATEN@, @NODE@ setzt das Skript ein). install.sh nutzt diese Vorlage NICHT mehr – seine
+# (strenger abgeschottete) Dienst-Datei steht im Installer selbst.
+# Andere Dienste auf dem Rechner haben Vorrang: HEX-FARM bekommt weniger CPU und Festplatte und höchstens
+# 512 MB RAM – die ffmpeg-Prozesse der Kameras zählen mit.
+[Unit]
+Description=HEX-FARM Druckfarm-Überwachung (nur lesend)
+After=network-online.target tailscaled.service
+Wants=network-online.target
+# Startet HEX-FARM wegen eines Konfigurationsfehlers nicht, nach 5 Versuchen in 5 Minuten aufgeben
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=@NUTZER@
+Group=@NUTZER@
+WorkingDirectory=@CODE@
+Environment=NODE_ENV=production
+ExecStart=@NODE@ src/server.js
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=15
+
+# Vorrang für andere Dienste auf dem Pi
+Nice=10
+CPUWeight=50
+CPUQuota=150%
+IOWeight=50
+MemoryHigh=384M
+MemoryMax=512M
+TasksMax=128
+
+# Härtung: schreiben nur in den Datenordner
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=@DATEN@
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

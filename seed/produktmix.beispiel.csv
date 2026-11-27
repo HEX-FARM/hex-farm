@@ -1,0 +1,16 @@
+# HEX-FARM Produktmix – BEISPIEL mit erfundenen Produkten und Zahlen. Zeilen mit # werden ignoriert.
+# Eigene Datei: als produktmix.csv in den Datenordner (DATEN_DIR) legen, dann Katalog → „Produktmix importieren“
+# oder: node seed/import.js [datei.csv]. Wiederholbar: gefüllte Felder überschreiben, leere lassen den Katalog unverändert.
+# Spalten: produkt; sku (ohne SKU keine Stückliste); teil; menge (Teile je Verkaufseinheit); material;
+#   gramm_stueck, stunden_stueck, db_stueck (Deckungsbeitrag €) je Verkaufseinheit; mindestbestand;
+#   stueck_platte, gramm_platte, minuten_platte, platten (Werte je Platte nach dem Slicen);
+#   modelle (leer = alle, sonst z. B. P2S,A1); muster (normalisierter Dateiname zum Erkennen der Drucke); hinweis.
+# Teile-Werte (material … muster) stehen nur in der ERSTEN Zeile eines Teils; weitere Zeilen verknüpfen es nur mit einem Produkt.
+produkt;sku;teil;menge;material;gramm_stueck;stunden_stueck;db_stueck;mindestbestand;stueck_platte;gramm_platte;minuten_platte;platten;modelle;muster;hinweis
+Werkzeughalter;BSP-HALTER-1;Werkzeughalter;1;PLA;85;2,5;4,50;5;2;170;300;1;;werkzeughalter;Beispiel: zwei Halter je Platte
+Werkzeughalter 3er-Set;BSP-HALTER-3;Werkzeughalter;3;;;;;;;;;;;;
+Kabelclip 10er-Satz;BSP-CLIP-10;Kabelclip 10er-Satz;1;PETG;40;1,2;2,80;10;1;;;1;;kabelclip;
+Pflanzschild 5er-Satz;;Pflanzschild 5er-Satz;1;PLA;25;0,8;1,90;;1;;;1;P2S,A1;;ohne SKU: nur Teil und Druckdatei, keine Stückliste; ohne Muster: Muster im Katalog nachtragen
+Regalbox groß;BSP-BOX-L;Regalbox groß;1;PETG;420;9;8,20;2;1;;;1;;regalbox l;
+Regalbox groß + Deckel;BSP-BOX-LD;Regalbox groß;1;;;;;;;;;;;;
+Regalbox groß + Deckel;BSP-BOX-LD;Deckel Regalbox;1;PETG;110;2,5;2,10;;2;;;1;;;

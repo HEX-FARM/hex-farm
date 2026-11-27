@@ -1,0 +1,257 @@
+// Verfremdeter Ablauf nach einem Mitschnitt Ender-5 Max (Creality OS), Port 9999, gekürzt – Zeiten, Zähler, Namen und Prüfsumme geändert
+// +0:00 Vollstand (state 4) · +4:52 Start Teil1 · Bett abtasten · +43:19 fertig (state 2)
+// +44:26 Start, nach 4 s abgebrochen · +44:40 Start, Abbruch während des Abtastens (state 0 ab +50:49), state 4 bei +56:30
+{"t":0,"msg":{"TotalLayer":0,"accelToDecelLimits":5000,"accelerationLimits":100000,"aiDetection":0,"aiFirstFloor":0,"aiPausePrint":0,"aiSw":0,"autoLevelResult":"","autohome":"X:0 Y:0 Z:0","auxiliaryFanPct":0,"bedTemp0":"80.310000","bedTemp1":"0.000000","bedTemp2":"0.000000","bedTempAutoPid":0,"boxTemp":0,"caseFanPct":0,"connect":1,"cornerVelocityLimits":5,"curFeedratePct":100,"curFlowratePct":100,"curPosition":"X:0.00 Y:0.00 Z:0.00","dProgress":0,"deviceState":0,"enableSelfTest":1,"err":{"errcode":0,"key":0},"fan":0,"fanAuxiliary":0,"fanCase":0,"hostname":"Ender-5 Max-A1B2","layer":0,"lightSw":1,"materialDetect":0,"materialStatus":1,"maxBedTemp":100,"maxNozzleTemp":300,"model":"F004","modelFanPct":0,"modelVersion":"printer hw ver:;printer sw ver:;DWIN hw ver:F004;DWIN sw ver:V1.2.0.24;","nozzleMoveSnapshot":0,"nozzleTemp":"36.590000","nozzleTempAutoPid":0,"powerLoss":0,"pressureAdvance":"0.040000","printFileName":"","printId":"","printJobTime":0,"printLeftTime":0,"printProgress":0,"printStartTime":0,"realTimeFlow":"0.000000","realTimeSpeed":"0.000000","repoPlrStatus":0,"smoothTime":"0.040000","state":4,"targetBedTemp0":80,"targetBedTemp1":0,"targetBedTemp2":0,"targetNozzleTemp":0,"tfCard":1,"upgradeStatus":0,"usedMaterialLength":0,"velocityLimits":1000,"video":0,"video1":0,"videoElapse":0,"videoElapseFrame":0,"videoElapseInterval":0,"withSelfTest":0}}
+{"t":77000,"msg":{"nozzleTemp":"37.150000","deviceState":10}}
+{"t":83000,"msg":{"nozzleTemp":"43.010000","bedTemp0":"80.140000","materialStatus":0}}
+{"t":174000,"msg":{"deviceState":0}}
+{"t":292000,"msg":{"nozzleTemp":"151.970000","bedTemp0":"80.070000","state":0}}
+{"t":292000,"msg":{"videoElapse":1,"videoElapseFrame":15,"videoElapseInterval":1}}
+{"t":292000,"msg":{"printStartTime":1772442292,"printFileName":"/usr/data/printer_data/gcodes/Teil1.stl_PETG_28m24s.gcode"}}
+{"t":292000,"msg":{"totalJob":12,"totalUsageTime":147965,"totalUsageMaterial":298054,"historyList":[{"id":1772442292,"filename":"/usr/data/printer_data/gcodes/Teil1.stl_PETG_28m24s.gcode","size":1000000,"ctime":1772442286,"starttime":1772442292,"startway":11,"usagetime":0,"usagematerial":0.0,"printfinish":0,"thumbnail":"/usr/data//creality/userdata/history/humbnail/1772442292.png","filemd5":"0123456789abcdef0123456789abcdef"}]}}
+{"t":292000,"msg":{"totalJob":12,"totalUsageTime":147965,"totalUsageMaterial":298054,"historyList":[{"id":1772442292,"filename":"/usr/data/printer_data/gcodes/Teil1.stl_PETG_28m24s.gcode","size":1000000,"ctime":1772442286,"starttime":1772442292,"startway":11,"usagetime":0,"usagematerial":0.0,"printfinish":0,"thumbnail":"/usr/data//creality/userdata/history/humbnail/1772442292.png","filemd5":"0123456789abcdef0123456789abcdef"}]}}
+{"t":292000,"msg":{"nozzleTemp":"151.800000","deviceState":1}}
+{"t":292000,"msg":{"state":1}}
+{"t":292000,"msg":{"nozzleTemp":"151.620000","withSelfTest":5}}
+{"t":299000,"msg":{"nozzleTemp":"147.540000","bedTemp0":"80.020000","autohome":"X:1 Y:1 Z:1"}}
+{"t":326000,"msg":{"nozzleTemp":"124.670000","curPosition":"X:2.58 Y:400.00 Z:0.00"}}
+{"t":389000,"msg":{"cornerVelocityLimits":100}}
+{"t":423000,"msg":{"nozzleTemp":"181.890000","curPosition":"X:0.00 Y:0.00 Z:0.00"}}
+{"t":453000,"msg":{"nozzleTemp":"180.140000","curPosition":"X:-0.12 Y:60.94 Z:-0.97"}}
+{"t":457000,"msg":{"nozzleTemp":"180.120000","bedTemp0":"80.070000","curPosition":"X:-0.12 Y:100.00 Z:-0.50","fan":1,"fanCase":1,"targetNozzleTemp":140,"modelFanPct":100,"caseFanPct":100}}
+{"t":500000,"msg":{"nozzleTemp":"139.130000","bedTemp0":"80.180000","curPosition":"X:0.00 Y:0.00 Z:0.00","fan":0,"fanCase":0,"modelFanPct":0,"caseFanPct":0}}
+{"t":530000,"msg":{"nozzleTemp":"140.310000","bedTemp0":"80.150000","curPosition":"X:206.12 Y:194.98 Z:4.00"}}
+{"t":565000,"msg":{"curPosition":"X:395.00 Y:392.44 Z:3.00"}}
+{"t":596000,"msg":{"autoLevelResult":"6:-0.91"}}
+{"t":626000,"msg":{"autoLevelResult":"14:-0.67"}}
+{"t":658000,"msg":{"autoLevelResult":"23:-0.51"}}
+{"t":690000,"msg":{"autoLevelResult":"31:-0.34"}}
+{"t":720000,"msg":{"nozzleTemp":"140.030000","bedTemp0":"80.160000","curPosition":"X:394.97 Y:281.20 Z:1.09"}}
+{"t":752000,"msg":{"autoLevelResult":"49:-0.64"}}
+{"t":782000,"msg":{"autoLevelResult":"57:-0.85"}}
+{"t":813000,"msg":{"nozzleTemp":"140.150000","curPosition":"X:200.00 Y:200.00 Z:0.98"}}
+{"t":815000,"msg":{"nozzleTemp":"140.080000","bedTemp0":"80.060000","curPosition":"X:200.00 Y:200.00 Z:10.00","targetNozzleTemp":0,"targetBedTemp0":0}}
+{"t":815000,"msg":{"withSelfTest":100}}
+{"t":818000,"msg":{"nozzleTemp":"139.900000","bedTemp0":"80.100000","TotalLayer":20}}
+{"t":818000,"msg":{"nozzleTemp":"139.850000","printLeftTime":1704,"realTimeSpeed":"83.330000","targetNozzleTemp":240,"targetBedTemp0":80}}
+{"t":863000,"msg":{"nozzleTemp":"241.550000","bedTemp0":"79.970000","usedMaterialLength":7,"realTimeSpeed":"25.000000","curPosition":"X:0.00 Y:0.00 Z:0.00"}}
+{"t":871000,"msg":{"nozzleTemp":"242.290000","bedTemp0":"80.060000","usedMaterialLength":16,"curPosition":"X:-0.60 Y:156.83 Z:-0.14","layer":1}}
+{"t":893000,"msg":{"curPosition":"X:201.44 Y:182.42 Z:0.34"}}
+{"t":893000,"msg":{"nozzleTemp":"240.130000","bedTemp0":"80.260000","printProgress":1,"printLeftTime":1673,"usedMaterialLength":31,"realTimeSpeed":"60.000000","curPosition":"X:200.89 Y:189.16 Z:0.35"}}
+{"t":921000,"msg":{"nozzleTemp":"239.790000","printProgress":2,"printJobTime":59,"curPosition":"X:205.56 Y:134.12 Z:0.22"}}
+{"t":923000,"msg":{"nozzleTemp":"239.960000","curPosition":"X:205.60 Y:140.84 Z:0.23"}}
+{"t":949000,"msg":{"printProgress":3,"printJobTime":87,"usedMaterialLength":103,"curPosition":"X:211.30 Y:138.69 Z:0.23"}}
+{"t":953000,"msg":{"nozzleTemp":"240.010000","usedMaterialLength":108,"curPosition":"X:214.85 Y:145.37 Z:0.23"}}
+{"t":983000,"msg":{"nozzleTemp":"239.880000","bedTemp0":"80.040000","curPosition":"X:189.69 Y:154.95 Z:0.27"}}
+{"t":988000,"msg":{"nozzleTemp":"240.050000","bedTemp0":"80.000000","printProgress":4,"printLeftTime":1578,"curPosition":"X:185.23 Y:166.98 Z:0.30"}}
+{"t":1005000,"msg":{"nozzleTemp":"239.900000","printProgress":5,"usedMaterialLength":173,"curPosition":"X:185.46 Y:182.03 Z:0.34"}}
+{"t":1013000,"msg":{"bedTemp0":"79.980000","realTimeSpeed":"500.000000","curPosition":"X:190.19 Y:201.11 Z:0.37"}}
+{"t":1029000,"msg":{"nozzleTemp":"239.810000","bedTemp0":"80.370000","printProgress":6,"printJobTime":167,"realTimeSpeed":"80.000000","curPosition":"X:223.80 Y:173.15 Z:0.28"}}
+{"t":1043000,"msg":{"bedTemp0":"80.040000","curPosition":"X:208.43 Y:128.39 Z:0.19"}}
+{"t":1046000,"msg":{"bedTemp0":"80.000000","printLeftTime":1520,"usedMaterialLength":217,"realTimeSpeed":"165.750000","curPosition":"X:224.18 Y:123.91 Z:0.15","fan":1,"fanCase":1,"targetNozzleTemp":235,"targetBedTemp0":75,"layer":2,"modelFanPct":10,"caseFanPct":10}}
+{"t":1049000,"msg":{"nozzleTemp":"239.690000","printProgress":7,"usedMaterialLength":220,"realTimeSpeed":"165.750000","curPosition":"X:194.10 Y:171.97 Z:0.53"}}
+{"t":1065000,"msg":{"nozzleTemp":"233.830000","bedTemp0":"79.850000","printProgress":8,"usedMaterialLength":238,"curPosition":"X:212.57 Y:123.22 Z:0.36"}}
+{"t":1073000,"msg":{"nozzleTemp":"234.030000","printJobTime":210,"curPosition":"X:217.74 Y:160.22 Z:0.46"}}
+{"t":1090000,"msg":{"nozzleTemp":"235.160000","bedTemp0":"78.320000","printProgress":9,"usedMaterialLength":287,"realTimeSpeed":"30.000000","curPosition":"X:201.22 Y:191.87 Z:0.56"}}
+{"t":1100000,"msg":{"nozzleTemp":"235.270000","bedTemp0":"77.860000","printProgress":10,"usedMaterialLength":310,"realTimeSpeed":"163.660000","realTimeFlow":"3.490000","curPosition":"X:204.73 Y:124.68 Z:0.38"}}
+{"t":1103000,"msg":{"nozzleTemp":"234.660000","bedTemp0":"77.770000","usedMaterialLength":319,"curPosition":"X:182.21 Y:133.16 Z:0.42"}}
+{"t":1107000,"msg":{"nozzleTemp":"234.870000","bedTemp0":"77.650000","printProgress":11,"curPosition":"X:190.86 Y:109.38 Z:0.30"}}
+{"t":1123000,"msg":{"nozzleTemp":"234.640000","bedTemp0":"76.600000","printProgress":12,"realTimeSpeed":"200.000000","curPosition":"X:192.89 Y:153.96 Z:0.47"}}
+{"t":1131000,"msg":{"nozzleTemp":"235.110000","printProgress":13,"usedMaterialLength":401,"curPosition":"X:194.02 Y:182.45 Z:0.54"}}
+{"t":1133000,"msg":{"cornerVelocityLimits":10}}
+{"t":1139000,"msg":{"nozzleTemp":"234.470000","printProgress":14,"printJobTime":277,"curPosition":"X:212.71 Y:190.64 Z:0.55"}}
+{"t":1141000,"msg":{"nozzleTemp":"234.950000","bedTemp0":"76.140000","realTimeSpeed":"153.530000","curPosition":"X:223.62 Y:171.88 Z:0.48","layer":3}}
+{"t":1163000,"msg":{"accelerationLimits":1500,"cornerVelocityLimits":8}}
+{"t":1166000,"msg":{"nozzleTemp":"234.730000","printProgress":15,"printLeftTime":1400,"usedMaterialLength":454,"realTimeSpeed":"165.750000","curPosition":"X:192.36 Y:129.49 Z:0.60"}}
+{"t":1183000,"msg":{"nozzleTemp":"235.480000","bedTemp0":"75.000000","printProgress":16,"printLeftTime":1383,"realTimeSpeed":"25.000000","curPosition":"X:208.95 Y:128.87 Z:0.59","modelFanPct":90,"caseFanPct":90}}
+{"t":1193000,"msg":{"nozzleTemp":"234.650000","bedTemp0":"74.810000","curPosition":"X:212.99 Y:141.14 Z:0.63"}}
+{"t":1205000,"msg":{"nozzleTemp":"234.770000","printProgress":17,"printLeftTime":1361,"curPosition":"X:203.69 Y:139.53 Z:0.63"}}
+{"t":1223000,"msg":{"nozzleTemp":"234.770000","printJobTime":360,"curPosition":"X:193.62 Y:136.31 Z:0.63"}}
+{"t":1240000,"msg":{"bedTemp0":"74.720000","printProgress":18,"usedMaterialLength":537,"realTimeFlow":"6.260000","curPosition":"X:176.50 Y:130.94 Z:0.60"}}
+{"t":1253000,"msg":{"usedMaterialLength":585,"curPosition":"X:190.33 Y:153.42 Z:0.67"}}
+{"t":1261000,"msg":{"nozzleTemp":"235.040000","printProgress":19,"usedMaterialLength":608,"curPosition":"X:215.11 Y:185.14 Z:0.73"}}
+{"t":1263000,"msg":{"nozzleTemp":"235.250000","printProgress":20,"realTimeSpeed":"500.000000","curPosition":"X:211.95 Y:190.53 Z:0.82"}}
+{"t":1272000,"msg":{"nozzleTemp":"235.580000","bedTemp0":"74.810000","printProgress":21,"printJobTime":410,"usedMaterialLength":632,"curPosition":"X:180.31 Y:179.76 Z:0.74"}}
+{"t":1283000,"msg":{"nozzleTemp":"234.540000","bedTemp0":"74.590000","printJobTime":420,"curPosition":"X:220.40 Y:170.05 Z:0.68"}}
+{"t":1313000,"msg":{"nozzleTemp":"234.960000","bedTemp0":"74.370000","curPosition":"X:186.06 Y:175.01 Z:0.72"}}
+{"t":1313000,"msg":{"nozzleTemp":"234.950000","bedTemp0":"74.330000","printProgress":22,"curPosition":"X:186.43 Y:172.94 Z:0.72"}}
+{"t":1326000,"msg":{"bedTemp0":"74.100000","usedMaterialLength":667,"realTimeSpeed":"153.530000","curPosition":"X:199.42 Y:172.53 Z:0.71","layer":4}}
+{"t":1338000,"msg":{"nozzleTemp":"235.580000","printProgress":23,"printLeftTime":1228,"usedMaterialLength":698,"realTimeSpeed":"165.750000","realTimeFlow":"7.050000","curPosition":"X:224.57 Y:192.99 Z:0.93"}}
+{"t":1343000,"msg":{"nozzleTemp":"235.320000","bedTemp0":"74.380000","usedMaterialLength":708,"curPosition":"X:203.22 Y:191.90 Z:0.96"}}
+{"t":1362000,"msg":{"bedTemp0":"74.650000","printProgress":24,"printLeftTime":1204,"usedMaterialLength":774,"curPosition":"X:204.53 Y:170.48 Z:0.90"}}
+{"t":1373000,"msg":{"bedTemp0":"75.010000","usedMaterialLength":818,"curPosition":"X:219.04 Y:141.01 Z:0.82"}}
+{"t":1399000,"msg":{"nozzleTemp":"235.320000","printProgress":25,"usedMaterialLength":911,"realTimeSpeed":"200.000000","curPosition":"X:177.33 Y:130.90 Z:0.81"}}
+{"t":1401000,"msg":{"nozzleTemp":"235.130000","printProgress":26,"printLeftTime":1165,"realTimeSpeed":"500.000000","curPosition":"X:191.68 Y:128.59 Z:0.92"}}
+{"t":1403000,"msg":{"cornerVelocityLimits":8}}
+{"t":1403000,"msg":{"nozzleTemp":"235.030000","printLeftTime":1163,"realTimeSpeed":"500.000000","curPosition":"X:213.41 Y:196.70 Z:1.32","layer":5}}
+{"t":1411000,"msg":{"nozzleTemp":"235.550000","printProgress":27,"usedMaterialLength":932,"curPosition":"X:230.37 Y:182.13 Z:1.10"}}
+{"t":1433000,"msg":{"nozzleTemp":"234.620000","bedTemp0":"75.050000","printJobTime":570,"usedMaterialLength":998,"curPosition":"X:209.07 Y:132.25 Z:1.01"}}
+{"t":1436000,"msg":{"nozzleTemp":"234.680000","bedTemp0":"75.170000","printProgress":28,"usedMaterialLength":1009,"realTimeFlow":"9.830000","curPosition":"X:207.41 Y:138.59 Z:1.02"}}
+{"t":1463000,"msg":{"printJobTime":600,"usedMaterialLength":1111,"curPosition":"X:205.41 Y:172.92 Z:1.11"}}
+{"t":1474000,"msg":{"nozzleTemp":"234.810000","bedTemp0":"75.350000","printProgress":29,"printLeftTime":1092,"usedMaterialLength":1152,"curPosition":"X:185.90 Y:187.07 Z:1.16"}}
+{"t":1477000,"msg":{"nozzleTemp":"235.000000","printProgress":30,"printLeftTime":1089,"curPosition":"X:190.90 Y:204.36 Z:1.17"}}
+{"t":1479000,"msg":{"nozzleTemp":"235.200000","bedTemp0":"75.180000","printLeftTime":1087,"realTimeSpeed":"30.000000","curPosition":"X:215.99 Y:108.75 Z:0.90","layer":6}}
+{"t":1489000,"msg":{"nozzleTemp":"235.260000","bedTemp0":"74.980000","printProgress":31,"usedMaterialLength":1183,"curPosition":"X:193.35 Y:123.11 Z:1.17"}}
+{"t":1493000,"msg":{"nozzleTemp":"235.090000","printJobTime":630,"usedMaterialLength":1191,"curPosition":"X:188.81 Y:156.88 Z:1.28"}}
+{"t":1512000,"msg":{"nozzleTemp":"234.830000","bedTemp0":"75.170000","printProgress":32,"printJobTime":650,"usedMaterialLength":1254,"curPosition":"X:217.69 Y:161.60 Z:1.26"}}
+{"t":1523000,"msg":{"nozzleTemp":"234.920000","usedMaterialLength":1295,"curPosition":"X:200.79 Y:163.00 Z:1.29"}}
+{"t":1552000,"msg":{"bedTemp0":"75.080000","printProgress":33,"usedMaterialLength":1400,"realTimeSpeed":"30.000000","realTimeFlow":"6.470000","curPosition":"X:190.93 Y:117.30 Z:1.14"}}
+{"t":1553000,"msg":{"cornerVelocityLimits":8}}
+{"t":1554000,"msg":{"nozzleTemp":"235.080000","bedTemp0":"75.040000","printProgress":34,"usedMaterialLength":1401,"realTimeSpeed":"500.000000","curPosition":"X:191.68 Y:128.59 Z:1.26"}}
+{"t":1556000,"msg":{"nozzleTemp":"234.960000","bedTemp0":"74.990000","realTimeSpeed":"500.000000","curPosition":"X:216.69 Y:204.56 Z:1.41","layer":7}}
+{"t":1562000,"msg":{"nozzleTemp":"235.580000","printProgress":35,"realTimeFlow":"6.800000","curPosition":"X:175.75 Y:131.57 Z:1.41"}}
+{"t":1580000,"msg":{"printProgress":36,"printLeftTime":986,"usedMaterialLength":1464,"curPosition":"X:201.74 Y:133.96 Z:1.42"}}
+{"t":1583000,"msg":{"nozzleTemp":"235.060000","printJobTime":720,"curPosition":"X:190.77 Y:131.57 Z:1.41"}}
+{"t":1588000,"msg":{"nozzleTemp":"234.880000","bedTemp0":"75.180000","printProgress":37,"printJobTime":725,"realTimeSpeed":"500.000000","realTimeFlow":"4.080000","curPosition":"X:183.88 Y:141.85 Z:1.44"}}
+{"t":1600000,"msg":{"nozzleTemp":"234.910000","bedTemp0":"75.090000","printProgress":38,"realTimeSpeed":"198.210000","realTimeFlow":"7.460000","curPosition":"X:186.80 Y:170.62 Z:1.51"}}
+{"t":1605000,"msg":{"nozzleTemp":"235.010000","bedTemp0":"74.870000","printProgress":39,"printJobTime":742,"usedMaterialLength":1528,"curPosition":"X:204.44 Y:187.70 Z:1.55"}}
+{"t":1605000,"msg":{"nozzleTemp":"235.030000","printLeftTime":961,"usedMaterialLength":1529,"curPosition":"X:194.36 Y:190.26 Z:1.56","layer":8,"modelFanPct":16,"caseFanPct":16}}
+{"t":1613000,"msg":{"nozzleTemp":"235.120000","bedTemp0":"74.900000","printJobTime":750,"usedMaterialLength":1549,"curPosition":"X:227.28 Y:187.49 Z:1.72"}}
+{"t":1623000,"msg":{"bedTemp0":"75.170000","printProgress":40,"usedMaterialLength":1574,"curPosition":"X:191.12 Y:134.44 Z:1.64"}}
+{"t":1628000,"msg":{"nozzleTemp":"234.830000","printProgress":41,"realTimeSpeed":"109.150000","realTimeFlow":"3.780000","curPosition":"X:205.81 Y:173.03 Z:1.71"}}
+{"t":1631000,"msg":{"printProgress":42,"realTimeSpeed":"132.690000"}}
+{"t":1635000,"msg":{"bedTemp0":"75.140000","printProgress":43,"usedMaterialLength":1596,"realTimeSpeed":"165.870000","curPosition":"X:198.63 Y:135.29 Z:1.63"}}
+{"t":1638000,"msg":{"nozzleTemp":"234.940000","printProgress":44,"usedMaterialLength":1601,"realTimeSpeed":"153.530000","realTimeFlow":"4.550000","curPosition":"X:198.64 Y:172.08 Z:1.71"}}
+{"t":1643000,"msg":{"usedMaterialLength":1612,"curPosition":"X:188.18 Y:141.68 Z:1.65"}}
+{"t":1643000,"msg":{"printProgress":45,"usedMaterialLength":1613,"realTimeSpeed":"163.580000","curPosition":"X:187.03 Y:137.97 Z:1.64"}}
+{"t":1648000,"msg":{"nozzleTemp":"235.070000","printProgress":46,"printLeftTime":918,"usedMaterialLength":1623,"realTimeSpeed":"163.580000","curPosition":"X:217.97 Y:171.70 Z:1.69"}}
+{"t":1650000,"msg":{"nozzleTemp":"234.970000","realTimeSpeed":"500.000000","curPosition":"X:216.99 Y:181.94 Z:1.72","layer":9,"modelFanPct":30,"caseFanPct":30}}
+{"t":1667000,"msg":{"printProgress":47,"printLeftTime":899,"usedMaterialLength":1669,"realTimeSpeed":"153.530000","curPosition":"X:194.05 Y:191.90 Z:1.96"}}
+{"t":1673000,"msg":{"nozzleTemp":"234.890000","curPosition":"X:202.02 Y:147.54 Z:1.85"}}
+{"t":1675000,"msg":{"nozzleTemp":"235.060000","printProgress":48,"usedMaterialLength":1687,"curPosition":"X:195.05 Y:180.22 Z:1.94"}}
+{"t":1675000,"msg":{"nozzleTemp":"235.050000","printJobTime":813,"curPosition":"X:212.33 Y:195.64 Z:2.35","layer":10}}
+{"t":1694000,"msg":{"nozzleTemp":"234.820000","bedTemp0":"75.040000","printProgress":49,"printLeftTime":872,"curPosition":"X:179.98 Y:127.96 Z:1.99"}}
+{"t":1700000,"msg":{"nozzleTemp":"234.940000","printLeftTime":866,"realTimeSpeed":"500.000000","curPosition":"X:202.57 Y:186.95 Z:2.15","layer":11}}
+{"t":1701000,"msg":{"nozzleTemp":"234.920000","bedTemp0":"75.060000","printProgress":50,"printJobTime":838,"usedMaterialLength":1749,"realTimeSpeed":"153.530000","curPosition":"X:217.71 Y:194.09 Z:2.14"}}
+{"t":1703000,"msg":{"curPosition":"X:192.43 Y:132.66 Z:2.22"}}
+{"t":1720000,"msg":{"nozzleTemp":"234.730000","printProgress":51,"printLeftTime":846,"usedMaterialLength":1797,"curPosition":"X:190.81 Y:147.76 Z:2.26"}}
+{"t":1725000,"msg":{"nozzleTemp":"234.990000","bedTemp0":"74.900000","usedMaterialLength":1807,"realTimeSpeed":"30.000000","curPosition":"X:227.25 Y:136.03 Z:2.28","layer":12}}
+{"t":1733000,"msg":{"nozzleTemp":"235.110000","printProgress":52,"printJobTime":870,"usedMaterialLength":1828,"curPosition":"X:217.00 Y:205.28 Z:2.55"}}
+{"t":1733000,"msg":{"nozzleTemp":"235.120000","curPosition":"X:212.55 Y:191.55 Z:2.55"}}
+{"t":1746000,"msg":{"nozzleTemp":"235.040000","bedTemp0":"74.720000","printProgress":53,"printJobTime":884,"usedMaterialLength":1861,"curPosition":"X:217.27 Y:141.94 Z:2.42"}}
+{"t":1749000,"msg":{"bedTemp0":"74.730000","realTimeSpeed":"500.000000","curPosition":"X:198.58 Y:190.34 Z:2.56","layer":13,"modelFanPct":29,"caseFanPct":29}}
+{"t":1763000,"msg":{"printJobTime":900,"usedMaterialLength":1901,"curPosition":"X:188.78 Y:156.84 Z:2.68"}}
+{"t":1766000,"msg":{"printProgress":54,"usedMaterialLength":1909,"curPosition":"X:187.69 Y:205.73 Z:2.77"}}
+{"t":1773000,"msg":{"nozzleTemp":"235.070000","bedTemp0":"74.950000","printProgress":55,"printJobTime":911,"realTimeSpeed":"500.000000","curPosition":"X:214.60 Y:183.28 Z:2.73"}}
+{"t":1776000,"msg":{"nozzleTemp":"235.070000","printLeftTime":790,"usedMaterialLength":1928,"realTimeSpeed":"30.000000","curPosition":"X:194.38 Y:154.86 Z:2.67","layer":14,"modelFanPct":10,"caseFanPct":10}}
+{"t":1793000,"msg":{"printProgress":56,"usedMaterialLength":1970,"curPosition":"X:189.12 Y:206.90 Z:2.97"}}
+{"t":1793000,"msg":{"nozzleTemp":"234.860000","bedTemp0":"75.070000","printLeftTime":773,"curPosition":"X:174.17 Y:181.90 Z:2.94"}}
+{"t":1823000,"msg":{"nozzleTemp":"235.030000","printJobTime":960,"curPosition":"X:192.92 Y:177.11 Z:2.93"}}
+{"t":1834000,"msg":{"nozzleTemp":"235.010000","printProgress":57,"usedMaterialLength":2031,"realTimeFlow":"3.440000","curPosition":"X:200.99 Y:176.75 Z:2.92"}}
+{"t":1853000,"msg":{"nozzleTemp":"235.040000","curPosition":"X:209.30 Y:162.10 Z:2.88"}}
+{"t":1875000,"msg":{"nozzleTemp":"235.090000","printProgress":58,"usedMaterialLength":2090,"curPosition":"X:195.06 Y:152.28 Z:2.86"}}
+{"t":1883000,"msg":{"nozzleTemp":"234.980000","bedTemp0":"74.920000","usedMaterialLength":2102,"curPosition":"X:198.67 Y:150.35 Z:2.86"}}
+{"t":1913000,"msg":{"nozzleTemp":"234.890000","curPosition":"X:202.38 Y:124.56 Z:2.78"}}
+{"t":1932000,"msg":{"nozzleTemp":"235.270000","bedTemp0":"74.900000","printLeftTime":634,"usedMaterialLength":2173,"realTimeSpeed":"30.000000","curPosition":"X:222.06 Y:126.89 Z:2.77","layer":15}}
+{"t":1936000,"msg":{"nozzleTemp":"235.000000","bedTemp0":"74.980000","printProgress":59,"usedMaterialLength":2184,"realTimeFlow":"7.150000","curPosition":"X:229.68 Y:181.71 Z:3.10"}}
+{"t":1943000,"msg":{"nozzleTemp":"235.200000","printJobTime":1080,"usedMaterialLength":2201,"curPosition":"X:200.84 Y:123.21 Z:2.97"}}
+{"t":1953000,"msg":{"nozzleTemp":"235.460000","printProgress":60,"printLeftTime":613,"usedMaterialLength":2224,"realTimeSpeed":"166.130000","curPosition":"X:204.48 Y:186.75 Z:3.15"}}
+{"t":1966000,"msg":{"nozzleTemp":"234.850000","printProgress":61,"printJobTime":1104,"realTimeSpeed":"153.530000","curPosition":"X:183.78 Y:171.42 Z:3.12"}}
+{"t":1972000,"msg":{"printProgress":62,"printJobTime":1110,"usedMaterialLength":2276,"curPosition":"X:223.25 Y:121.28 Z:2.94"}}
+{"t":1973000,"msg":{"nozzleTemp":"234.860000","usedMaterialLength":2277,"curPosition":"X:207.66 Y:123.88 Z:2.97"}}
+{"t":1985000,"msg":{"nozzleTemp":"235.010000","printProgress":63,"printJobTime":1122,"realTimeSpeed":"500.000000","curPosition":"X:195.24 Y:148.58 Z:3.06"}}
+{"t":1987000,"msg":{"nozzleTemp":"234.880000","realTimeSpeed":"30.000000","curPosition":"X:223.53 Y:136.30 Z:3.01","layer":16}}
+{"t":2003000,"msg":{"accelerationLimits":12000,"cornerVelocityLimits":10}}
+{"t":2003000,"msg":{"printProgress":64,"printJobTime":1141,"usedMaterialLength":2360,"realTimeSpeed":"37.500000","curPosition":"X:209.19 Y:182.68 Z:3.33","modelFanPct":90,"caseFanPct":90}}
+{"t":2033000,"msg":{"nozzleTemp":"234.940000","bedTemp0":"75.160000","printJobTime":1170,"curPosition":"X:190.50 Y:145.08 Z:3.25"}}
+{"t":2035000,"msg":{"nozzleTemp":"235.280000","bedTemp0":"75.060000","printProgress":65,"printLeftTime":531,"curPosition":"X:185.43 Y:141.02 Z:3.24"}}
+{"t":2038000,"msg":{"printProgress":66,"printLeftTime":528,"realTimeSpeed":"37.500000","curPosition":"X:204.68 Y:128.40 Z:3.19","modelFanPct":90,"caseFanPct":90}}
+{"t":2063000,"msg":{"bedTemp0":"75.230000","usedMaterialLength":2465,"curPosition":"X:186.78 Y:117.51 Z:3.15"}}
+{"t":2093000,"msg":{"nozzleTemp":"235.000000","bedTemp0":"75.140000","printJobTime":1230,"curPosition":"X:214.57 Y:158.04 Z:3.26"}}
+{"t":2101000,"msg":{"nozzleTemp":"235.060000","printProgress":67,"printLeftTime":465,"realTimeSpeed":"30.000000","curPosition":"X:218.00 Y:144.77 Z:3.23"}}
+{"t":2113000,"msg":{"nozzleTemp":"235.230000","bedTemp0":"74.820000","printProgress":68,"usedMaterialLength":2559,"curPosition":"X:191.81 Y:170.50 Z:3.31"}}
+{"t":2123000,"msg":{"usedMaterialLength":2571,"curPosition":"X:220.82 Y:195.29 Z:3.33"}}
+{"t":2130000,"msg":{"nozzleTemp":"234.610000","bedTemp0":"74.680000","printProgress":69,"curPosition":"X:226.61 Y:182.54 Z:3.30"}}
+{"t":2153000,"msg":{"usedMaterialLength":2615,"curPosition":"X:194.17 Y:180.86 Z:3.33"}}
+{"t":2154000,"msg":{"nozzleTemp":"235.140000","bedTemp0":"74.340000","realTimeSpeed":"30.000000","realTimeFlow":"2.220000","curPosition":"X:201.16 Y:189.65 Z:3.35","layer":17}}
+{"t":2171000,"msg":{"nozzleTemp":"235.440000","printProgress":70,"printLeftTime":395,"usedMaterialLength":2658,"curPosition":"X:188.69 Y:206.90 Z:3.56"}}
+{"t":2183000,"msg":{"nozzleTemp":"235.230000","usedMaterialLength":2699,"curPosition":"X:205.64 Y:126.67 Z:3.39"}}
+{"t":2208000,"msg":{"nozzleTemp":"234.980000","bedTemp0":"74.980000","printProgress":71,"printJobTime":1346,"usedMaterialLength":2798,"curPosition":"X:198.47 Y:162.78 Z:3.48"}}
+{"t":2213000,"msg":{"curPosition":"X:215.51 Y:200.12 Z:3.54"}}
+{"t":2227000,"msg":{"nozzleTemp":"235.130000","printProgress":72,"realTimeSpeed":"500.000000","curPosition":"X:177.51 Y:185.01 Z:3.54"}}
+{"t":2229000,"msg":{"nozzleTemp":"235.110000","printProgress":73,"realTimeSpeed":"200.000000","curPosition":"X:193.10 Y:201.56 Z:3.95"}}
+{"t":2230000,"msg":{"printLeftTime":336,"curPosition":"X:216.02 Y:108.79 Z:3.31","layer":18}}
+{"t":2243000,"msg":{"nozzleTemp":"235.250000","bedTemp0":"74.910000","printJobTime":1380,"curPosition":"X:184.62 Y:169.07 Z:3.70"}}
+{"t":2243000,"msg":{"nozzleTemp":"235.180000","printProgress":74,"printLeftTime":323,"usedMaterialLength":2882,"curPosition":"X:185.61 Y:149.70 Z:3.66"}}
+{"t":2264000,"msg":{"nozzleTemp":"234.780000","printProgress":75,"usedMaterialLength":2931,"realTimeSpeed":"500.000000","curPosition":"X:188.31 Y:121.66 Z:3.57"}}
+{"t":2272000,"msg":{"nozzleTemp":"235.000000","printProgress":76,"printLeftTime":294,"usedMaterialLength":2949,"curPosition":"X:191.38 Y:189.82 Z:3.74"}}
+{"t":2273000,"msg":{"nozzleTemp":"235.010000","bedTemp0":"75.350000","usedMaterialLength":2951,"curPosition":"X:190.09 Y:188.42 Z:3.75"}}
+{"t":2280000,"msg":{"nozzleTemp":"234.920000","printProgress":77,"realTimeSpeed":"200.000000","curPosition":"X:219.09 Y:190.99 Z:3.73"}}
+{"t":2297000,"msg":{"nozzleTemp":"235.030000","printProgress":78,"usedMaterialLength":2997,"curPosition":"X:202.82 Y:191.62 Z:3.75"}}
+{"t":2303000,"msg":{"curPosition":"X:184.24 Y:174.97 Z:3.72"}}
+{"t":2307000,"msg":{"nozzleTemp":"235.110000","bedTemp0":"75.100000","printProgress":79,"printJobTime":1444,"realTimeSpeed":"500.000000","curPosition":"X:186.37 Y:179.95 Z:3.73"}}
+{"t":2320000,"msg":{"nozzleTemp":"235.150000","bedTemp0":"75.250000","printProgress":80,"usedMaterialLength":3046,"curPosition":"X:205.41 Y:148.93 Z:3.65"}}
+{"t":2328000,"msg":{"nozzleTemp":"234.450000","bedTemp0":"74.990000","printProgress":81,"usedMaterialLength":3057,"realTimeFlow":"4.120000","curPosition":"X:218.44 Y:140.14 Z:3.62"}}
+{"t":2333000,"msg":{"nozzleTemp":"235.030000","bedTemp0":"74.940000","printJobTime":1470,"curPosition":"X:207.53 Y:142.23 Z:3.64"}}
+{"t":2347000,"msg":{"printProgress":82,"curPosition":"X:199.66 Y:127.48 Z:3.60"}}
+{"t":2355000,"msg":{"nozzleTemp":"235.290000","printProgress":83,"printLeftTime":211,"usedMaterialLength":3103,"curPosition":"X:222.08 Y:122.15 Z:3.56"}}
+{"t":2358000,"msg":{"nozzleTemp":"235.370000","printLeftTime":208,"realTimeSpeed":"30.000000","curPosition":"X:214.44 Y:114.82 Z:3.53","layer":19}}
+{"t":2363000,"msg":{"nozzleTemp":"234.780000","curPosition":"X:209.01 Y:177.97 Z:3.91"}}
+{"t":2364000,"msg":{"nozzleTemp":"234.650000","bedTemp0":"75.280000","printProgress":84,"usedMaterialLength":3113,"realTimeFlow":"2.060000","curPosition":"X:209.12 Y:172.21 Z:3.93"}}
+{"t":2381000,"msg":{"printProgress":85,"printJobTime":1518,"usedMaterialLength":3136,"curPosition":"X:213.81 Y:192.23 Z:3.93"}}
+{"t":2393000,"msg":{"usedMaterialLength":3156,"curPosition":"X:228.13 Y:136.00 Z:3.80"}}
+{"t":2403000,"msg":{"nozzleTemp":"234.870000","printProgress":86,"printJobTime":1541,"realTimeSpeed":"30.000000","curPosition":"X:231.22 Y:132.24 Z:3.79"}}
+{"t":2413000,"msg":{"nozzleTemp":"234.900000","bedTemp0":"75.220000","printProgress":87,"printJobTime":1550,"realTimeSpeed":"30.000000","curPosition":"X:181.22 Y:186.66 Z:3.94"}}
+{"t":2421000,"msg":{"nozzleTemp":"234.860000","printProgress":88,"printJobTime":1558,"realTimeSpeed":"30.000000","curPosition":"X:219.10 Y:192.29 Z:3.92"}}
+{"t":2423000,"msg":{"nozzleTemp":"234.840000","printJobTime":1560,"curPosition":"X:227.65 Y:178.71 Z:3.89"}}
+{"t":2429000,"msg":{"nozzleTemp":"235.090000","bedTemp0":"75.080000","printProgress":89,"usedMaterialLength":3239,"curPosition":"X:184.13 Y:124.76 Z:3.78"}}
+{"t":2446000,"msg":{"nozzleTemp":"234.920000","bedTemp0":"75.050000","printProgress":90,"realTimeFlow":"3.050000","curPosition":"X:188.77 Y:161.98 Z:3.88"}}
+{"t":2453000,"msg":{"nozzleTemp":"235.060000","bedTemp0":"75.030000","printJobTime":1590,"usedMaterialLength":3310,"curPosition":"X:223.77 Y:135.25 Z:3.81"}}
+{"t":2454000,"msg":{"nozzleTemp":"235.190000","bedTemp0":"75.050000","printProgress":91,"printLeftTime":112,"realTimeSpeed":"500.000000","curPosition":"X:212.56 Y:126.72 Z:3.79"}}
+{"t":2454000,"msg":{"nozzleTemp":"235.280000","bedTemp0":"75.060000","printJobTime":1592,"curPosition":"X:209.21 Y:126.04 Z:3.79","layer":20}}
+{"t":2465000,"msg":{"bedTemp0":"75.270000","printProgress":92,"printJobTime":1602,"realTimeSpeed":"30.000000","curPosition":"X:218.30 Y:141.15 Z:4.02"}}
+{"t":2483000,"msg":{"nozzleTemp":"235.110000","bedTemp0":"75.200000","usedMaterialLength":3353,"curPosition":"X:215.33 Y:194.22 Z:4.13"}}
+{"t":2484000,"msg":{"nozzleTemp":"235.230000","bedTemp0":"75.190000","printProgress":93,"curPosition":"X:221.74 Y:184.61 Z:4.11"}}
+{"t":2509000,"msg":{"printProgress":94,"curPosition":"X:190.56 Y:179.40 Z:4.12"}}
+{"t":2513000,"msg":{"nozzleTemp":"234.750000","bedTemp0":"74.830000","usedMaterialLength":3404,"curPosition":"X:200.99 Y:172.17 Z:4.10"}}
+{"t":2538000,"msg":{"nozzleTemp":"234.890000","printProgress":95,"printLeftTime":28,"usedMaterialLength":3462,"curPosition":"X:207.05 Y:142.03 Z:4.04"}}
+{"t":2543000,"msg":{"nozzleTemp":"234.680000","bedTemp0":"75.110000","printJobTime":1680,"curPosition":"X:220.55 Y:115.68 Z:3.94"}}
+{"t":2562000,"msg":{"nozzleTemp":"235.030000","printProgress":96,"usedMaterialLength":3500,"curPosition":"X:184.44 Y:133.60 Z:4.03"}}
+{"t":2573000,"msg":{"nozzleTemp":"235.040000","printJobTime":1710,"curPosition":"X:178.36 Y:125.22 Z:3.98"}}
+{"t":2576000,"msg":{"nozzleTemp":"234.720000","bedTemp0":"75.060000","printProgress":97,"printLeftTime":53,"curPosition":"X:223.90 Y:194.52 Z:4.15"}}
+{"t":2582000,"msg":{"printProgress":98,"printLeftTime":34,"realTimeSpeed":"30.000000","curPosition":"X:182.22 Y:168.56 Z:4.28"}}
+{"t":2588000,"msg":{"nozzleTemp":"235.280000","printProgress":99,"printLeftTime":17,"realTimeFlow":"0.260000","curPosition":"X:187.44 Y:139.41 Z:4.16"}}
+{"t":2597000,"msg":{"nozzleTemp":"235.290000","bedTemp0":"74.940000","printProgress":100,"printJobTime":1735,"curPosition":"X:220.45 Y:178.76 Z:9.23","targetNozzleTemp":0,"targetBedTemp0":0}}
+{"t":2598000,"msg":{"nozzleTemp":"235.210000","printProgress":99,"printJobTime":1736,"curPosition":"X:283.47 Y:256.84 Z:9.22","autohome":"X:0 Y:0 Z:0"}}
+{"t":2599000,"msg":{"nozzleTemp":"235.200000","bedTemp0":"74.950000","printProgress":100,"curPosition":"X:301.08 Y:278.65 Z:9.22","state":2,"layer":0,"TotalLayer":0}}
+{"t":2599000,"msg":{"totalJob":12,"totalUsageTime":149701,"totalUsageMaterial":301575,"historyList":[{"id":1772442292,"filename":"/usr/data/printer_data/gcodes/Teil1.stl_PETG_28m24s.gcode","size":1000000,"ctime":1772442286,"starttime":1772442292,"startway":11,"usagetime":1736,"usagematerial":3521.5037600001974,"printfinish":1,"thumbnail":"/usr/data//creality/userdata/history/humbnail/1772442292.png","filemd5":"0123456789abcdef0123456789abcdef"}]}}
+{"t":2599000,"msg":{"totalJob":12,"totalUsageTime":149701,"totalUsageMaterial":301575,"historyList":[{"id":1772442292,"filename":"/usr/data/printer_data/gcodes/Teil1.stl_PETG_28m24s.gcode","size":1000000,"ctime":1772442286,"starttime":1772442292,"startway":11,"usagetime":1736,"usagematerial":3521.5037600001974,"printfinish":1,"thumbnail":"/usr/data//creality/userdata/history/humbnail/1772442292.png","filemd5":"0123456789abcdef0123456789abcdef"}]}}
+{"t":2599000,"msg":{"deviceState":0}}
+{"t":2661000,"msg":{"nozzleTemp":"181.360000","bedTemp0":"73.050000","state":0}}
+{"t":2666000,"msg":{"nozzleTemp":"177.310000","bedTemp0":"72.530000","printProgress":0,"printJobTime":0,"usedMaterialLength":0}}
+{"t":2667000,"msg":{"printStartTime":1772444666}}
+{"t":2667000,"msg":{"totalJob":12,"totalUsageTime":83042,"totalUsageMaterial":86194,"historyList":[{"id":1772444666,"filename":"/usr/data/printer_data/gcodes/Teil1.stl_PETG_28m24s.gcode","size":1000000,"ctime":1772442286,"starttime":1772444666,"startway":1,"usagetime":0,"usagematerial":0.0,"printfinish":0,"thumbnail":"/usr/data//creality/userdata/history/humbnail/1772444666.png","filemd5":"0123456789abcdef0123456789abcdef"}]}}
+{"t":2667000,"msg":{"totalJob":12,"totalUsageTime":83042,"totalUsageMaterial":86194,"historyList":[{"id":1772444666,"filename":"/usr/data/printer_data/gcodes/Teil1.stl_PETG_28m24s.gcode","size":1000000,"ctime":1772442286,"starttime":1772444666,"startway":1,"usagetime":0,"usagematerial":0.0,"printfinish":0,"thumbnail":"/usr/data//creality/userdata/history/humbnail/1772444666.png","filemd5":"0123456789abcdef0123456789abcdef"}]}}
+{"t":2667000,"msg":{"nozzleTemp":"177.100000","bedTemp0":"72.500000","deviceState":1,"state":1,"withSelfTest":0}}
+{"t":2670000,"msg":{"nozzleTemp":"175.010000","bedTemp0":"72.210000","state":0}}
+{"t":2673000,"msg":{"bedTemp0":"71.980000","withSelfTest":100}}
+{"t":2675000,"msg":{"nozzleTemp":"171.280000","bedTemp0":"71.820000","deviceState":0,"state":4}}
+{"t":2680000,"msg":{"nozzleTemp":"167.670000","bedTemp0":"71.540000","state":0}}
+{"t":2681000,"msg":{"printStartTime":1772444680}}
+{"t":2681000,"msg":{"totalJob":12,"totalUsageTime":79549,"totalUsageMaterial":75379,"historyList":[{"id":1772444680,"filename":"/usr/data/printer_data/gcodes/Teil1.stl_PETG_28m24s.gcode","size":1000000,"ctime":1772442286,"starttime":1772444680,"startway":1,"usagetime":0,"usagematerial":0.0,"printfinish":0,"thumbnail":"/usr/data//creality/userdata/history/humbnail/1772444680.png","filemd5":"0123456789abcdef0123456789abcdef"}]}}
+{"t":2681000,"msg":{"totalJob":12,"totalUsageTime":79549,"totalUsageMaterial":75379,"historyList":[{"id":1772444680,"filename":"/usr/data/printer_data/gcodes/Teil1.stl_PETG_28m24s.gcode","size":1000000,"ctime":1772442286,"starttime":1772444680,"startway":1,"usagetime":0,"usagematerial":0.0,"printfinish":0,"thumbnail":"/usr/data//creality/userdata/history/humbnail/1772444680.png","filemd5":"0123456789abcdef0123456789abcdef"}]}}
+{"t":2681000,"msg":{"nozzleTemp":"167.480000","bedTemp0":"71.520000","deviceState":1,"state":1,"withSelfTest":0}}
+{"t":2681000,"msg":{"nozzleTemp":"167.270000","bedTemp0":"71.500000","withSelfTest":5}}
+{"t":2681000,"msg":{"accelerationLimits":5000,"pressureAdvance":"0.040000"}}
+{"t":2688000,"msg":{"nozzleTemp":"162.310000","bedTemp0":"71.130000","autohome":"X:1 Y:1 Z:1"}}
+{"t":2711000,"msg":{"nozzleTemp":"139.040000","bedTemp0":"69.700000","curPosition":"X:399.25 Y:399.24 Z:9.17"}}
+{"t":2780000,"msg":{"nozzleTemp":"102.870000","bedTemp0":"66.900000","curPosition":"X:0.00 Y:0.00 Z:0.00"}}
+{"t":2939000,"msg":{"cornerVelocityLimits":100}}
+{"t":2974000,"msg":{"nozzleTemp":"181.790000","bedTemp0":"80.230000","curPosition":"X:0.00 Y:0.00 Z:0.00"}}
+{"t":3006000,"msg":{"nozzleTemp":"179.990000","bedTemp0":"80.650000","curPosition":"X:-0.99 Y:79.48 Z:3.98"}}
+{"t":3015000,"msg":{"bedTemp0":"80.740000","fan":1,"fanCase":1,"targetNozzleTemp":140,"modelFanPct":100,"caseFanPct":100}}
+{"t":3049000,"msg":{"nozzleTemp":"146.410000","bedTemp0":"80.780000","state":0}}
+{"t":3057000,"msg":{"nozzleTemp":"139.300000","curPosition":"X:0.00 Y:0.00 Z:0.00","fan":0,"fanCase":0,"modelFanPct":0,"caseFanPct":0}}
+{"t":3087000,"msg":{"nozzleTemp":"140.140000","curPosition":"X:204.92 Y:195.46 Z:4.00"}}
+{"t":3117000,"msg":{"nozzleTemp":"140.120000","curPosition":"X:7.53 Y:395.00 Z:3.00"}}
+{"t":3149000,"msg":{"autoLevelResult":"67:-0.96"}}
+{"t":3180000,"msg":{"autoLevelResult":"75:-0.62"}}
+{"t":3211000,"msg":{"autoLevelResult":"82:-0.54"}}
+{"t":3243000,"msg":{"autoLevelResult":"90:-0.37"}}
+{"t":3274000,"msg":{"autoLevelResult":"99:-0.06"}}
+{"t":3305000,"msg":{"autoLevelResult":"108:-0.03"}}
+{"t":3335000,"msg":{"bedTemp0":"80.540000","curPosition":"X:227.84 Y:339.26 Z:1.16"}}
+{"t":3368000,"msg":{"autoLevelResult":"124:-0.21"}}
+{"t":3389000,"msg":{"nozzleTemp":"139.940000","bedTemp0":"80.200000","curPosition":"X:200.00 Y:200.00 Z:10.00","targetNozzleTemp":0,"targetBedTemp0":0,"withSelfTest":100}}
+{"t":3390000,"msg":{"autohome":"X:0 Y:0 Z:0"}}
+{"t":3390000,"msg":{"nozzleTemp":"139.950000","bedTemp0":"80.190000","deviceState":0,"state":4}}

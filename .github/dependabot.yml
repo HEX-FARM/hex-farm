@@ -1,0 +1,13 @@
+# Hinweise auf neue Versionen von Abhängigkeiten und GitHub Actions (Sicherheitsprüfung 18.11.2026).
+# Dependabot öffnet nur Vorschläge (Pull Requests) – nichts wird ohne Durchsicht übernommen.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

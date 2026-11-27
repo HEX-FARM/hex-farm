@@ -1,0 +1,24 @@
+name: Wunsch
+description: Eine Idee, was HEX-FARM können sollte
+labels: ["wunsch"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        HEX-FARM **liest nur** – Drucker steuern (Druck starten, Temperaturen setzen …) ist bewusst nicht Teil davon.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Welches Problem soll gelöst werden?
+      placeholder: "In meiner Farm … deshalb …"
+    validations:
+      required: true
+  - type: textarea
+    id: idee
+    attributes:
+      label: Wie stellst du es dir vor?
+  - type: textarea
+    id: sonst
+    attributes:
+      label: Sonst noch etwas
+      description: Druckermodelle, Screenshots, wie du es heute löst

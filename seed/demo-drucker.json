@@ -1,0 +1,8 @@
+[
+  { "id": "p2s-1", "name": "P2S-1", "modell": "P2S", "adapter": "bambu", "kamera": "rtsps", "host": "", "seriennummer": "" },
+  { "id": "p2s-2", "name": "P2S-2", "modell": "P2S", "adapter": "bambu", "kamera": "rtsps", "host": "", "seriennummer": "" },
+  { "id": "a1-1", "name": "A1 PrintFlow", "modell": "A1", "adapter": "bambu", "kamera": "bambu6000", "printflow": true, "host": "", "seriennummer": "" },
+  { "id": "a2l-1", "name": "A2L", "modell": "A2L", "adapter": "bambu", "kamera": "bambu6000", "host": "", "seriennummer": "" },
+  { "id": "e5m-1", "name": "Ender-5 Max", "modell": "ENDER5MAX", "adapter": "creality", "kamera": "keine",
+    "host": "", "seriennummer": "" }
+]

@@ -1,0 +1,44 @@
+node_modules/
+# auch als Verknüpfung (Arbeitsordner)
+node_modules
+data/
+data-dev/
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+*.pem
+!test/fixtures/tls*/*.pem
+*.key
+hex-farm-release*
+id_*
+*.ppk
+.npmrc
+geheim/
+drucker-codes.json
+*.db-wal
+*.db-shm
+test/fixtures/aufgezeichnet/
+
+# eigenes Deploy-Ziel (deploy/pi/uebertragen.sh)
+deploy/pi/lokal.env
+dist/
+
+# lokale Ablage: Sync-Dienste, Editoren, Logs
+.sync-exclude.lst
+.nextcloudsync.log
+._sync_*.db*
+.vscode/
+.idea/
+*.swp
+*~
+*.log
+coverage/
+
+# Arbeitsordner von Werkzeugen (z. B. Worktrees) – nie ins Repo
+.claude/
+
+# macOS
+.DS_Store

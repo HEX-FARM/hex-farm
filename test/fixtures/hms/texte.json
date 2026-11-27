@@ -1,0 +1,23 @@
+{
+ "quelle": "HEX-FARM-Tests: eigene Texte im Format von tools/hms-texte.js – keine Bambu-Texte",
+ "stand": "2026-01-01",
+ "hms": {
+  "0300010000010001": "Heizbett: Heizung gestört.",
+  "0300180000010001": {
+   "*": "Kraftsensor im Extruder: Wert außerhalb des Bereichs.",
+   "P2S": "Kraftsensor im Extruder: Frequenz außerhalb des Bereichs."
+  },
+  "0500020000020001": "Keine Internetverbindung – bitte das Netzwerk prüfen.",
+  "050002000002000A": "",
+  "050002000003000A": "",
+  "0500060000020070": "",
+  "0501040000030002": "Gewindestangen schmieren (Wartung fällig).",
+  "0503000000030027": "",
+  "07FF700000020003": "Kommt Filament aus der Düse? Am Drucker bestätigen."
+ },
+ "fehler": {
+  "03004006": "Düse verstopft.",
+  "03008014": "Auf der Düse klebt Filament oder es hat sich ein Klumpen gebildet – bitte vor dem nächsten Druck reinigen.",
+  "03008018": "Kammertemperatur gestört. Bitte Kammerheizung und Fühler prüfen."
+ }
+}
