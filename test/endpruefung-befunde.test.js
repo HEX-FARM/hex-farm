@@ -56,7 +56,7 @@ test('Datenbank neuer als die Version (z. B. nach --zurueck): läuft weiter, War
 });
 
 test('Doku: kein Hinweis mehr, der Einrichtungscode stehe im Log', () => {
-  const dateien = ['README.md', 'docs/installation.md', 'deploy/pi/env.beispiel', 'deploy/pi/installieren.sh', 'src/config.js',
+  const dateien = ['README.md', 'README.de.md', 'docs/installation.md', 'docs/de/installation.md', 'docs/getting-started.md', 'docs/de/erste-schritte.md', 'deploy/pi/env.beispiel', 'deploy/pi/installieren.sh', 'src/config.js',
     'src/web/auth.js', 'src/web/seiten/login.js', 'tools/zugang-notfall.js'];
   for (const d of dateien) {
     const text = fs.readFileSync(path.join(WURZEL, d), 'utf8');

@@ -27,6 +27,9 @@ class SimAdapter extends EventEmitter {
     this.drucker = drucker;
     this.tempo = config.SIM_TEMPO || 60; // Sim-Minuten je echter Minute
     this.zufall = zufall;
+    // SIM_VORGABE (nur tools/screenshots.js): fester Zustand je Drucker statt Zufall, danach eingefroren
+    // { [id]: { phase, datei?, minuten?, anteil? } } – kommt nie aus der .env
+    this.vorgabe = config.SIM_VORGABE ? config.SIM_VORGABE[drucker.id] || { phase: 'bereit' } : null;
     this.z = leererZustand(drucker.id);
     this.bett = 26; // °C – nach dem Druck kühlt es langsam ab (Abkühlen vor dem Abnehmen)
     this.kammer = 26;
@@ -47,6 +50,11 @@ class SimAdapter extends EventEmitter {
     // zufälliger Startpunkt, damit die Farm sofort lebendig aussieht
     this.z.online = true;
     this.z.sync = true;
+    if (this.vorgabe) {
+      this.vorgabeSetzen(this.vorgabe);
+      this.senden();
+      return; // eingefroren: jedes Bild gleich
+    }
     if (this.zufall() < 0.6) this.druckBeginnen(this.zufall() * 0.9);
     else this.phaseSetzen('bereit', 5 + this.zufall() * 40);
     this.senden();
@@ -57,6 +65,18 @@ class SimAdapter extends EventEmitter {
   stop() {
     clearInterval(this.timer);
     this.timer = null;
+  }
+
+  vorgabeSetzen({ phase = 'bereit', datei = null, minuten = 0, anteil = 0 }) {
+    if (datei) {
+      this.dauer = minuten;
+      this.gelaufen = minuten * anteil;
+      this.z.datei = datei;
+      this.z.jobKennung = { startZeit: Math.floor((Date.now() - this.gelaufen * 60000) / 1000), taskId: `vorgabe-${this.drucker.id}`, moonrakerJobId: null };
+      this.z.schichtenGesamt = 240;
+    }
+    this.z.slots.forEach((s) => { s.aktiv = phase === 'druckt' || phase === 'pause'; });
+    this.phaseSetzen(phase, Infinity);
   }
 
   phaseSetzen(phase, minuten) {

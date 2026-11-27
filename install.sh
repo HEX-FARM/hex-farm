@@ -58,7 +58,7 @@ HEX-FARM installieren:  bash install.sh [--version X.Y.Z | --datei hex-farm-X.Y.
 Nur wenn du weißt, warum: --ohne-signatur (Signatur nicht prüfen), --ohne-pruefung (--datei ohne SHA256SUMS),
   --aelter (eine ältere Version als die installierte einspielen; zurück geht sonst mit --zurueck),
   --aus-quelle (Datenbank-Bibliothek selbst übersetzen statt fertig herunterladen; braucht build-essential python3)
-Programm in ~/hex-farm, Daten in ~/hex-farm-daten. Anleitung: docs/installation.md
+Programm in ~/hex-farm, Daten in ~/hex-farm-daten. Anleitung: docs/de/installation.md
 TEXT
 }
 # Alles Weitere steckt in main() und läuft erst mit der letzten Zeile: Bricht der Download ab (curl … | bash),
@@ -240,7 +240,7 @@ fi
 
 # ---------------------------------------------------------------- installieren / aktualisieren
 # 1. Werkzeuge und Node
-for w in tar npm node; do command -v "$w" >/dev/null 2>&1 || fehler "$w fehlt – siehe docs/installation.md (Node ≥ 20 mit npm)."; done
+for w in tar npm node; do command -v "$w" >/dev/null 2>&1 || fehler "$w fehlt – siehe docs/de/installation.md (Node ≥ 20 mit npm)."; done
 [ -n "$DATEI" ] || command -v curl >/dev/null 2>&1 || fehler "curl fehlt (sudo apt install curl) – oder --datei verwenden."
 NODE="$(command -v node)"
 case "$NODE" in *[[:space:]]*) fehler "Der Pfad zu node enthält Leerzeichen ($NODE) – das geht mit systemd nicht." ;; esac
@@ -248,8 +248,8 @@ sichere_pfade "$NODE"
 NODE_ECHT="$(readlink -f "$NODE" 2>/dev/null || echo "$NODE")" # der Dienst startet die echte Datei (kein Verweis aus ~/bin)
 sichere_pfade "$NODE_ECHT"
 HAUPT="$("$NODE" -p 'process.versions.node.split(".")[0]')"
-[ "$HAUPT" -ge 20 ] || fehler "Node $("$NODE" -v) ist zu alt – HEX-FARM braucht Node ≥ 20 (docs/installation.md)."
-[ "$HAUPT" -ge 22 ] || echo "   Hinweis: Node $HAUPT bekommt keine Sicherheits-Updates mehr – besser Node 22 oder 24 (docs/installation.md)."
+[ "$HAUPT" -ge 20 ] || fehler "Node $("$NODE" -v) ist zu alt – HEX-FARM braucht Node ≥ 20 (docs/de/installation.md)."
+[ "$HAUPT" -ge 22 ] || echo "   Hinweis: Node $HAUPT bekommt keine Sicherheits-Updates mehr – besser Node 22 oder 24 (docs/de/installation.md)."
 schritt "Node $("$NODE" -v) ($NODE)"
 
 ARBEIT="$(mktemp -d)"
@@ -444,7 +444,7 @@ PORT="${ADRESSE##*:}"
 
 # 6. Optional: tailscale serve (https im eigenen Tailnet) und PUBLIC_URL – eine fremde Weiterleitung bleibt
 if [ "$TAILSCALE" = 1 ]; then
-  command -v tailscale >/dev/null 2>&1 || fehler "tailscale fehlt – erst Tailscale installieren und anmelden (docs/installation.md)."
+  command -v tailscale >/dev/null 2>&1 || fehler "tailscale fehlt – erst Tailscale installieren und anmelden (docs/de/installation.md)."
   NAME_TS="$(tailscale status --self --json 2>/dev/null | "$NODE" -e 'let s="";process.stdin.on("data",(d)=>{s+=d;}).on("end",()=>{try{process.stdout.write(String(JSON.parse(s).Self.DNSName||"").replace(/\.$/,""));}catch(e){}})' || true)"
   [ -n "$NAME_TS" ] || fehler "tailscale status kennt keinen Namen für diesen Rechner (angemeldet? MagicDNS an?)."
   ZIEL_TS="http://127.0.0.1:$PORT"

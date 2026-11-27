@@ -82,8 +82,8 @@ ARBEIT="$(mktemp -d)"
 trap 'rm -rf "$ARBEIT"' EXIT
 mkdir -p "$ARBEIT/$NAME"
 
-# Dateien: was git kennt – ohne Tests und GitHub-Einstellungen (die gehören ins Repo, nicht ins Programm)
-ohne() { grep -Ev '^(test/|\.github/)'; }
+# Dateien: was git kennt – ohne Tests, GitHub-Einstellungen und Screenshots (die gehören ins Repo, nicht ins Programm)
+ohne() { grep -Ev '^(test/|\.github/|docs/bilder/)'; }
 if [ "$ARBEITSSTAND" = 1 ]; then
   echo "== Release $V aus dem ARBEITSSTAND (nur Probe/Tests – so nicht veröffentlichen)"
   git ls-files -co --exclude-standard -z | tr '\0' '\n' | ohne | while IFS= read -r f; do
@@ -93,7 +93,7 @@ else
   [ -z "$(git status --porcelain)" ] || fehler "Uncommittete Änderungen – erst committen (oder --arbeitsstand für eine Probe)."
   echo "== Release $V aus $(git rev-parse --short HEAD)"
   git archive --format=tar HEAD | tar -xf - -C "$ARBEIT/$NAME"
-  rm -rf "$ARBEIT/$NAME/test" "$ARBEIT/$NAME/.github"
+  rm -rf "$ARBEIT/$NAME/test" "$ARBEIT/$NAME/.github" "$ARBEIT/$NAME/docs/bilder"
 fi
 for f in package.json package-lock.json src/server.js install.sh LICENSE NOTICE deploy/pi/hex-farm.service deploy/pi/env.beispiel tools/zugang-notfall.js; do
   [ -f "$ARBEIT/$NAME/$f" ] || fehler "$f fehlt im Release."

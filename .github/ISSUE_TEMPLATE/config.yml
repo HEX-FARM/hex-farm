@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Sicherheitslücke melden (privat)
+  - name: Report a security problem (private) · Sicherheitslücke melden (privat)
     url: https://github.com/HEX-FARM/hex-farm/security/advisories/new
-    about: Bitte über „Security → Report a vulnerability“ im Repository, nicht als Issue.
+    about: Please use “Security → Report a vulnerability”, not an issue. · Bitte über „Security → Report a vulnerability“, nicht als Issue.

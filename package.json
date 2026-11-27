@@ -19,6 +19,7 @@
     "dev": "SIM_ALLE=1 LOGIN_AUS=1 DATEN_DIR=./data-dev DRUCKER_DATEI=./seed/demo-drucker.json node --watch src/server.js",
     "test": "node --test test/*.test.js",
     "passwort": "node tools/passwort-hash.js",
+    "screenshots": "node tools/screenshots.js",
     "vapid": "node tools/vapid-schluessel.js",
     "notfall": "node tools/zugang-notfall.js"
   },

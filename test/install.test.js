@@ -120,7 +120,7 @@ test('release-bauen.sh: Programm ohne Tests und GitHub-Ordner, ohne Mac-Beiwerk,
   assert.ok(liste.every((f) => f.startsWith(`hex-farm-${V}/`)), 'alles in einem Ordner');
   for (const f of ['package.json', 'package-lock.json', 'src/server.js', 'install.sh', 'LICENSE', 'NOTICE', 'README.md', 'deploy/pi/hex-farm.service',
     'tools/zugang-notfall.js', 'src/db/migrations/013_vorgaben.sql']) assert.ok(liste.includes(`hex-farm-${V}/${f}`), f);
-  for (const muster of [/\/test\//, /\/\.github\//, /node_modules/, /\/data(-dev)?\//, /\/\.env$/, /\/\._/, /\/dist\//, /\.claude/]) {
+  for (const muster of [/\/test\//, /\/\.github\//, /\/docs\/bilder\//, /node_modules/, /\/data(-dev)?\//, /\/\.env$/, /\/\._/, /\/dist\//, /\.claude/]) {
     assert.ok(!liste.some((f) => muster.test(f)), String(muster));
   }
   const roh = spawnSync('/bin/bash', ['-c', `gzip -dc "${archiv}" | strings | grep -c 'LIBARCHIVE\\|com.apple' || true`], { encoding: 'utf8' }).stdout.trim();
@@ -875,9 +875,10 @@ test('Endprüfung 26.11.: release-bauen – Archiv ohne Bauzeit (gzip ohne Zeit,
   const archiv = fs.readFileSync(path.join(ordner, `hex-farm-${V}.tar.gz`));
   assert.strictEqual(archiv.readUInt32LE(4), 0, 'gzip-Kopf ohne Zeit');
   assert.strictEqual(archiv[3] & 0x08, 0, 'gzip-Kopf ohne Dateinamen');
-  const liste = spawnSync('tar', ['-tvzf', path.join(ordner, `hex-farm-${V}.tar.gz`)], { encoding: 'utf8', env: { ...process.env, TZ: 'UTC', LC_ALL: 'C' } }).stdout;
-  const zeit = (name) => (liste.split('\n').find((z) => z.endsWith(` ${name}`)) || '').replace(/^\S+\s+\S+\s+\S+\s+\S+\s+\S+\s+(.+?)\s+\S+$/, '$1');
-  assert.ok(zeit(`hex-farm-${V}/package.json`), liste.slice(0, 300));
-  assert.strictEqual(zeit(`hex-farm-${V}/install.sh`), zeit(`hex-farm-${V}/package.json`));
-  assert.strictEqual(zeit(`hex-farm-${V}/`), zeit(`hex-farm-${V}/package.json`));
+  // Zeitstempel unabhängig vom tar-Format (BSD/GNU) prüfen: entpacken und vergleichen
+  const aus = tmp('zeiten');
+  assert.strictEqual(spawnSync('tar', ['-xzf', path.join(ordner, `hex-farm-${V}.tar.gz`), '-C', aus]).status, 0);
+  const zeit = (rel) => Math.floor(fs.statSync(path.join(aus, `hex-farm-${V}`, rel)).mtimeMs / 1000);
+  assert.strictEqual(zeit('install.sh'), zeit('package.json'));
+  assert.strictEqual(zeit('.'), zeit('package.json'));
 });

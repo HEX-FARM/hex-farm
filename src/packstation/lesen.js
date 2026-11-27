@@ -1,6 +1,6 @@
 // ============================================================
 //  BEDARFSQUELLE LESEN – die einzige Stelle in src/, die die Bedarfsquelle (HTTP)
-//  anspricht (Vertrag: docs/bedarfsquelle.md). Der Code heißt weiter „packstation".
+//  anspricht (Vertrag: docs/de/bedarfsquelle.md). Der Code heißt weiter „packstation".
 //   • nur GET auf genau /api/druckliste.json unter PACKSTATION_URL
 //   • keine Weiterleitungen, 5 s Zeitlimit, höchstens 1 MB Antwort
 //   • der Inhalt wird streng geprüft und normalisiert (SKU groß, ganze

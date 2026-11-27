@@ -1,49 +1,52 @@
-name: Fehler melden
-description: Etwas funktioniert nicht wie erwartet
+name: Bug report · Fehler melden
+description: Something does not work as expected · Etwas funktioniert nicht wie erwartet
 labels: ["fehler"]
 body:
   - type: markdown
     attributes:
       value: |
+        Thanks for reporting! Please do **not** enter access codes, serial numbers, IP addresses or tailnet names – replace them with `XXX`.
+        Security problems please not here but privately (see SECURITY.md).
+
         Danke fürs Melden! Bitte **keine** Zugangscodes, Seriennummern, IP-Adressen oder Tailnet-Namen eintragen – durch `XXX` ersetzen.
         Sicherheitslücken bitte nicht hier, sondern privat melden (siehe SECURITY.md).
   - type: input
     id: version
     attributes:
       label: Version
-      description: Ausgabe von `hex-farm version` (oder Einstellungen › System)
+      description: Output of `hex-farm version` (or Einstellungen › System) · Ausgabe von `hex-farm version`
       placeholder: "0.10.1"
     validations:
       required: true
   - type: dropdown
     id: anbindung
     attributes:
-      label: Betroffene Drucker-Anbindung
+      label: Printer connection · Drucker-Anbindung
       multiple: true
       options:
         - Bambu Lab (MQTT)
         - Moonraker / Klipper
         - Creality (WebSocket)
-        - keine bestimmte / Oberfläche
+        - none in particular / user interface · keine bestimmte / Oberfläche
   - type: input
     id: rechner
     attributes:
-      label: Rechner und Browser
-      placeholder: "Raspberry Pi 5, Raspberry Pi OS 64 Bit · Safari auf iPhone"
+      label: Computer and browser · Rechner und Browser
+      placeholder: "Raspberry Pi 5, Raspberry Pi OS 64-bit · Safari on iPhone"
   - type: textarea
     id: was
     attributes:
-      label: Was ist passiert, was hast du erwartet?
+      label: What happened, what did you expect? · Was ist passiert, was hast du erwartet?
     validations:
       required: true
   - type: textarea
     id: schritte
     attributes:
-      label: So lässt es sich nachstellen
+      label: Steps to reproduce · So lässt es sich nachstellen
       placeholder: "1. … 2. … 3. …"
   - type: textarea
     id: log
     attributes:
       label: Log
-      description: Passende Zeilen aus `hex-farm log` (ohne Codes und Adressen)
+      description: Matching lines from `hex-farm log` (without codes and addresses) · Passende Zeilen aus `hex-farm log` (ohne Codes und Adressen)
       render: text

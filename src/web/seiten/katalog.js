@@ -379,7 +379,7 @@ function seiteKatalog(ctx, { meldung = '', fehler = '' } = {}) {
   }).join('')}
   </tbody></table></div>
   <p class="klein">Muster: ein Eintrag je Zeile – normalisierter Dateiname (klein, ä→ae, ohne Endung, _ und - als Leerzeichen,
-  z. B. „schiene v5 griff“) oder /Regex/. Im Protokoll zugeordnete Drucke ergänzen Muster automatisch.
+  z. B. „regalbox l“) oder /Regex/. Im Protokoll zugeordnete Drucke ergänzen Muster automatisch.
   Gelb = noch kein Muster: Drucke dieser Datei werden nicht erkannt. Platten &gt; 1 = PrintFlow-Datei (nur auf PrintFlow-Druckern).
   Modelle kommagetrennt (z. B. „P2S, A1") – die Druckdatei gilt dann nur für diese Modelle; passt für einen Drucker keine,
   bleibt sein Druck nicht zugeordnet. Passen mehrere, gewinnt ein exakter Name vor einem /Regex/,

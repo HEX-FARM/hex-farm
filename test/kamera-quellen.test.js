@@ -184,7 +184,9 @@ test('Bambu 6000: Rest nach großen Stücken wird umkopiert (hält keinen große
   q.daten(Buffer.concat([kopf, bild, Buffer.alloc(10)])); // ein Bild + Anfang des nächsten Kopfs
   assert.strictEqual(gemeldet.length, 1);
   assert.strictEqual(q.puffer.length, 10);
-  assert.ok(q.puffer.buffer.byteLength < 65536, `Rest liegt in eigenem Speicher (${q.puffer.buffer.byteLength} Byte)`);
+  // kleine Buffer legt Node in seinen Pool (Node 20: 8 KB, ab 22: 64 KB) – entscheidend: nicht mehr im großen Block des Bildes
+  assert.ok(q.puffer.buffer.byteLength <= Math.max(Buffer.poolSize, 8192) && q.puffer.buffer.byteLength < bild.length,
+    `Rest liegt in eigenem Speicher (${q.puffer.buffer.byteLength} Byte)`);
 });
 
 // ---- ffmpeg ----

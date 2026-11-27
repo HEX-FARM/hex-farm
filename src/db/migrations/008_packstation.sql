@@ -1,4 +1,4 @@
--- Packstation → HEX-FARM (docs/bedarfsquelle.md):
+-- Packstation → HEX-FARM (docs/de/bedarfsquelle.md):
 -- letzter gültiger Stand von GET /api/druckliste.json (nur eine Zeile) und je SKU der
 -- zuletzt gesehene Einlagerungs-Zähler – die Differenz wird als Abgang gebucht.
 CREATE TABLE packstation_stand (

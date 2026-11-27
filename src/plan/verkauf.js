@@ -1,6 +1,6 @@
 // ============================================================
 //  Verkäufe für den Bestseller-Vorrat (Druckplan, Stufe 4): Stück je SKU in 7 und 30 Tagen aus dem letzten
-//  Stand der Bedarfsquelle (Dienst packstation, Vertrag docs/bedarfsquelle.md). HEX-FARM fragt dafür
+//  Stand der Bedarfsquelle (Dienst packstation, Vertrag docs/de/bedarfsquelle.md). HEX-FARM fragt dafür
 //  nichts zusätzlich ab – die Quelle rechnet die Zahlen selbst.
 //    vorratTage(db) → Tage Vorrat (einstellung bestseller_vorrat_tage, Vorgabe 14, 0 = aus)
 //    lesen(db, jetzt) → { tage, stand (ms) | null, je_sku: [{ sku, t7, t30 }], hinweis }

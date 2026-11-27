@@ -1,6 +1,43 @@
-# Änderungen
+# Changelog
 
-## 0.10.1 – erste öffentliche Vorabversion
+**English** · [Deutsch](#deutsch)
+
+## 0.10.1 – first public pre-release
+
+HEX-FARM monitors a 3D print farm – read-only – and runs self-hosted, e.g. on a Raspberry Pi.
+
+- **Overview:** all printers live (Bambu Lab via MQTT, Moonraker/Klipper, Creality WebSocket), camera, progress, roll,
+  messages; filters as a traffic light (error · needs you · printing); light and dark, without red and green.
+- **Print plan:** demand by hand or from your own demand source (HTTP), queue, suggestions per free printer, bestseller stock.
+- **Filament:** rolls, incoming goods, roll change, use per print, range, orders.
+- **Maintenance** by print hours with logbook, **log** with the messages during each print, **statistics**.
+- **Push messages** (Web Push) on Mac and iPhone: plate ready, error, pause, offline, filament.
+- **Access:** passkeys only; the first via a setup code from the computer itself. Listens only on `127.0.0.1` by default,
+  reachable from outside through `tailscale serve`.
+- **Set-up without manual work:** HEX-FARM creates its keys itself, access codes in the printer form, neutral start values.
+- **Installer** (`install.sh`) with version folders, signature and checksum check, database backup before every update and
+  automatic rollback.
+
+**Security review before publication** (sign-in, web interface, printer data, installer), an independent re-check of the
+fixes and a final review before the first push:
+
+- printer certificates remembered and checked before every access code is sent – status and camera must match;
+- printer data treated as untrusted input: packet, list and text sizes limited, processing errors never stop the service,
+  at most 30 new prints per printer and hour;
+- sign-in hardened (`__Host-` cookies, sessions bound to the passkey, global brake on code attempts, setup code never logged);
+- web interface: no embedding by other pages, no caching, signed in-page messages, strict CSP;
+- installer: signed releases verified before anything else, pinned key for updates, sandboxed service, safe backups,
+  rollback that also restores the service file, protection against truncated downloads;
+- release builds only with the key published in SECURITY.md, without build time, checked for private data and foreign texts.
+
+**Documentation:** new README and guides in English and German (`docs/`, `docs/de/`) with screenshots from the simulation
+(`npm run screenshots`).
+
+---
+
+## Deutsch
+
+### 0.10.1 – erste öffentliche Vorabversion
 
 HEX-FARM überwacht eine 3D-Druckfarm – nur lesend – und läuft selbst gehostet, z. B. auf einem Raspberry Pi.
 
@@ -67,3 +104,5 @@ HEX-FARM überwacht eine 3D-Druckfarm – nur lesend – und läuft selbst gehos
 - Keine fremden Meldungstexte mehr in Tests und Kommentaren; Doku zum Einrichtungscode angeglichen (steht nie im Log);
   Lizenztext von ha-bambulab vollständig; CI mit `actions/checkout@v5` und `actions/setup-node@v5`.
 - Test- und Simulationsdaten mit erfundenem Katalog, Demo-Flotte (`seed/demo-drucker.json`) mit fünf Druckern.
+- README und Anleitungen neu, auf Englisch und Deutsch (`docs/`, `docs/de/`), mit Screenshots aus der Simulation
+  (`npm run screenshots`, `tools/screenshots.js`).

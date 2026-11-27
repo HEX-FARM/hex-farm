@@ -1,5 +1,7 @@
 # Bedarfsquelle (HTTP) → HEX-FARM (Version 1)
 
+[English](../demand-source.md) · **Deutsch**
+
 HEX-FARM kann den Bedarf statt von Hand aus einem eigenen System lesen, zum Beispiel aus einer Versand- oder Lager-App.
 Dieses System heißt in HEX-FARM **Bedarfsquelle**. Es liefert offene Bestellungen, Verkaufszahlen und Artikel je SKU über
 einen einzigen HTTP-Endpunkt. HEX-FARM liest nur.

@@ -4,7 +4,7 @@
 //  letzten gültigen Stand in der DB und bucht Einlagerungen als Abgang.
 //  Verkaufszahlen ohne Stand (die Quelle hat gerade keine) ersetzen die
 //  letzten bekannten nicht – sie tragen den Bestseller-Vorrat im Druckplan (plan/verkauf.js).
-//  Vertrag: docs/bedarfsquelle.md
+//  Vertrag: docs/de/bedarfsquelle.md
 //
 //  Teile-Lager = „gedruckt, noch nicht versandfertig":
 //    + fertiger Druck (Jobs-Dienst, wie bisher)

@@ -1,4 +1,4 @@
-// Packstation → HEX-FARM (docs/bedarfsquelle.md): Adresse, strenge Prüfung,
+// Packstation → HEX-FARM (docs/de/bedarfsquelle.md): Adresse, strenge Prüfung,
 // Abruf gegen eine nachgebaute Packstation, Abgang aus dem Einlagerungs-Zähler,
 // Bedarfsquelle „packstation", SKU-Übernahme, Einstellungen und statischer fetch-Test.
 process.env.TZ = 'Europe/Berlin';

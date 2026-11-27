@@ -55,7 +55,7 @@ const STIL = `<style>
   .aktionen form { display:flex; gap:6px; align-items:center; margin:0; }
   .aktionen select { min-height:40px; padding:6px; max-width:170px; }
   .bedarf-neu { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  .bedarf-neu input { width:230px; max-width:100%; } /* Platzhalter „SKU, z. B. BSP-SCHIENE-1" ganz sichtbar */
+  .bedarf-neu input { width:230px; max-width:100%; } /* Platzhalter „SKU, z. B. BSP-HALTER-1" ganz sichtbar */
   textarea.csv { width:100%; min-height:140px; font-family:ui-monospace,Menlo,monospace; }
   .knapp { color:var(--ton-fehler-text); font-weight:700; } /* Ton-Text: auch auf dunkler Karte gut lesbar */
   ol.anleitung { margin:8px 0 2px; padding-left:20px; display:flex; flex-direction:column; gap:6px; }
@@ -323,13 +323,13 @@ function bedarfVonHandHtml(ctx, erg) {
         <button class="klein haupt" type="submit">speichern</button></form></td></tr>`).join('')}
   </tbody></table></div><p class="klein">Menge 0 speichern = Zeile löschen.</p>` : leer({ symbol: 'kalender', text: 'Noch kein Bedarf eingetragen.' })}
   <form method="post" action="/druckplan/bedarf" class="bedarf-neu">
-    <input name="sku" list="skus" placeholder="SKU, z. B. BSP-SCHIENE-1" required aria-label="SKU">
+    <input name="sku" list="skus" placeholder="SKU, z. B. BSP-HALTER-1" required aria-label="SKU">
     <input name="menge" type="number" min="0" step="1" placeholder="Menge" required aria-label="Menge" style="width:110px">
     <button class="haupt" type="submit">Bedarf setzen</button>
   </form>
   <form method="post" action="/druckplan/bedarf/csv" data-bestaetigen="Alle bisherigen Bedarfe durch die eingefügte Liste ersetzen?" style="margin-top:14px">
     <label for="csv"><b>CSV einfügen</b> <span class="klein">– eine Zeile je SKU: „sku;menge" (auch Komma oder Tab, Kopfzeile optional). Ersetzt ALLE Bedarfe.</span></label>
-    <textarea id="csv" name="csv" class="csv" placeholder="sku;menge&#10;BSP-SCHIENE-1;5&#10;BSP-SATZ-1P;2"></textarea>
+    <textarea id="csv" name="csv" class="csv" placeholder="sku;menge&#10;BSP-HALTER-1;5&#10;BSP-CLIP-10;2"></textarea>
     <button class="gold" type="submit">CSV übernehmen</button>
   </form>`;
 }

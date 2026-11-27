@@ -372,7 +372,7 @@ function seiteEinstellungen(ctx, { meldung = '', fehler = '' } = {}) {
   <div class="zeile"><span>Hinter tailscale serve (HINTER_PROXY)</span><span>${config.HINTER_PROXY ? 'ja' : 'nein'}${zugangInfo.secure ? ' · Cookies nur über https' : ''}</span></div>
   ${zugangInfo.fehler ? `<div class="warn">${esc(zugangInfo.fehler)}</div>` : ''}
   ${!config.LOGIN_AUS && !zugangInfo.secure && !['localhost', '127.0.0.1'].includes(zugangInfo.rpId)
-    ? '<div class="warn">PUBLIC_URL ist kein https – Passkeys und Push gehen so nur am Mac über localhost. Auf dem HEX-FARM-Rechner: tailscale serve und PUBLIC_URL=https://&lt;rechner&gt;.…ts.net (docs/installation.md).</div>' : ''}
+    ? '<div class="warn">PUBLIC_URL ist kein https – Passkeys und Push gehen so nur am Mac über localhost. Auf dem HEX-FARM-Rechner: tailscale serve und PUBLIC_URL=https://&lt;rechner&gt;.…ts.net (docs/de/installation.md).</div>' : ''}
   ${config.LOGIN_AUS ? '' : '<p class="klein">Drucker ändern und Passkeys verwalten verlangen eine frische Bestätigung mit Touch ID (gilt 5 Minuten).</p>'}`;
 
   const nurLesenHtml = `<p class="klein">Nachrichten an Drucker: HEX-FARM darf an Drucker nur Statusabfragen senden. Alles, was hinausgeht, steht hier (seit dem letzten Start).</p>

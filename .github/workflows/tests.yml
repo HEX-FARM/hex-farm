@@ -7,6 +7,7 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 20 # die Tests brauchen 2–3 min; ein hängender Runner soll nicht stundenlang laufen
     strategy:
       fail-fast: false
       matrix:

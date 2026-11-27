@@ -380,7 +380,12 @@ async function main() {
   process.exit(fehler ? 1 : 0);
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(2);
-});
+// tools/screenshots.js nutzt Chrome-Suche und CDP-Client mit
+if (require.main === module) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(2);
+  });
+}
+
+module.exports = { Cdp, chromeFinden, warte };

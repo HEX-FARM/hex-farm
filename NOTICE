@@ -10,7 +10,7 @@ HEX-FARM is not affiliated with Bambu Lab, Creality, the Klipper or Moonraker pr
 trademarks belong to their respective owners and are used only to describe compatibility.
 
 Die Meldungstexte der Drucker (Bambu HMS) sind nicht Teil von HEX-FARM; jede Installation legt sie bei Bedarf
-selbst in ihren Datenordner (siehe README).
+selbst in ihren Datenordner (siehe docs/configuration.md bzw. docs/de/konfiguration.md).
 
 Die Test-Nachrichten in test/fixtures/bambu folgen im Aufbau den Beispiel-Payloads von ha-bambulab
 (MIT-Lizenz, Copyright (c) 2023 ha-bambulab contributors; Lizenztext in test/fixtures/bambu/README.md).

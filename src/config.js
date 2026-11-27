@@ -42,7 +42,7 @@ const config = {
   VAPID_PRIVAT: (process.env.VAPID_PRIVAT || '').trim(),
   PUSH_KONTAKT: (process.env.PUSH_KONTAKT || '').trim(),
 
-  // Bedarfsquelle (HTTP, docs/bedarfsquelle.md): nur GET /api/druckliste.json, leer = aus.
+  // Bedarfsquelle (HTTP, docs/de/bedarfsquelle.md): nur GET /api/druckliste.json, leer = aus.
   // Gleicher Rechner z. B. http://127.0.0.1:3000. Der Name PACKSTATION_URL bleibt (bestehende .env-Dateien).
   PACKSTATION_URL: (process.env.PACKSTATION_URL || '').trim(),
   PACKSTATION_MIN: zahl(process.env.PACKSTATION_MIN, 5),
