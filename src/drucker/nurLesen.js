@@ -178,7 +178,7 @@ function crealityVerbinden(host, { port = CREALITY_PORT, timeoutMs = 5000, maxNa
     if (fehler) v.emit('fehler', fehler);
     v.emit('zu', grund);
   }
-  v.schliessen = () => ende('selbst getrennt');
+  v.schliessen = () => ende('closed by HEX-FARM');
 
   function kopfPruefen() {
     const i = puffer.indexOf('\r\n\r\n');
@@ -188,7 +188,7 @@ function crealityVerbinden(host, { port = CREALITY_PORT, timeoutMs = 5000, maxNa
     }
     const zeilen = puffer.subarray(0, i).toString('latin1').split('\r\n');
     puffer = puffer.subarray(i + 4);
-    if (!/^HTTP\/1\.[01] 101\b/.test(zeilen[0])) throw new Error(`Creality: Verbindungsaufbau abgelehnt (${zeilen[0].slice(0, 80)})`);
+    if (!/^HTTP\/1\.[01] 101\b/.test(zeilen[0])) throw new Error(`Creality: connection request refused (${zeilen[0].slice(0, 80)})`);
     const accept = zeilen.find((z) => /^sec-websocket-accept\s*:/i.test(z));
     const erwartet = crypto.createHash('sha1').update(schluessel + WS_GUID).digest('base64');
     if (accept && accept.slice(accept.indexOf(':') + 1).trim() !== erwartet) throw new Error('Creality: Sec-WebSocket-Accept does not match');
@@ -263,8 +263,8 @@ function crealityVerbinden(host, { port = CREALITY_PORT, timeoutMs = 5000, maxNa
       ende('Protokollfehler', e);
     }
   });
-  socket.on('error', (e) => ende('Verbindungsfehler', e));
-  socket.on('close', () => ende('Verbindung getrennt'));
+  socket.on('error', (e) => ende('connection error', e));
+  socket.on('close', () => ende('connection closed'));
   return v;
 }
 

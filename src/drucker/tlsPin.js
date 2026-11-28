@@ -22,10 +22,11 @@
 const crypto = require('crypto');
 const tls = require('tls');
 const { Duplex } = require('stream');
-const { t } = require('../sprache');
+const { t, T } = require('../sprache');
 
 const DIENSTE = Object.freeze(['mqtt', 'kamera6000', 'rtsps']);
-const DIENST_NAME = Object.freeze({ mqtt: 'Status (MQTT)', kamera6000: 'Kamera', rtsps: 'Kamera (RTSPS)' });
+// englisch (Log); auf Seiten und in Hinweisen mit t() in der Sprache der Oberfläche
+const DIENST_NAME = Object.freeze({ mqtt: T('Status (MQTT)'), kamera6000: T('Camera'), rtsps: T('Camera (RTSPS)') });
 const CODE_ZERTIFIKAT = 'HEXFARM_ZERTIFIKAT';
 const CODE_ZU_GROSS = 'HEXFARM_ZU_GROSS';
 const MAX_PAKET = 1024 * 1024;
@@ -82,7 +83,7 @@ class TlsPins {
       this.st.neuOffen.run(druckerId, dienst, jetzt, fp, jetzt);
       this.log.warn(`[${druckerId}] certificate for ${DIENST_NAME[dienst]} (${kurz(fp)}) matches none remembered for this printer – `
         + 'access code NOT sent. Check it and accept it under Settings › Printers.');
-      return { ok: false, fehler: zertifikatFehler(t('{dienst}: different certificate than for the status – access code not sent. Check and accept it under Settings › Printers.', { dienst: DIENST_NAME[dienst] })) };
+      return { ok: false, fehler: zertifikatFehler(t('{dienst}: different certificate than for the status – access code not sent. Check and accept it under Settings › Printers.', { dienst: t(DIENST_NAME[dienst]) })) };
     }
     if (fp === z.sha256) { // Fingerabdruck eines öffentlichen Zertifikats – kein Geheimnis, einfacher Vergleich genügt
       if (z.abweichung) this.st.abweichungWeg.run(druckerId, dienst);
@@ -105,7 +106,7 @@ class TlsPins {
   stand(druckerId) {
     return this.st.alle.all(druckerId).map((z) => ({
       dienst: z.dienst,
-      name: DIENST_NAME[z.dienst] || z.dienst,
+      name: t(DIENST_NAME[z.dienst] || z.dienst),
       kurz: kurz(z.sha256),
       erstmals: z.erstmals,
       abweichung: Boolean(z.abweichung),
@@ -203,7 +204,7 @@ function gepinnterTlsStrom({ host, port, tlsOptionen = {}, pruefen, maxPaket = M
     },
     destroy(err, cb) {
       sock.destroy();
-      for (const [, w] of warten.splice(0)) w(err || new Error('Verbindung beendet'));
+      for (const [, w] of warten.splice(0)) w(err || new Error('connection closed'));
       cb(err);
     },
   });
@@ -216,7 +217,7 @@ function gepinnterTlsStrom({ host, port, tlsOptionen = {}, pruefen, maxPaket = M
       r = { ok: false, fehler: zertifikatFehler(t('Certificate cannot be checked ({fehler})', { fehler: e.message })) };
     }
     if (!r || !r.ok) {
-      strom.destroy((r && r.fehler) || zertifikatFehler('Zertifikat abgelehnt'));
+      strom.destroy((r && r.fehler) || zertifikatFehler(t('The printer’s certificate was rejected')));
       return;
     }
     frei = true;

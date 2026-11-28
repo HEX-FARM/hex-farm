@@ -33,7 +33,7 @@
 // ============================================================
 const { EventEmitter } = require('events');
 const { leererZustand, nichtEingerichtetText } = require('../normalform');
-const { t, T } = require('../../sprache');
+const { t, T, englisch } = require('../../sprache');
 const { crealityVerbinden, CREALITY_PORT } = require('../nurLesen');
 
 const STATUS_AUS_STATE = { 0: 'bereit', 1: 'druckt', 2: 'fertig', 3: 'fehler', 4: 'bereit', 5: 'pause' };
@@ -287,7 +287,7 @@ class CrealityAdapter extends EventEmitter {
       const status = this.normalform().status;
       this.planeSenden(warVeraltet || status !== this.gesendeterStatus);
     } catch (err) {
-      this.fehlerMelden(new Error(`unlesbare Nachricht (${err.message})`));
+      this.fehlerMelden(new Error(`unreadable message (${err.message})`));
     }
   }
 
@@ -348,7 +348,7 @@ class CrealityAdapter extends EventEmitter {
   }
 
   fehlerMelden(err) {
-    const text = (err && err.message) || String(err);
+    const text = englisch((err && err.message) || String(err)); // Log englisch
     if (text === this.letzterFehler) return;
     this.letzterFehler = text;
     this.emit('fehler', new Error(`Creality ${this.id}: ${text}`));

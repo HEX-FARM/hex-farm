@@ -241,7 +241,7 @@ class QuelleFfmpeg extends EventEmitter {
         const letzte = this.proxyFehler ? this.proxyFehler.message : this.letzteStderrZeile();
         const grund = signal ? `Signal ${signal}` : `Code ${code}`;
         if (code !== 0 || this.bilder === 0) {
-          this.fehler(new Error(`ffmpeg beendet (${grund})${letzte ? `: ${letzte}` : ''}`), 'BEENDET');
+          this.fehler(new Error(`${t('ffmpeg stopped ({grund})', { grund })}${letzte ? `: ${letzte}` : ''}`), 'BEENDET');
         }
       }
       this.abschliessen();

@@ -38,7 +38,7 @@ const mqtt = require('mqtt');
 const { tiefMerge, umfangOk } = require('../tiefMerge');
 const { normalisieren } = require('../normalisieren');
 const { nichtEingerichtetText } = require('../normalform');
-const { t } = require('../../sprache');
+const { t, englisch } = require('../../sprache');
 const { sendeNurLesen } = require('../nurLesen');
 const { gepinnterTlsStrom, CODE_ZERTIFIKAT, CODE_ZU_GROSS } = require('../tlsPin');
 
@@ -249,7 +249,7 @@ class BambuAdapter extends EventEmitter {
     client.subscribe(this.reportTopic, { qos: 0 }, (err) => {
       if (client !== this.client || this.gestoppt) return;
       if (err) {
-        this.fehlerMelden(new Error(`Abonnieren fehlgeschlagen: ${err.message}`));
+        this.fehlerMelden(new Error(`subscribing failed: ${err.message}`));
         client.end(true); // → close → Neuverbindung
         return;
       }
@@ -290,12 +290,12 @@ class BambuAdapter extends EventEmitter {
     const jetzt = Date.now();
     this.letzteNachricht = jetzt; // Lebenszeichen, auch wenn die Nachricht verworfen wird
     if (zuTief(nachricht)) {
-      this.fehlerMelden(new Error('Nachricht zu tief verschachtelt – verworfen'));
+      this.fehlerMelden(new Error('message nested too deeply – discarded'));
       return;
     }
     // schon die Nachricht selbst prüfen (vor dem Zusammenführen, das kostet bei riesigen Listen Zeit)
     if (!umfangOk(nachricht)) {
-      this.fehlerMelden(new Error('Nachricht zu umfangreich – verworfen'));
+      this.fehlerMelden(new Error('message too large – discarded'));
       return;
     }
     this.emit('roh', nachricht);
@@ -413,7 +413,7 @@ class BambuAdapter extends EventEmitter {
 
   // gleiche Fehlermeldung nicht bei jedem Neuversuch wiederholen
   fehlerMelden(err) {
-    const text = (err && err.message) || String(err);
+    const text = englisch((err && err.message) || String(err)); // Log englisch – auch Hinweise, die die Karte zeigt
     if (text === this.letzterFehler) return;
     this.letzterFehler = text;
     const e = new Error(`Bambu ${this.id}: ${text}`);

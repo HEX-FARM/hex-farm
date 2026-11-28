@@ -128,7 +128,7 @@ function verschluesseln({ p256dh, auth, klartext, salt = crypto.randomBytes(16),
   if (authSecret.length !== 16) throw new PushFehler(t('auth invalid'));
   if (!Buffer.isBuffer(salt) || salt.length !== 16) throw new PushFehler(t('salt must be 16 bytes'));
   const text = Buffer.isBuffer(klartext) ? klartext : Buffer.from(String(klartext), 'utf8');
-  if (text.length > MAX_KLARTEXT) throw new PushFehler('Nachricht zu lang');
+  if (text.length > MAX_KLARTEXT) throw new PushFehler(t('Message too long'));
   const { asPublic, cek, nonce } = ableiten({ uaPublic, authSecret, salt, asPrivat });
   const c = crypto.createCipheriv('aes-128-gcm', cek, nonce);
   const chiffrat = Buffer.concat([c.update(Buffer.concat([text, Buffer.from([0x02])])), c.final(), c.getAuthTag()]);

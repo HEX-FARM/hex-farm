@@ -260,7 +260,7 @@ test('WebSocket: falsche Antworten, zu große Nachricht und ungültige Adressen'
   const abgelehnt = await fakeCreality(t, { antwort: () => 'HTTP/1.1 404 Not Found\r\n\r\n' });
   const a = verbindenUndSammeln(abgelehnt.port);
   await bis(() => a.zu, 2000, 'abgelehnt');
-  assert.match(a.fehler[0], /abgelehnt \(HTTP\/1\.1 404/);
+  assert.match(a.fehler[0], /refused \(HTTP\/1\.1 404/); // Log englisch
 
   const falsch = await fakeCreality(t, { antwort: () => 'HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: falsch\r\n\r\n' });
   const b = verbindenUndSammeln(falsch.port);

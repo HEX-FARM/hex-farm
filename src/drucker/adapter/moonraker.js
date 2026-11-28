@@ -8,7 +8,7 @@
 // ============================================================
 const { EventEmitter } = require('events');
 const { leererZustand, nichtEingerichtetText } = require('../normalform');
-const { t } = require('../../sprache');
+const { t, englisch } = require('../../sprache');
 const { moonrakerGet } = require('../nurLesen');
 
 const STATUS_PFAD = '/printer/objects/query?print_stats&virtual_sdcard&extruder&heater_bed&display_status';
@@ -227,7 +227,7 @@ class MoonrakerAdapter extends EventEmitter {
   }
 
   fehlerMelden(err) {
-    const text = (err && err.message) || String(err);
+    const text = englisch((err && err.message) || String(err)); // Log englisch
     if (text === this.letzterFehler) return;
     this.letzterFehler = text;
     this.emit('fehler', new Error(`Moonraker ${this.id}: ${text}`));

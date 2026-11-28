@@ -95,7 +95,7 @@ function routen(app, ctx) {
   const log = ctx.log || console;
   const dienst = () => ctx.dienste && ctx.dienste.push;
   let sw = null;
-  try { sw = fs.readFileSync(SW_DATEI, 'utf8'); } catch (e) { log.error(`[push] ${SW_DATEI} fehlt`); }
+  try { sw = fs.readFileSync(SW_DATEI, 'utf8'); } catch (e) { log.error(`[push] ${SW_DATEI} is missing`); }
 
   app.get('/sw.js', (req, res) => {
     if (!sw) return res.status(404).send(t('Not found'));

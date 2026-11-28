@@ -52,6 +52,32 @@ const tn = (n, eins, mehrere, werte) => t(Number(n) === 1 ? eins : mehrere, { n,
 const txn = (n, eins, mehrere, werte) => escText(tn(n, eins, mehrere, werte));
 const T = (text) => text;
 
+// Für das Log (immer englisch): Hinweise, die zugleich auf einer Seite stehen (z. B. „Drucker nicht erreichbar –
+// verbinde neu …" auf der Karte), entstehen in der Sprache der Oberfläche. englisch() führt einen deutschen Text aus
+// de.json auf seinen englischen Quelltext zurück – auch Vorlagen mit {platzhaltern}. Unbekanntes bleibt, wie es ist.
+let rueckwaerts = null;
+function englisch(text) {
+  const s = String(text ?? '');
+  if (!rueckwaerts) {
+    const genau = new Map();
+    const vorlagen = [];
+    for (const [en, de] of Object.entries(DE)) {
+      if (!genau.has(de)) genau.set(de, en);
+      if (/\{\w+\}/.test(de)) {
+        const muster = de.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\\?\{(\w+)\\?\}/g, (m, k) => `(?<${k}>[\\s\\S]+?)`);
+        try { vorlagen.push([new RegExp(`^${muster}$`), en]); } catch (e) { /* doppelter Platzhalter – nur genau */ }
+      }
+    }
+    rueckwaerts = { genau, vorlagen };
+  }
+  if (rueckwaerts.genau.has(s)) return rueckwaerts.genau.get(s);
+  for (const [re, en] of rueckwaerts.vorlagen) {
+    const m = re.exec(s);
+    if (m) return einsetzen(en, m.groups);
+  }
+  return s;
+}
+
 // ---- Texte im Quelltext finden (Test und Client) ----
 // Nur Literale in '…' oder "…" (ohne ${…}); tn: die beiden Literale nach dem ersten Argument.
 const LITERAL = String.raw`'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"`;
@@ -100,5 +126,5 @@ function clientTexte() {
 }
 
 module.exports = {
-  SPRACHEN, NAMEN, LOCALE, DE, setzen, aktuell, locale, lesen, t, tx, th, tn, txn, T, escText, texteIn, entschluesseln, clientTexte,
+  SPRACHEN, NAMEN, LOCALE, DE, setzen, aktuell, locale, lesen, t, tx, th, tn, txn, T, englisch, escText, texteIn, entschluesseln, clientTexte,
 };

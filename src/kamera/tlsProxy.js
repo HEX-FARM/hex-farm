@@ -103,7 +103,7 @@ class TlsProxy extends EventEmitter {
         let r;
         try { r = this.pruefen(ziel.getPeerCertificate()); } catch (e) { r = { ok: false, fehler: e }; }
         if (!r || !r.ok) { // falsches Zertifikat: ffmpeg bekommt keine Verbindung, der Code geht nicht raus
-          this.emit('fehler', new Error((r && r.fehler && r.fehler.message) || 'Zertifikat des Druckers abgelehnt'));
+          this.emit('fehler', new Error((r && r.fehler && r.fehler.message) || t('The printer’s certificate was rejected')));
           schliessen();
           return;
         }

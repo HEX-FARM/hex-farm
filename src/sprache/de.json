@@ -1628,5 +1628,12 @@
   "“{name}” uses compression method {methode} – only 0 and 8 (deflate) are supported": "„{name}“ nutzt Kompressionsmethode {methode} – unterstützt sind nur 0 und 8 (Deflate)",
   "≈ {n}/day sold · stock for {tage} days": "≈ {n}/Tag verkauft · Vorrat {tage} Tage",
   "✓ saved": "✓ gespeichert",
-  "✗ missing": "✗ fehlt"
+  "✗ missing": "✗ fehlt",
+  "The printer’s certificate was rejected": "Zertifikat des Druckers abgelehnt",
+  "Camera connection: {fehler}": "Kamera-Verbindung: {fehler}",
+  "ffmpeg stopped ({grund})": "ffmpeg beendet ({grund})",
+  "Camera service stopped": "Kamera-Dienst beendet",
+  "Message too long": "Nachricht zu lang",
+  "Status (MQTT)": "Status (MQTT)",
+  "Camera (RTSPS)": "Kamera (RTSPS)"
 }

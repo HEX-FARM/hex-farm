@@ -133,7 +133,7 @@ class KameraDienst {
 
   // Relay für einen Drucker (angelegt bei Bedarf). Wirft KameraFehler.
   relayFuer(id) {
-    if (this.gestoppt) throw new KameraFehler('Kamera-Dienst beendet', 503);
+    if (this.gestoppt) throw new KameraFehler(t('Camera service stopped'), 503);
     const d = this.drucker(id);
     if (!d) throw new KameraFehler(t('Unknown printer'), 404);
     const art = this.art(d);

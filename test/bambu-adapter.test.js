@@ -390,7 +390,7 @@ test('S7: kaputtes, tief verschachteltes JSON und werfende Zuhörer bringen den 
   await fake.senden({ print: { command: 'push_status', msg: 1, mc_percent: 8 } });
   const z = await warteAuf(adapter, (x) => x.prozent === 8, 3000, 'weiter verarbeitet');
   assert.strictEqual(z.online, true);
-  assert.ok(fehler.some((e) => /zu tief/.test(e.message)), fehler.map((e) => e.message).join(' | '));
+  assert.ok(fehler.some((e) => /nested too deeply/.test(e.message)), fehler.map((e) => e.message).join(' | '));
   assert.ok(fehler.some((e) => /not JSON/.test(e.message)));
   assert.ok(fehler.some((e) => /Zuhörer kaputt/.test(e.message)));
   assert.ok(zuTief(JSON.parse(`${'['.repeat(70)}${']'.repeat(70)}`)));

@@ -131,3 +131,37 @@ test('Sprache umschalten unter Settings → Appearance: gilt sofort, bleibt gesp
     await fest.stoppen();
   }
 });
+
+test('Log englisch auch bei deutscher Oberfläche: englisch() führt Hinweise zurück; Bambu meldet „Printer not reachable", die Karte zeigt Deutsch', { timeout: 10000 }, async (t) => {
+  const net = require('net');
+  const BambuAdapter = require('../src/drucker/adapter/bambu');
+  const { TlsPins } = require('../src/drucker/tlsPin');
+  assert.strictEqual(sprache.aktuell(), 'de');
+  assert.strictEqual(sprache.englisch('Drucker nicht erreichbar – verbinde neu …'), 'Printer not reachable – reconnecting …');
+  assert.strictEqual(sprache.englisch(sprache.t('Camera connection: {fehler}', { fehler: 'ECONNREFUSED' })), 'Camera connection: ECONNREFUSED');
+  assert.strictEqual(sprache.englisch('connect EHOSTUNREACH 192.0.2.10:9999'), 'connect EHOSTUNREACH 192.0.2.10:9999', 'Unbekanntes bleibt');
+  // Dienstnamen der Zertifikate: im Log englisch, auf der Seite in der Sprache der Oberfläche
+  const d = db.oeffnen(':memory:');
+  const pins = new TlsPins(d, { log: { log() {}, warn() {}, error() {} } });
+  pins.pruefen('a1-1', 'kamera6000', { raw: Buffer.from('zertifikat') });
+  assert.strictEqual(pins.stand('a1-1')[0].name, 'Kamera');
+  sprache.setzen('en');
+  try { assert.strictEqual(pins.stand('a1-1')[0].name, 'Camera'); } finally { sprache.setzen('de'); d.close(); }
+  // Adapter gegen einen Port, der jede Verbindung sofort trennt (bleibt belegt – kein anderer Test bekommt ihn)
+  const trenner = net.createServer((s) => s.destroy());
+  await new Promise((ok) => trenner.listen(0, '127.0.0.1', ok));
+  const port = trenner.address().port;
+  const adapter = new BambuAdapter(
+    { id: 'a1-1', name: 'A1', modell: 'A1', adapter: 'bambu', host: '127.0.0.1', seriennummer: 'SNTEST0003' },
+    { config: { PUSHALL_MIN: 5 }, code: 'LanCode8', log: { log() {}, warn() {}, error() {} },
+      optionen: { port, backoffStartMs: 50, backoffMaxMs: 200, pruefMs: 20, verbindenTimeoutMs: 1000 } },
+  );
+  const log = [];
+  adapter.on('fehler', (e) => log.push(e.message));
+  t.after(async () => { adapter.stop(); await new Promise((ok) => trenner.close(ok)); });
+  adapter.start();
+  const ende = Date.now() + 4000;
+  while (!log.length && Date.now() < ende) await new Promise((ok) => setTimeout(ok, 20));
+  assert.deepStrictEqual(log.slice(0, 1), ['Bambu a1-1: Printer not reachable – reconnecting …']);
+  assert.strictEqual(adapter.letzterZustand.hinweis, 'Drucker nicht erreichbar – verbinde neu …');
+});

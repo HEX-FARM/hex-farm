@@ -111,7 +111,7 @@ class QuelleBambu6000 extends EventEmitter {
         let r;
         try { r = this.pruefen(socket.getPeerCertificate()); } catch (e) { r = { ok: false, fehler: e }; }
         if (!r || !r.ok) {
-          this.fehler(new Error((r && r.fehler && r.fehler.message) || 'Zertifikat des Druckers abgelehnt'), 'ZERTIFIKAT');
+          this.fehler(new Error((r && r.fehler && r.fehler.message) || t('The printer’s certificate was rejected')), 'ZERTIFIKAT');
           socket.destroy();
           return;
         }
@@ -128,7 +128,7 @@ class QuelleBambu6000 extends EventEmitter {
     socket.on('data', (chunk) => this.daten(chunk));
     socket.on('error', (e) => {
       // Fehlermeldungen von Node enthalten nur Host/Port, nie den Code
-      this.fehler(new Error(`Kamera-Verbindung: ${e.code || e.message}`), e.code);
+      this.fehler(new Error(t('Camera connection: {fehler}', { fehler: e.code || e.message })), e.code);
     });
     socket.on('close', () => {
       if (!this.gestoppt && !this.fehlerGemeldet) {
