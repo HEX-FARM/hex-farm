@@ -27,7 +27,7 @@
     "better-sqlite3": "^12.11.1",
     "dotenv": "^18.0.4",
     "express": "^4.22.3",
-    "mqtt": "^5.16.0"
+    "mqtt": "^5.16.1"
   },
   "devDependencies": {
     "aedes": "^0.51.3"
