@@ -80,11 +80,11 @@ test('Gesundheit und Drucker-API: nur ausgewählte Felder, unbekannter Drucker 4
   });
 });
 
-test('Start mit Login, aber ohne LOGIN_HASH/SESSION_SECRET (0.10): Hinweis auf hex-farm zugang im Log (nie der Code selbst), Oberfläche gesperrt', async () => {
+test('Start mit Login, aber ohne LOGIN_HASH/SESSION_SECRET (0.10): Hinweis auf hex-farm access im Log (nie der Code selbst), Oberfläche gesperrt', async () => {
   await mitApp(async ({ basis, warnungen }) => {
-    assert.ok(warnungen.some((w) => /Noch kein Passkey\. Einrichtungscode auf diesem Rechner erzeugen: hex-farm zugang/.test(w)), warnungen.join(' | '));
+    assert.ok(warnungen.some((w) => /no passkey yet\. Create a setup code on this computer: hex-farm access/.test(w)), warnungen.join(' | '));
     assert.ok(!warnungen.some((w) => /[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}/.test(w)), 'kein Code im Log');
-    assert.ok(!warnungen.some((w) => w.includes('Kein Sitzungsschlüssel')));
+    assert.ok(!warnungen.some((w) => w.includes('No session key')));
     const r = await fetch(`${basis}/statistik`, { redirect: 'manual' });
     assert.strictEqual(r.status, 302);
     assert.match(ohneMs(r.headers.get('location')), /^\/login/);
@@ -100,7 +100,7 @@ test('SIGTERM: HEX-FARM beendet sich sauber mit Code 0 und schließt die Datenba
     let ausgabe = '';
     await new Promise((ok, fehler) => {
       const zeit = setTimeout(() => fehler(new Error(`kein Start: ${ausgabe}`)), 15000);
-      kind.stdout.on('data', (t) => { ausgabe += t; if (/HEX-FARM läuft auf Port \d+/.test(ausgabe)) { clearTimeout(zeit); ok(); } });
+      kind.stdout.on('data', (t) => { ausgabe += t; if (/HEX-FARM is running on port \d+/.test(ausgabe)) { clearTimeout(zeit); ok(); } });
       kind.stderr.on('data', (t) => { ausgabe += t; });
     });
     const ende = new Promise((ok) => kind.on('exit', (code, signal) => ok({ code, signal })));
@@ -150,12 +150,12 @@ test('HOST: lauscht nur auf der angegebenen Adresse (Pi: 127.0.0.1 hinter tailsc
 test('LOGIN_AUS mit https-Adresse: Start verweigert, bevor Datenbank oder Port geöffnet werden', () => {
   const { spawnSync } = require('child_process');
   assert.throws(() => starten({ PORT: 0, DB_DATEI: '/gibts/nicht/hexfarm.db', LOGIN_AUS: true, PUBLIC_URL: 'https://farm.test.ts.net', DRUCKER_DATEI }),
-    /^Error: LOGIN_AUS=1 ist mit PUBLIC_URL=https:\/\/farm\.test\.ts\.net nicht erlaubt – LOGIN_AUS aus der \.env nehmen\.$/);
+    /^Error: LOGIN_OFF=1 is not allowed with PUBLIC_URL=https:\/\/farm\.test\.ts\.net – remove LOGIN_OFF \(or LOGIN_AUS\) from the \.env\.$/);
   // so startet systemd den Dienst: klare Meldung, Rückgabe 1 (Neustart-Schleife bleibt sichtbar im Journal)
   const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'src', 'server.js')], {
     env: { PATH: process.env.PATH, PORT: '0', DATEN_DIR: '/gibts/nicht', LOGIN_AUS: '1', PUBLIC_URL: 'https://farm.test.ts.net' },
     encoding: 'utf8', timeout: 15000,
   });
   assert.strictEqual(r.status, 1);
-  assert.match(r.stderr, /^HEX-FARM startet nicht: LOGIN_AUS=1 ist mit PUBLIC_URL=https:\/\/farm\.test\.ts\.net nicht erlaubt/);
+  assert.match(r.stderr, /^HEX-FARM does not start: LOGIN_OFF=1 is not allowed with PUBLIC_URL=https:\/\/farm\.test\.ts\.net/);
 });

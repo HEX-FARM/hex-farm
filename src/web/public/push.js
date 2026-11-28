@@ -6,6 +6,15 @@
 // ============================================================
 (function () {
   'use strict';
+
+  // Texte: Deutsch liefert die Seite in <script id="texte"> (src/web/rahmen.js), sonst gilt der englische Text
+  var TEXTE = (function () {
+    try { var el = document.getElementById('texte'); return el ? JSON.parse(el.textContent) : {}; } catch (e) { return {}; }
+  })();
+  function t(text, werte) {
+    var s = Object.prototype.hasOwnProperty.call(TEXTE, text) ? TEXTE[text] : text;
+    return werte ? s.replace(/\{(\w+)\}/g, function (m, k) { return Object.prototype.hasOwnProperty.call(werte, k) ? String(werte[k]) : m; }) : s;
+  }
   var bereich = document.getElementById('push');
   if (!bereich) return;
   var statusEl = document.getElementById('push-status');
@@ -54,7 +63,7 @@
   function geraetName() {
     var ua = navigator.userAgent;
     var os = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Mac OS X/.test(ua) ? 'Mac' : /Android/.test(ua) ? 'Android'
-      : /Windows/.test(ua) ? 'Windows' : 'Gerät';
+      : /Windows/.test(ua) ? 'Windows' : t('Device');
     var br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox'
       : /Safari\//.test(ua) ? 'Safari' : 'Browser';
     var app = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches ? ' (App)' : '';
@@ -64,11 +73,11 @@
   // Was fehlt?
   var fehlt = null;
   if (!window.isSecureContext) {
-    fehlt = 'Push braucht eine sichere Verbindung. HEX-FARM über ' + (sollOrigin || 'https://…') + ' öffnen (https über Tailscale oder http://localhost am Mac).';
+    fehlt = t('Push needs a secure connection. Open HEX-FARM via {adresse} (https over Tailscale or http://localhost on the Mac).', { adresse: sollOrigin || 'https://…' });
   } else if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-    fehlt = 'Dieser Browser kann hier keine Push-Meldungen. Am iPhone: erst „Zum Home-Bildschirm" und HEX-FARM von dort öffnen.';
+    fehlt = t('This browser cannot do push notifications here. On the iPhone: first “Add to Home Screen” and open HEX-FARM from there.');
   } else if (!schluessel) {
-    fehlt = 'Push ist auf dem Server noch nicht eingerichtet (siehe oben).';
+    fehlt = t('Push is not set up on the server yet (see above).');
   }
   if (fehlt) {
     zeigen(fehlt, true);
@@ -83,25 +92,24 @@
 
   function zustandZeigen() {
     if (Notification.permission === 'denied') {
-      zeigen('Benachrichtigungen sind für HEX-FARM blockiert. In Chrome: Symbol links neben der Adresse → Benachrichtigungen → Zulassen. '
-        + 'Am Mac zusätzlich: Systemeinstellungen → Mitteilungen → Google Chrome → Mitteilungen erlauben.', true);
+      zeigen(t('Notifications are blocked for HEX-FARM. In Chrome: icon left of the address → Notifications → Allow. On the Mac also: System Settings → Notifications → Google Chrome → Allow notifications.'), true);
       return Promise.resolve();
     }
     return aktuellesAbo().then(function (abo) {
-      if (abo && !gleicherSchluessel(abo)) zeigen('Dieses Gerät hat ein Abo mit altem Schlüssel – bitte „Push einschalten" tippen.', true);
-      else zeigen(abo ? 'Push ist auf diesem Gerät eingeschaltet.' : 'Push ist auf diesem Gerät aus.');
+      if (abo && !gleicherSchluessel(abo)) zeigen(t('This device has a subscription with an old key – please tap “Switch on push”.'), true);
+      else zeigen(abo ? t('Push is switched on on this device.') : t('Push is off on this device.'));
       // eigenes Abo still mit dieser (frischen) Sitzung neu melden – nach einem Abmelden anderswo gilt es so wieder als
       // „von dieser Sitzung"; der Gerätename bleibt (nur senden, wenn Erlaubnis und Schlüssel stimmen)
       if (abo && gleicherSchluessel(abo) && Notification.permission === 'granted') {
         var j = abo.toJSON();
         post('/api/push/abo', { endpoint: j.endpoint, keys: j.keys, geraet: geraetName() }).catch(function () { /* still */ });
       }
-    }).catch(function (e) { zeigen('Service Worker nicht verfügbar: ' + e.message, true); });
+    }).catch(function (e) { zeigen(t('Service worker not available: {fehler}', { fehler: e.message }), true); });
   }
 
   if (an) {
     an.addEventListener('click', function () {
-      zeigen('Frage nach Erlaubnis …');
+      zeigen(t('Asking for permission …'));
       // requestPermission direkt im Tipp aufrufen (Safari verlangt das)
       Promise.resolve(Notification.requestPermission()).then(function (erlaubnis) {
         if (erlaubnis !== 'granted') return zustandZeigen();
@@ -116,19 +124,19 @@
           var j = abo.toJSON();
           return post('/api/push/abo', { endpoint: j.endpoint, keys: j.keys, geraet: geraetName() });
         }).then(function () {
-          zeigen('Push ist eingeschaltet. Jetzt „Testmeldung senden" tippen.');
+          zeigen(t('Push is switched on. Now tap “Send a test notification”.'));
           setTimeout(function () { window.location.reload(); }, 1500);
         });
-      }).catch(function (e) { zeigen('Einschalten fehlgeschlagen: ' + e.message, true); });
+      }).catch(function (e) { zeigen(t('Switching on failed: {fehler}', { fehler: e.message }), true); });
     });
   }
 
   if (test) {
     test.addEventListener('click', function () {
       test.disabled = true;
-      zeigen('Sende Testmeldung …');
-      post('/api/push/test').then(function (j) { zeigen(j.meldung || 'Gesendet.'); })
-        .catch(function (e) { zeigen('Test fehlgeschlagen: ' + e.message, true); })
+      zeigen(t('Sending a test notification …'));
+      post('/api/push/test').then(function (j) { zeigen(j.meldung || t('Sent.')); })
+        .catch(function (e) { zeigen(t('Test failed: {fehler}', { fehler: e.message }), true); })
         .then(function () { test.disabled = false; });
     });
   }
@@ -136,11 +144,11 @@
   if (aus) {
     aus.addEventListener('click', function () {
       aktuellesAbo().then(function (abo) {
-        if (!abo) { zeigen('Push ist auf diesem Gerät schon aus.'); return null; }
+        if (!abo) { zeigen(t('Push is already off on this device.')); return null; }
         var endpoint = abo.endpoint;
         return abo.unsubscribe().then(function () { return post('/api/push/abo/loeschen', { endpoint: endpoint }); })
-          .then(function () { zeigen('Push auf diesem Gerät ausgeschaltet.'); setTimeout(function () { window.location.reload(); }, 1000); });
-      }).catch(function (e) { zeigen('Ausschalten fehlgeschlagen: ' + e.message, true); });
+          .then(function () { zeigen(t('Push switched off on this device.')); setTimeout(function () { window.location.reload(); }, 1000); });
+      }).catch(function (e) { zeigen(t('Switching off failed: {fehler}', { fehler: e.message }), true); });
     });
   }
 

@@ -40,8 +40,9 @@ More in [docs/development.md](docs/development.md).
 ## Pull requests
 
 - One topic per PR, with tests. `npm test` must pass (CI checks Node 20, 22 and 24).
-- The user interface is German; documentation exists in English and German (`docs/` and `docs/de/`). Issues and PRs in
-  English or German are fine.
+- The interface is English with German as a choice: write new texts in English inside `t('…')` and add the German wording
+  to `src/sprache/de.json` (`npm test` tells you what is missing). Documentation exists in English and German (`docs/` and
+  `docs/de/`). Issues and PRs in English or German are fine.
 - By contributing you agree that your contribution is licensed under the Apache License 2.0 (see LICENSE).
 
 ---
@@ -77,6 +78,7 @@ Node ab 20, keine Build-Schritte, keine Frameworks: Express, server-gerenderte S
 ### Pull Requests
 
 - Ein Thema je PR, mit Tests. `npm test` muss grün sein (die CI prüft Node 20, 22 und 24).
-- Die Oberfläche ist deutsch; die Doku gibt es auf Englisch und Deutsch (`docs/` und `docs/de/`). Issues und PRs auf
-  Deutsch oder Englisch sind willkommen.
+- Die Oberfläche ist englisch, Deutsch ist wählbar: neue Texte englisch in `t('…')` schreiben und den deutschen Wortlaut in
+  `src/sprache/de.json` eintragen (`npm test` sagt, was fehlt). Die Doku gibt es auf Englisch und Deutsch (`docs/` und
+  `docs/de/`). Issues und PRs auf Deutsch oder Englisch sind willkommen.
 - Mit deinem Beitrag stimmst du zu, dass er unter der Apache License 2.0 steht (siehe LICENSE).

@@ -8,7 +8,8 @@
 // ============================================================
 const { einstellung } = require('../db');
 const { standLesen } = require('../packstation');
-const { NAME } = require('../packstation/name');
+const { name: quelleName } = require('../packstation/name');
+const { t } = require('../sprache');
 
 const QUELLEN = ['manuell', 'csv', 'packstation'];
 const PACKSTATION_ALT_MS = 24 * 3600000; // älterer Bestellstand → Warnung im Druckplan
@@ -81,12 +82,12 @@ function csvParsen(text) {
     const sku = (felder[spalteSku] || '').trim();
     const roh = (felder[spalteMenge] || '').trim().replace(',', '.');
     if (!sku) {
-      fehler.push({ zeile: z.nr, text: 'SKU fehlt' });
+      fehler.push({ zeile: z.nr, text: t('SKU missing') });
       return;
     }
     const menge = Number(roh);
     if (roh === '' || !Number.isFinite(menge) || menge < 0 || !Number.isInteger(menge)) {
-      fehler.push({ zeile: z.nr, text: `Menge „${felder[spalteMenge] || ''}" bei ${sku} ist keine ganze Zahl ≥ 0` });
+      fehler.push({ zeile: z.nr, text: t('Quantity “{menge}” for {sku} is not a whole number ≥ 0', { menge: felder[spalteMenge] || '', sku }) });
       return;
     }
     summen.set(sku, (summen.get(sku) || 0) + menge);
@@ -106,7 +107,7 @@ function packstationBedarf(db, jetzt = Date.now()) {
   const s = standLesen(db);
   if (!s) {
     return { quelle, eintraege: [], deaktiviert: true,
-      hinweis: `Noch kein Stand von der ${NAME} – PACKSTATION_URL prüfen (Einstellungen › Betrieb).` };
+      hinweis: t('No data from the {quelle} yet – check DEMAND_SOURCE_URL (Settings › Operation).', { quelle: quelleName() }) };
   }
   const b = (s.daten && s.daten.bestellungen) || {};
   const stand = b.stand ? Date.parse(b.stand) : null;
@@ -115,15 +116,15 @@ function packstationBedarf(db, jetzt = Date.now()) {
   const info = { quelle, eintraege, stand, abgerufen: s.zeit };
   if (!stand) {
     return { ...info, deaktiviert: true,
-      hinweis: `Die ${NAME} hat noch keine Bestellungen geladen – dort den Bestellstand auffrischen.` };
+      hinweis: t('The {quelle} has not loaded any orders yet – refresh the orders there.', { quelle: quelleName() }) };
   }
   const teile = [];
   // Scheitert der Abruf in der Bedarfsquelle, kann sie die Zeit ihres Zwischenspeichers trotzdem
   // auf „jetzt" setzen und die alten Daten behalten – der Stand wirkt dann frisch, ist es aber nicht.
   if (b.fehler) {
-    teile.push(`Achtung: Die ${NAME} meldet einen Fehler beim Abruf der Bestellungen („${b.fehler}“) – die offenen Bestellungen können veraltet sein, auch wenn der Stand frisch aussieht.`);
+    teile.push(t('Attention: the {quelle} reports an error while fetching the orders (“{fehler}”) – the open orders may be out of date, even if they look fresh.', { quelle: quelleName(), fehler: b.fehler }));
   } else if (jetzt - stand > PACKSTATION_ALT_MS) {
-    teile.push(`Der Bestellstand der ${NAME} ist ${Math.floor((jetzt - stand) / 3600000)} h alt – dort auffrischen.`);
+    teile.push(t('The orders of the {quelle} are {h} h old – refresh them there.', { quelle: quelleName(), h: Math.floor((jetzt - stand) / 3600000) }));
   }
   return teile.length ? { ...info, hinweis: teile.join(' ') } : info;
 }
@@ -150,8 +151,8 @@ function bedarfErsetzen(db, eintraege, jetzt = Date.now()) {
 function bedarfSetzen(db, sku, menge, jetzt = Date.now()) {
   const s = String(sku || '').trim();
   const m = Number(menge);
-  if (!s) throw new Error('SKU fehlt');
-  if (!Number.isInteger(m) || m < 0) throw new Error('Menge muss eine ganze Zahl ≥ 0 sein');
+  if (!s) throw new Error(t('SKU missing'));
+  if (!Number.isInteger(m) || m < 0) throw new Error(t('Quantity must be a whole number ≥ 0'));
   if (m === 0) {
     db.prepare('DELETE FROM bedarf_manuell WHERE sku = ?').run(s);
   } else {

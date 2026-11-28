@@ -42,7 +42,7 @@ Den Installer holen, ansehen und starten – als normaler Nutzer, nicht als root
 ```bash
 curl -fsSLO https://github.com/HEX-FARM/hex-farm/releases/latest/download/install.sh
 less install.sh            # ansehen, was er tut
-bash install.sh --probe    # zeigt alles, ändert nichts
+bash install.sh --dry-run  # zeigt alles, ändert nichts
 bash install.sh --tailscale
 ```
 
@@ -65,16 +65,16 @@ sha256sum -c SHA256SUMS
 ```
 
 Ohne Internet oder für eine bestimmte Datei: Release-Archiv, `SHA256SUMS` und `SHA256SUMS.sig` in denselben Ordner legen und
-`bash install.sh --datei hex-farm-<version>.tar.gz`.
+`bash install.sh --file hex-farm-<version>.tar.gz`.
 
 Was der Installer macht:
 
 | Was | Wo |
 |---|---|
-| Programm, je Version ein Ordner | `~/hex-farm/versionen/<version>`, Verweis `~/hex-farm/aktuell` |
+| Programm, je Version ein Ordner | `~/hex-farm/versions/<version>`, Verweise `~/hex-farm/current` und `~/hex-farm/previous` |
 | Einstellungen (nur für dich lesbar) | `~/hex-farm/.env` (Vorlage mit Erklärungen) |
-| Datenbank, Backups, Schlüssel | `~/hex-farm-daten` – bleibt bei jedem Update |
-| Sicherung der Datenbank vor jedem Update (die fünf neuesten) | `~/hex-farm/sicherungen` |
+| Datenbank, Backups, Schlüssel | `~/hex-farm-data` – bleibt bei jedem Update |
+| Sicherung der Datenbank vor jedem Update (die fünf neuesten) | `~/hex-farm/backups` |
 | der Installer selbst, für spätere Updates | `~/hex-farm/install.sh` |
 | Dienst (startet mit dem Rechner, begrenzt auf 512 MB und 1,5 Kerne) | `hex-farm.service` |
 | Befehl für die wichtigsten Handgriffe | `hex-farm` |
@@ -88,12 +88,12 @@ keine Geräte, keine Rechte für Systemänderungen. Was der Dienst darf, steht i
 
 Am Ende zeigt der Installer einen **Einrichtungscode** (gilt 60 Minuten und nur einmal). Öffne die https-Adresse auf deinem
 Mac oder iPhone, gib den Code ein und lege sofort einen **Passkey** an. Ab dann meldest du dich nur noch per Passkey an.
-Der Code steht nie im Log – er entsteht direkt in der Datenbank, wenn du `hex-farm zugang` aufrufst (das macht der Installer
+Der Code steht nie im Log – er entsteht direkt in der Datenbank, wenn du `hex-farm access` aufrufst (das macht der Installer
 beim ersten Mal für dich).
 
-- Code abgelaufen oder verloren: `hex-farm zugang` gibt einen neuen.
+- Code abgelaufen oder verloren: `hex-farm access` gibt einen neuen.
 - Weitere Geräte: *Einstellungen → Geräte & Passkeys*.
-- Kein Gerät mit Passkey zur Hand: `hex-farm zugang` gibt dann einen **Notfall-Code** (15 Minuten), mit dem du auf dem neuen
+- Kein Gerät mit Passkey zur Hand: `hex-farm access` gibt dann einen **Notfall-Code** (15 Minuten), mit dem du auf dem neuen
   Gerät einen Passkey anlegst.
 
 ## 4. Drucker eintragen
@@ -101,7 +101,7 @@ beim ersten Mal für dich).
 *Einstellungen → Drucker → Drucker hinzufügen*: ID (z. B. `p2s-1`), Name, Modell, Anbindung (Bambu, Moonraker, Creality),
 IP-Adresse, Seriennummer, Kamera und beim Bambu den **Zugangscode**. HEX-FARM verwahrt die Codes im Datenordner
 (`geheim/`, nur für HEX-FARM lesbar) und zeigt sie nie wieder an. Wer möchte, trägt sie stattdessen in die `.env` ein
-(`DRUCKER_<ID>_CODE`, hat Vorrang).
+(`PRINTER_<ID>_CODE`, früher `DRUCKER_<ID>_CODE`, hat Vorrang).
 
 Beim ersten Verbinden merkt sich HEX-FARM das **Zertifikat** jedes Bambu-Druckers (Status, Kamera) und prüft es danach jedes
 Mal, bevor der Zugangscode gesendet wird. Meldet sich unter der Adresse plötzlich ein Gerät mit anderem Zertifikat, geht der
@@ -111,7 +111,7 @@ nimmst du das neue Zertifikat unter *Einstellungen → Drucker* an (mit Touch ID
 Welche Bambu-Drucker im Netz sind (hört nur zu, sendet nichts):
 
 ```bash
-node ~/hex-farm/aktuell/tools/drucker-finden.js --sekunden 30
+node ~/hex-farm/current/tools/drucker-finden.js --seconds 30
 ```
 
 ## 5. Push-Meldungen
@@ -119,11 +119,13 @@ node ~/hex-farm/aktuell/tools/drucker-finden.js --sekunden 30
 *Einstellungen → Push-Meldungen → auf diesem Gerät einschalten.* Auf dem iPhone (ab iOS 16.4) HEX-FARM vorher in Safari über
 *Teilen → Zum Home-Bildschirm* ablegen und von dort öffnen. Den Push-Schlüssel erzeugt HEX-FARM selbst.
 
-## 6. Startwerte und Meldungstexte
+## 6. Sprache, Startwerte und Meldungstexte
 
+- Die Oberfläche startet auf Englisch. Auf Deutsch: *Settings → Appearance → Language* → Deutsch (oder `UI_LANGUAGE=de`
+  in der `.env`). Danach heißt der Ort *Einstellungen → Darstellung*.
 - *Einstellungen → Betrieb:* Standard-Material, Marke, Farbe und Rollengewicht für den Wareneingang, Filament-Lieferzeit,
   Soll-Druckstunden. Eine neue Installation startet mit PLA, 1000 g und 14 Tagen.
-- Bambus deutsche Meldungstexte (HMS) gehören nicht zu HEX-FARM. Wer sie möchte, erzeugt sie mit `tools/hms-texte.js` und legt
+- Bambus Meldungstexte (HMS) gehören nicht zu HEX-FARM. Wer sie möchte, erzeugt sie mit `tools/hms-texte.js` und legt
   `hms_texte.json` in den Datenordner (siehe [Konfiguration](konfiguration.md#meldungstexte-der-drucker)). Ohne sie zeigt HEX-FARM eigene Texte und verlinkt das Bambu-Wiki.
 
 ## Befehle
@@ -132,20 +134,20 @@ node ~/hex-farm/aktuell/tools/drucker-finden.js --sekunden 30
 |---|---|
 | `hex-farm status` | läuft der Dienst, welche Version, wie viele Drucker |
 | `hex-farm log` | Log live ansehen (Strg+C beendet) |
-| `hex-farm zugang` | neuer Einrichtungs- bzw. Notfall-Code |
+| `hex-farm access` | neuer Einrichtungs- bzw. Notfall-Code |
 | `hex-farm version` | installierte Version |
 | `hex-farm update` | auf die neueste Version aktualisieren (`--version X.Y.Z` für eine bestimmte) – mit dem abgelegten Installer, geprüft gegen den Schlüssel der ersten Installation |
-| `bash ~/hex-farm/install.sh --zurueck` | zurück auf die vorige Version |
-| `bash ~/hex-farm/install.sh --entfernen` | Dienst, Befehl und die eigene `tailscale serve`-Weiterleitung entfernen – Daten, `.env` und Versionen bleiben |
+| `bash ~/hex-farm/install.sh --rollback` | zurück auf die vorige Version |
+| `bash ~/hex-farm/install.sh --uninstall` | Dienst, Befehl und die eigene `tailscale serve`-Weiterleitung entfernen – Daten, `.env` und Versionen bleiben |
 
-Vor jedem Update sichert der Installer die Datenbank nach `~/hex-farm/sicherungen/vor-<version>-….db`. Startet die neue
+Vor jedem Update sichert der Installer die Datenbank nach `~/hex-farm/backups/before-<version>-….db`. Startet die neue
 Version nicht, schaltet er von selbst auf die vorige zurück. Dazu legt HEX-FARM jeden Tag ein Backup an (14 Stände,
-`~/hex-farm-daten/backup`).
+`~/hex-farm-data/backup`).
 
-Nur wenn du genau weißt, warum: `--ohne-signatur` installiert ohne Signaturprüfung (nur Prüfsumme; der abgelegte Installer
-bleibt dann, wie er war), `--ohne-pruefung` eine Datei ganz ohne `SHA256SUMS`, `--aelter` eine ältere Version als die
-installierte (zurück auf die vorige geht einfacher mit `--zurueck`, das nimmt auch die vorige Dienst-Datei mit).
-`--aus-quelle` übersetzt die Datenbank-Bibliothek selbst, statt sie fertig herunterzuladen (braucht `build-essential python3`).
+Nur wenn du genau weißt, warum: `--skip-signature` installiert ohne Signaturprüfung (nur Prüfsumme; der abgelegte Installer
+bleibt dann, wie er war), `--skip-checksum` eine Datei ganz ohne `SHA256SUMS`, `--older` eine ältere Version als die
+installierte (zurück auf die vorige geht einfacher mit `--rollback`, das nimmt auch die vorige Dienst-Datei mit).
+`--from-source` übersetzt die Datenbank-Bibliothek selbst, statt sie fertig herunterzuladen (braucht `build-essential python3`).
 
 Der Daten- und der Programmordner dürfen nicht der Home-Ordner sein und nicht ineinander liegen, und Node sollte systemweit
 (NodeSource) oder über nvm installiert sein – sonst sähe der abgeschottete Dienst mehr als nötig; der Installer sagt es dann.

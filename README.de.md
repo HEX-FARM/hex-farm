@@ -10,11 +10,12 @@ Raspberry Pi im eigenen Netz.
 [English](README.md) · **Deutsch**
 
 <p>
-  <img src="docs/bilder/uebersicht-desktop.webp" alt="HEX-FARM-Übersicht: fünf Drucker – Platte abnehmen, Pause, frei und zwei drucken" width="74%">
-  <img src="docs/bilder/uebersicht-handy.webp" alt="Dieselbe Übersicht am Handy" width="24%">
+  <img src="docs/bilder/de/uebersicht-desktop.webp" alt="HEX-FARM-Übersicht: fünf Drucker – Platte abnehmen, Pause, frei und zwei drucken" width="74%">
+  <img src="docs/bilder/de/uebersicht-handy.webp" alt="Dieselbe Übersicht am Handy" width="24%">
 </p>
 
-> Alle Bilder zeigen eine Simulation mit erfundenen Druckern und Produkten.
+> Die Oberfläche gibt es auf Englisch und Deutsch: Neue Installationen starten auf Englisch, umstellen unter
+> *Settings → Appearance → Language*. Alle Bilder zeigen eine Simulation mit erfundenen Druckern und Produkten.
 
 ## Was HEX-FARM kann
 
@@ -39,30 +40,30 @@ Raspberry Pi im eigenen Netz.
 
 | | |
 |---|---|
-| ![Drucker-Seite mit Kamera, Live-Werten und letzten Drucken](docs/bilder/drucker-desktop.webp) | ![Druckplan: freie Drucker, Warteschlange, Vorschläge und Bedarf](docs/bilder/druckplan-desktop.webp) |
+| ![Drucker-Seite mit Kamera, Live-Werten und letzten Drucken](docs/bilder/de/drucker-desktop.webp) | ![Druckplan: freie Drucker, Warteschlange, Vorschläge und Bedarf](docs/bilder/de/druckplan-desktop.webp) |
 | **Drucker-Seite** – Kamera, Live-Werte, letzte Drucke, Statusverlauf | **Druckplan** – freie Drucker, Warteschlange, Vorschläge nach Bedarf |
-| ![Filament: Bestand, Reichweite, Bestellungen und Rollen in den Druckern](docs/bilder/filament-desktop.webp) | ![Wartung nach Druckstunden je Drucker](docs/bilder/wartung-desktop.webp) |
+| ![Filament: Bestand, Reichweite, Bestellungen und Rollen in den Druckern](docs/bilder/de/filament-desktop.webp) | ![Wartung nach Druckstunden je Drucker](docs/bilder/de/wartung-desktop.webp) |
 | **Filament** – Bestand, Reichweite, Bestellungen, Rollen je Drucker | **Wartung** – was fällig ist, je Drucker, mit Wartungsbuch |
 
 <details>
 <summary>Weitere Bilder: Protokoll, Statistik, Katalog, Einstellungen, Handy</summary>
 
-![Protokoll aller Drucke mit Ergebnis, Teilen und Gramm](docs/bilder/protokoll-desktop.webp)
+![Protokoll aller Drucke mit Ergebnis, Teilen und Gramm](docs/bilder/de/protokoll-desktop.webp)
 **Protokoll** – jeder Druck mit Ergebnis, Teilen, Gramm und Hinweisen
 
-![Statistik: Druckstunden, Auslastung, Erfolgsquote, gedruckte Teile](docs/bilder/statistik-desktop.webp)
+![Statistik: Druckstunden, Auslastung, Erfolgsquote, gedruckte Teile](docs/bilder/de/statistik-desktop.webp)
 **Statistik** – Druckstunden, Auslastung je Drucker, Erfolgsquote, Druckzeit gegen Katalog
 
-![Katalog: Teile, Bestand, Artikel mit Stückliste, Druckdateien](docs/bilder/katalog-desktop.webp)
+![Katalog: Teile, Bestand, Artikel mit Stückliste, Druckdateien](docs/bilder/de/katalog-desktop.webp)
 **Katalog** – Teile und Bestand, Artikel (SKU) mit Stückliste, Druckdateien mit Mustern
 
-![Einstellungen: Drucker, Betrieb, Zugang, Push, Kameras](docs/bilder/einstellungen-desktop.webp)
+![Einstellungen: Drucker, Betrieb, Zugang, Push, Kameras](docs/bilder/de/einstellungen-desktop.webp)
 **Einstellungen** – Drucker, Betrieb, Zugang und Geräte, Push, Kameras und der Nur-Lese-Nachweis
 
 <p>
-  <img src="docs/bilder/drucker-handy.webp" alt="Drucker-Seite am Handy" width="24%">
-  <img src="docs/bilder/druckplan-handy.webp" alt="Druckplan am Handy" width="24%">
-  <img src="docs/bilder/filament-handy.webp" alt="Filament am Handy" width="24%">
+  <img src="docs/bilder/de/drucker-handy.webp" alt="Drucker-Seite am Handy" width="24%">
+  <img src="docs/bilder/de/druckplan-handy.webp" alt="Druckplan am Handy" width="24%">
+  <img src="docs/bilder/de/filament-handy.webp" alt="Filament am Handy" width="24%">
 </p>
 </details>
 
@@ -84,7 +85,7 @@ Auf einem Raspberry Pi 4 oder 5 (oder einem anderen Linux-Rechner mit systemd) m
 
 ```bash
 curl -fsSLO https://github.com/HEX-FARM/hex-farm/releases/latest/download/install.sh
-bash install.sh --probe       # zeigt, was passieren würde – ändert nichts
+bash install.sh --dry-run     # zeigt, was passieren würde – ändert nichts
 bash install.sh --tailscale   # installiert, richtet HTTPS im Tailnet ein, zeigt einen Einrichtungscode
 ```
 

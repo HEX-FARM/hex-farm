@@ -6,6 +6,15 @@
 (function () {
   'use strict';
 
+  // Texte: Deutsch liefert die Seite in <script id="texte"> (src/web/rahmen.js), sonst gilt der englische Text
+  var TEXTE = (function () {
+    try { var el = document.getElementById('texte'); return el ? JSON.parse(el.textContent) : {}; } catch (e) { return {}; }
+  })();
+  function t(text, werte) {
+    var s = Object.prototype.hasOwnProperty.call(TEXTE, text) ? TEXTE[text] : text;
+    return werte ? s.replace(/\{(\w+)\}/g, function (m, k) { return Object.prototype.hasOwnProperty.call(werte, k) ? String(werte[k]) : m; }) : s;
+  }
+
   var MAX_VORGABE = 50 * 1024 * 1024;
 
   function toast(text, ok) {
@@ -24,40 +33,40 @@
       if (label && label.classList) label.classList.remove('laedt');
     }
     if (!/\.(3mf|png)$/i.test(datei.name || '')) {
-      toast('Bitte eine .3mf oder ein .png wählen', false);
+      toast(t('Please choose a .3mf or a .png'), false);
       fertig();
       return;
     }
     if (datei.size > max) {
-      toast('Datei zu groß (höchstens ' + Math.round(max / 1024 / 1024) + ' MB)', false);
+      toast(t('File too large (at most {max})', { max: Math.round(max / 1024 / 1024) + ' MB' }), false);
       fertig();
       return;
     }
     if (!datei.size) {
-      toast('Leere Datei', false);
+      toast(t('Empty file'), false);
       fertig();
       return;
     }
     feld.disabled = true;
     if (label && label.classList) label.classList.add('laedt');
-    toast('Lade hoch …', true);
+    toast(t('Uploading …'), true);
     window.fetch(feld.getAttribute('data-bild-upload'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' },
       body: datei,
       credentials: 'same-origin',
     }).then(function (r) {
-      if (r.redirected) return { ok: false, meldung: 'Nicht mehr angemeldet – bitte Seite neu laden' };
+      if (r.redirected) return { ok: false, meldung: t('No longer signed in – please reload the page') };
       return r.json().catch(function () {
-        return { ok: false, meldung: r.status === 413 ? 'Datei zu groß' : 'Fehler ' + r.status };
+        return { ok: false, meldung: r.status === 413 ? t('File too large') : t('Error {status}', { status: r.status }) };
       });
     }).then(function (d) {
       var ok = Boolean(d && d.ok);
-      toast((d && d.meldung) || (ok ? 'Bild gespeichert' : 'Upload fehlgeschlagen'), ok);
+      toast((d && d.meldung) || (ok ? t('Image saved') : t('Upload failed')), ok);
       if (ok) setTimeout(function () { window.location.reload(); }, 900);
       else fertig();
     }).catch(function () {
-      toast('Upload fehlgeschlagen – Verbindung prüfen', false);
+      toast(t('Upload failed – check the connection'), false);
       fertig();
     });
   }

@@ -21,6 +21,7 @@
 // ============================================================
 const { leererZustand } = require('./normalform');
 const { hmsEintrag, druckFehlerEintrag, ROLLE_LEER_CODES } = require('./hms');
+const { t } = require('../sprache');
 
 const STATUS_AUS_GCODE = {
   IDLE: 'bereit',
@@ -129,7 +130,7 @@ function ohneKammersensor(p, modell) {
 }
 
 function temperaturen(p, modell) {
-  const t = {
+  const tl = {
     duese: zahl(p.nozzle_temper),
     dueseZiel: zahl(p.nozzle_target_temper),
     bett: zahl(p.bed_temper),
@@ -138,19 +139,19 @@ function temperaturen(p, modell) {
   };
   // Rückfall neues Layout (P2S/H2: device.extruder.info[], device.ctc.info) – mit Mitschnitt prüfen
   const dev = istObjekt(p.device) ? p.device : null;
-  if (dev && t.duese === null) {
+  if (dev && tl.duese === null) {
     const e0 = extruder0(p);
     if (e0 && e0.temp != null) {
       const g = gepackt(e0.temp);
-      t.duese = g.ist;
-      if (t.dueseZiel === null) t.dueseZiel = g.ziel;
+      tl.duese = g.ist;
+      if (tl.dueseZiel === null) tl.dueseZiel = g.ziel;
     }
   }
-  if (dev && t.kammer === null && istObjekt(dev.ctc) && istObjekt(dev.ctc.info) && dev.ctc.info.temp != null) {
-    t.kammer = gepackt(dev.ctc.info.temp).ist;
+  if (dev && tl.kammer === null && istObjekt(dev.ctc) && istObjekt(dev.ctc.info) && dev.ctc.info.temp != null) {
+    tl.kammer = gepackt(dev.ctc.info.temp).ist;
   }
-  if (ohneKammersensor(p, modell)) t.kammer = null;
-  return t;
+  if (ohneKammersensor(p, modell)) tl.kammer = null;
+  return tl;
 }
 
 function trayZuSlot(tray, name, aktiv, { ohneRest = false } = {}) {
@@ -219,7 +220,7 @@ function slots(p, status) {
 function statusHinweis(p, status) {
   if (!LAUFEND.has(status)) return null;
   const e = sicher(() => druckFehlerEintrag(p.print_error), null);
-  if (zahl(p.stg_cur) === STG_ROLLE_LEER || (e && ROLLE_LEER_CODES.includes(e.code))) return 'Pause: Rolle leer';
+  if (zahl(p.stg_cur) === STG_ROLLE_LEER || (e && ROLLE_LEER_CODES.includes(e.code))) return t('Pause: spool empty');
   if (e && e.code === '07FF_8010') return 'Pause: Filament klemmt';
   return null;
 }

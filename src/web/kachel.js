@@ -27,12 +27,13 @@
 //  Alles, was aus Druckerdaten oder DB stammt, läuft durch esc(); Farben nur als #RRGGBB.
 // ============================================================
 const { esc } = require('./rahmen');
-const { STATUS, NICHT_EINGERICHTET, nichtEingerichtet, BEKANNT_AUS, meldungRot } = require('../drucker/normalform');
+const { STATUS, nichtEingerichtet, wasFehlt, BEKANNT_AUS, bekanntText, meldungRot } = require('../drucker/normalform');
 const { wikiLink } = require('../drucker/hms');
-const { dauer, dauerKurz, endeText, seitText, gewichtKurz, uhrzeit } = require('./format');
+const { dauer, dauerKurz, endeText, endeTextKurz, seitText, seitDauer, gewichtKurz, uhrzeit } = require('./format');
 const { gruppeFuer, endeZeit, zaehlen } = require('./dringlichkeit');
 const { symbol, modellSymbol } = require('./symbole');
 const { pill, mikroLabel } = require('./muster');
+const { t, txn, tx, th, tn, T } = require('../sprache');
 
 const LAUFEND = new Set(['druckt', 'vorbereiten', 'pause']);
 const MIT_JOB = new Set(['druckt', 'vorbereiten', 'pause', 'fertig', 'fehler']);
@@ -88,15 +89,15 @@ function modellText(d) {
 function statusText(e) {
   const z = e.zustand || {};
   switch (e.gruppe) {
-    case 'stoerung': return 'Störung';
-    case 'abnehmen': return 'Platte abnehmen';
-    case 'pause': return 'Pause';
-    case 'offline': return 'Offline';
-    case 'druckt': return z.status === 'vorbereiten' ? 'Bereitet vor' : 'Druckt';
-    case 'frei': return z.status === 'unbekannt' ? 'Status unbekannt' : 'Frei';
+    case 'stoerung': return t('Fault');
+    case 'abnehmen': return t('Clear plate');
+    case 'pause': return t('Paused');
+    case 'offline': return t('Offline');
+    case 'druckt': return z.status === 'vorbereiten' ? t('Preparing') : t('Printing');
+    case 'frei': return z.status === 'unbekannt' ? t('Status unknown') : t('Idle');
     default:
-      if (z.status === 'manuell') return 'Ohne Live-Daten';
-      return nichtEingerichtet(z) ? 'Nicht eingerichtet' : 'Offline (bekannt)';
+      if (z.status === 'manuell') return t('No live data');
+      return nichtEingerichtet(z) ? t('Not set up') : t('Offline (known)');
   }
 }
 
@@ -111,22 +112,22 @@ function veraltetSeit(e, jetzt) {
   return null;
 }
 
-// zweite Zeile im Band: „wartet seit 1 h 20", „seit 2 h offline", „keine Daten seit 3 min" …
+// zweite Zeile im Band: „waiting for 1 h 20", „offline for 2 h", „no data for 3 min" …
 // (frei: „Frei seit …" steht groß im STATUS-Feld der Karte, nicht doppelt im Band)
 function kopfZeile2(e, jetzt) {
   const z = e.zustand || {};
   const seit = Number.isFinite(e.seit) ? e.seit : null;
   const alt = veraltetSeit(e, jetzt);
-  if (alt != null) return { text: alt ? `keine Daten ${seitText(alt, jetzt)}` : 'keine aktuellen Daten', warn: true };
+  if (alt != null) return { text: alt ? t('no data {seit}', { seit: seitText(alt, jetzt) }) : t('no current data'), warn: true };
   switch (e.gruppe) {
-    case 'abnehmen': return { text: seit ? `wartet ${seitText(seit, jetzt)}` : '' };
+    case 'abnehmen': return { text: seit ? t('waiting {seit}', { seit: seitText(seit, jetzt) }) : '' };
     case 'offline':
-      if (seit) return { text: `${seitText(seit, jetzt)} offline` };
-      return { text: Number.isFinite(z.zeit) && z.zeit > 0 ? `keine Daten ${seitText(z.zeit, jetzt)}` : '' };
+      if (seit) return { text: t('offline {seit}', { seit: seitText(seit, jetzt) }) };
+      return { text: Number.isFinite(z.zeit) && z.zeit > 0 ? t('no data {seit}', { seit: seitText(z.zeit, jetzt) }) : '' };
     case 'stoerung':
       return { text: [z.hinweis, z.status === 'fehler' && seit ? seitText(seit, jetzt) : ''].filter(Boolean).join(' · ') };
     case 'pause':
-      return { text: [z.hinweis, seit ? `pausiert ${seitText(seit, jetzt)}` : ''].filter(Boolean).join(' · ') };
+      return { text: [z.hinweis, seit ? t('paused {seit}', { seit: seitText(seit, jetzt) }) : ''].filter(Boolean).join(' · ') };
     default: return { text: '' };
   }
 }
@@ -154,22 +155,22 @@ function kapselnHtml(eintrag, jetzt = Date.now(), { kamera = true } = {}) {
   const d = e.drucker || {};
   const z = e.zustand || {};
   const teile = [];
-  if (z.status === 'manuell') teile.push(pill({ ton: 'neutral', symbol: 'info', text: 'Ohne Live-Daten' }));
-  else if (nichtEingerichtet(z)) teile.push(pill({ ton: 'neutral', symbol: 'offline', text: 'Nicht verbunden' }));
+  if (z.status === 'manuell') teile.push(pill({ ton: 'neutral', symbol: 'info', text: t('No live data') }));
+  else if (nichtEingerichtet(z)) teile.push(pill({ ton: 'neutral', symbol: 'offline', text: t('Not connected') }));
   else if (!z.online || z.status === 'offline') {
     const seit = e.gruppe === 'offline' && Number.isFinite(e.seit) ? ` ${seitText(e.seit, jetzt)}` : '';
-    teile.push(pill({ ton: 'neutral', symbol: 'offline', text: `Offline${seit}` }));
+    teile.push(pill({ ton: 'neutral', symbol: 'offline', text: `${t('Offline')}${seit}` }));
   } else if (veraltetSeit(e, jetzt) != null) {
-    teile.push(pill({ ton: 'warn', symbol: 'verbunden', text: 'Daten veraltet' }));
+    teile.push(pill({ ton: 'warn', symbol: 'verbunden', text: t('Data out of date') }));
   } else {
-    teile.push(pill({ ton: 'ok', symbol: 'verbunden', text: 'Verbunden' }));
+    teile.push(pill({ ton: 'ok', symbol: 'verbunden', text: t('Connected') }));
   }
   if (hatLiveDaten(z)) {
     const fehler = (z.fehler || []).filter(aufKachel);
-    if (!fehler.length) teile.push(pill({ ton: 'ok', symbol: 'haken', text: 'Keine Fehler' }));
+    if (!fehler.length) teile.push(pill({ ton: 'ok', symbol: 'haken', text: t('No errors') }));
     else {
       const leicht = fehler.every((f) => !meldungRot(f, z)); // rot nur, solange der Drucker deswegen steht
-      teile.push(pill({ ton: leicht ? 'warn' : 'fehler', symbol: 'warnung', text: `${fehler.length} ${fehler.length === 1 ? 'Meldung' : 'Meldungen'}` }));
+      teile.push(pill({ ton: leicht ? 'warn' : 'fehler', symbol: 'warnung', text: tn(fehler.length, '{n} message', '{n} messages') }));
     }
   }
   // Wartung: fällig im Wartungsprogramm (HEX-FARM zählt die Druckstunden selbst, kachelDaten) oder der Drucker
@@ -178,13 +179,13 @@ function kapselnHtml(eintrag, jetzt = Date.now(), { kamera = true } = {}) {
   const erinnert = hatLiveDaten(z) && (z.fehler || []).some((f) => f && f.art === 'wartung');
   if (programm.length || erinnert) {
     teile.push(pill({
-      ton: 'warn', symbol: 'schraubenschluessel', text: 'Wartung fällig', href: `/wartung#w-${encodeURIComponent(d.id || '')}`,
-      titel: programm.length ? programm.join(', ') : 'Der Drucker erinnert an eine Wartung',
+      ton: 'warn', symbol: 'schraubenschluessel', text: t('Maintenance due'), href: `/wartung#w-${encodeURIComponent(d.id || '')}`,
+      titel: programm.length ? programm.join(', ') : t('The printer reminds you of maintenance'),
     }));
   }
   if (kamera && hatKamera(d)) {
     teile.push(pill({
-      ton: 'neutral', symbol: 'kamera', label: `Kamera von ${d.name} ansehen`, titel: 'Kamera ansehen', href: druckerHref(d), klasse: 'kamera-pill',
+      ton: 'neutral', symbol: 'kamera', label: t('View camera of {name}', { name: d.name }), titel: t('View camera'), href: druckerHref(d), klasse: 'kamera-pill',
     }));
   }
   return teile.join('');
@@ -219,27 +220,27 @@ function kameraHtml(d, kamera, z = {}) {
 
 function teilHtml(e, { fertig = false } = {}) {
   const z = e.zustand || {};
-  const t = e.teil;
-  const vor = fertig ? '<span class="st-vor">Fertig:</span> ' : '';
-  if (t && t.name) {
-    const stueck = t.stueck ? ` <span class="stueck">× ${esc(t.stueck)}</span>` : '';
-    return `<div class="st-teil"><div class="teil-name">${vor}${esc(t.name)}${stueck}</div>`
+  const teil = e.teil;
+  const vor = fertig ? `<span class="st-vor">${tx('Done:')}</span> ` : '';
+  if (teil && teil.name) {
+    const stueck = teil.stueck ? ` <span class="stueck">× ${esc(teil.stueck)}</span>` : '';
+    return `<div class="st-teil"><div class="teil-name">${vor}${esc(teil.name)}${stueck}</div>`
       + `${z.datei ? `<div class="datei" title="${esc(z.datei)}">${esc(z.datei)}</div>` : ''}</div>`;
   }
   if (!z.datei) return '';
   // nicht im Katalog: Dateiname (ohne Endung) ist die einzige Angabe – zuordnen im Protokoll
   return `<div class="st-teil"><div class="teil-name" title="${esc(z.datei)}">${vor}${esc(dateiKurz(z.datei))}</div>`
-    + '<div class="datei katalog-fehlt">nicht im Katalog · <a href="/protokoll#zuordnen">zuordnen</a></div></div>';
+    + `<div class="datei katalog-fehlt">${tx('not in catalog')} · <a href="/protokoll#zuordnen">${tx('assign')}</a></div></div>`;
 }
 
 function zeitHtml(e, jetzt) {
   const z = e.zustand || {};
   const ende = endeZeit(e, jetzt);
   if (z.status === 'pause') {
-    return z.restMin == null ? '' : `<div class="zeit">noch <b>${esc(dauerKurz(z.restMin))}</b> · pausiert</div>`;
+    return z.restMin == null ? '' : `<div class="zeit">${th('{rest} left · paused', { rest: `<b>${esc(dauerKurz(z.restMin))}</b>` })}</div>`;
   }
-  if (ende == null) return z.status === 'vorbereiten' ? '<div class="zeit">Druck startet gleich …</div>' : '';
-  return `<div class="zeit">fertig in <b>${esc(dauerKurz((ende - jetzt) / 60000))}</b>`
+  if (ende == null) return z.status === 'vorbereiten' ? `<div class="zeit">${tx('Print starting soon …')}</div>` : '';
+  return `<div class="zeit">${th('done in {dauer}', { dauer: `<b>${esc(dauerKurz((ende - jetzt) / 60000))}</b>` })}`
     + ` <span class="ende">· ${esc(endeText(ende, jetzt))}</span></div>`;
 }
 
@@ -250,23 +251,23 @@ function fortschrittHtml(z) {
     + `<span class="prozent">${p} %</span></div>`;
 }
 
-const ERGEBNIS_WORT = { fertig: 'fertig', abgebrochen: 'abgebrochen', fehlgeschlagen: 'fehlgeschlagen' };
+const ERGEBNIS_WORT = { fertig: T('done'), abgebrochen: T('cancelled'), fehlgeschlagen: T('failed') };
 
-// „Zuletzt: Klammer · fertig 14:32" (heute nur die Uhrzeit, sonst „gestern 22:15", „Do 14:00" …)
+// „Last: Clip · done 14:32" (heute nur die Uhrzeit, sonst „yesterday 22:15", „Thu 14:00" …)
 function zuletztHtml(e, jetzt) {
   const l = e.zuletzt;
   if (!l || !Number.isFinite(l.ende)) return '';
-  const name = l.teil || dateiKurz(l.datei) || 'Druck';
-  const wann = endeText(l.ende, jetzt).replace(/^heute /, '');
-  return `<div class="st-teil"><div class="zuletzt">Zuletzt: <b>${esc(name)}</b>`
-    + ` <span class="zl-ende">· ${esc(ERGEBNIS_WORT[l.ergebnis] || 'beendet')} ${esc(wann)}</span></div></div>`;
+  const name = l.teil || dateiKurz(l.datei) || t('Print');
+  const wann = endeTextKurz(l.ende, jetzt);
+  return `<div class="st-teil"><div class="zuletzt">${th('Last: {name}', { name: `<b>${esc(name)}</b>` })}`
+    + ` <span class="zl-ende">· ${tx(ERGEBNIS_WORT[l.ergebnis] || T('ended'))} ${esc(wann)}</span></div></div>`;
 }
 
-// „Frei seit 1 h 20" – groß wie „fertig in …"
+// „Idle for 1 h 20" – groß wie „done in …"
 function freiHtml(e, jetzt) {
   const z = e.zustand || {};
   if (e.gruppe !== 'frei' || z.status !== 'bereit' || !Number.isFinite(e.seit)) return '';
-  return `<div class="zeit">Frei seit <b>${esc(seitText(e.seit, jetzt).replace(/^seit /, ''))}</b></div>`;
+  return `<div class="zeit">${th('Idle for {dauer}', { dauer: `<b>${esc(seitDauer(e.seit, jetzt))}</b>` })}</div>`;
 }
 
 // „Als Nächstes: Teil · noch 4 Platten" (frei) bzw. „Danach: …" (abnehmen) aus der Warteschlange,
@@ -276,11 +277,11 @@ function naechsterHtml(e) {
   if (!n || !(n.teil || n.druckdatei)) return '';
   const was = n.teil || n.druckdatei;
   if (n.art === 'vorschlag') {
-    return `<div class="naechst vorschlag"><span class="nx-vor">Vorschlag:</span> <a href="/druckplan#frei">${esc(was)}</a>`
-      + `${n.platten > 1 ? `<span class="nx-mehr"> · ${esc(n.platten)} Platten</span>` : ''}</div>`;
+    return `<div class="naechst vorschlag"><span class="nx-vor">${tx('Suggestion:')}</span> <a href="/druckplan#frei">${esc(was)}</a>`
+      + `${n.platten > 1 ? `<span class="nx-mehr"> · ${tx('{n} plates', { n: n.platten })}</span>` : ''}</div>`;
   }
-  const rest = n.rest > 1 ? ` · noch ${n.rest} Platten` : '';
-  return `<div class="naechst"><span class="nx-vor">${e.gruppe === 'abnehmen' ? 'Danach:' : 'Als Nächstes:'}</span> `
+  const rest = n.rest > 1 ? ` · ${t('{n} plates left', { n: n.rest })}` : '';
+  return `<div class="naechst"><span class="nx-vor">${esc(e.gruppe === 'abnehmen' ? t('Then:') : t('Next:'))}</span> `
     + `<a href="/druckplan#warteschlange">${esc(was)}</a>${rest ? `<span class="nx-mehr">${esc(rest)}</span>` : ''}</div>`;
 }
 
@@ -289,11 +290,14 @@ function naechsterHtml(e) {
 function abkuehlenHtml(e, jetzt) {
   const a = e.abkuehlen;
   if (!a || e.gruppe !== 'abnehmen') return '';
-  if (a.kalt) return `<div class="abkuehlen kalt">${symbol('haken')}<span><b>Kalt</b> – jetzt abnehmen</span></div>`;
-  if (a.heizt) return `<div class="abkuehlen">${symbol('thermometer')}<span><b>Bett noch beheizt</b> · abnehmen ab ${esc(a.grenze)} °C</span></div>`;
-  let text = `bis ${esc(a.grenze)} °C`;
-  if (Number.isFinite(a.abUm)) text = a.abUm <= jetzt ? 'gleich kalt' : `kalt ab ca. ${esc(endeText(a.abUm, jetzt).replace(/^heute /, ''))}`;
-  return `<div class="abkuehlen">${symbol('thermometer')}<span><b>Kühlt ab</b> · ${text}</span></div>`;
+  if (a.kalt) return `<div class="abkuehlen kalt">${symbol('haken')}<span><b>${tx('Cold')}</b> – ${tx('clear now')}</span></div>`;
+  if (a.heizt) {
+    return `<div class="abkuehlen">${symbol('thermometer')}<span><b>${tx('Bed still heated')}</b> · `
+      + `${tx('clear from {grenze} °C', { grenze: a.grenze })}</span></div>`;
+  }
+  let text = t('down to {grenze} °C', { grenze: a.grenze });
+  if (Number.isFinite(a.abUm)) text = a.abUm <= jetzt ? t('cold soon') : t('cold at about {zeit}', { zeit: endeTextKurz(a.abUm, jetzt) });
+  return `<div class="abkuehlen">${symbol('thermometer')}<span><b>${tx('Cooling down')}</b> · ${esc(text)}</span></div>`;
 }
 
 function statusHtml(e, jetzt, { kamera }) {
@@ -319,7 +323,7 @@ function statusHtml(e, jetzt, { kamera }) {
   const kam = kameraHtml(d, kamera, z);
   if (!inhalt.length && !kam) return '';
   const bild = bildUrl ? `<img class="teil-bild" src="${esc(bildUrl)}" alt="" width="72" height="72" loading="lazy">` : '';
-  return `${mikroLabel('Status')}<div class="st">${kam}${bild}${inhalt.join('')}</div>`;
+  return `${mikroLabel(t('Status'))}<div class="st">${kam}${bild}${inhalt.join('')}</div>`;
 }
 
 // „Platte ist leer" direkt auf der Karte – nur beim Abnehmen und ohne PrintFlow
@@ -328,11 +332,11 @@ function platteLeerHtml(e) {
   if (e.gruppe !== 'abnehmen' || d.printflow) return '';
   return `<form class="platte-leer" method="post" action="/drucker/${esc(encodeURIComponent(d.id))}/platte-leer" data-schnell>`
     + '<input type="hidden" name="weiter" value="/">'
-    + '<button class="haupt" type="submit">Platte ist leer</button></form>';
+    + `<button class="haupt" type="submit">${tx('Plate is clear')}</button></form>`;
 }
 
 // ---- 4. TEMPERATUREN: nur mit Live-Daten, nur was der Drucker meldet, nur während er arbeitet oder heizt ----
-const MESSSTELLEN = [['duese', 'Düse', 'dueseZiel'], ['bett', 'Bett', 'bettZiel'], ['kammer', 'Kammer', null]];
+const MESSSTELLEN = [['duese', T('Nozzle'), 'dueseZiel'], ['bett', T('Bed'), 'bettZiel'], ['kammer', T('Chamber'), null]];
 
 // Arbeitet er (vorbereiten, druckt, Pause, Störung), stehen alle Messstellen auf der Karte. Sonst nur die mit
 // gesetztem Ziel (heizt oder hält – am Ziel ruhig dank TEMP_TOLERANZ): frei, abnehmen und offline kühlt er ab,
@@ -358,10 +362,10 @@ function tempsHtml(e) {
   const kacheln = messstellen(e).map(([k, name, ziel]) => {
     const wert = tempKarte(tp[k], ziel ? tp[ziel] : null);
     const soll = ziel && imSoll(tp[k], tp[ziel]) ? ' im-soll' : '';
-    return wert ? `<div class="temp t-${k}${soll}">${symbol('thermometer', { groesse: 18 })}<span class="t-name">${name}</span>`
+    return wert ? `<div class="temp t-${k}${soll}">${symbol('thermometer', { groesse: 18 })}<span class="t-name">${tx(name)}</span>`
       + `<b>${esc(wert)}</b></div>` : '';
   }).filter(Boolean);
-  return kacheln.length ? `${mikroLabel('Temperaturen')}<div class="temps">${kacheln.join('')}</div>` : '';
+  return kacheln.length ? `${mikroLabel(t('Temperatures'))}<div class="temps">${kacheln.join('')}</div>` : '';
 }
 
 // ---- 5. FILAMENT ----
@@ -381,7 +385,7 @@ function rollenZeile(e) {
   const p = prozentVon(r.rest_g, r.netto_g);
   const zusatz = [r.marke, r.farbe].filter(Boolean).join(' · ');
   return `<div class="rolle-zeile">${farbPunkt(farbe)}`
-    + `<span class="rz-name"><b>${esc(r.material || 'Rolle')}</b>${zusatz ? ` ${esc(zusatz)}` : ''}</span>`
+    + `<span class="rz-name"><b>${esc(r.material || t('Spool'))}</b>${zusatz ? ` ${esc(zusatz)}` : ''}</span>`
     + `<span class="rz-rest"><b>${esc(gewichtKurz(r.rest_g))}</b>${p != null ? ` · ${p} %` : ''}</span>`
     + `${p != null ? `<span class="rz-balken${p <= 10 ? ' wenig' : ''}"><i style="width:${p}%"></i></span>` : ''}</div>`;
 }
@@ -389,19 +393,19 @@ function rollenZeile(e) {
 // Rollen-Hinweise (Kästchen): nicht erfasst (fehlt), laut Buchung leer (unklar), reicht nicht (knapp) –
 // jedes mit eigener Klasse: Größe S zeigt alle drei einzeilig (uebersicht.js)
 function rolleHinweisHtml(e, jetzt) {
-  if (!e.rolle) return '<div class="rolle fehlt"><a href="/filament">Rolle nicht erfasst</a></div>';
+  if (!e.rolle) return `<div class="rolle fehlt"><a href="/filament">${tx('Spool not recorded')}</a></div>`;
   // Rest laut Buchung ≤ 0: Die Buchung ist eine Schätzung – kein roter Alarm,
   // sondern ein Hinweis, die Rolle nachzuwiegen bzw. den Wechsel zu buchen
   // (gewogen wird erst nach dem Druck, sonst zählt der laufende doppelt)
   if (e.rolleLeer) {
-    return '<div class="rolle unklar">Rolle laut Buchung leer – <a href="/filament">nach dem Druck nachwiegen oder Wechsel buchen</a></div>';
+    return `<div class="rolle unklar">${tx('Spool empty according to bookings')} – <a href="/filament">${tx('weigh it after the print or book a change')}</a></div>`;
   }
-  // bleibt bis zum Druckende stehen; „leer ca. heute 18:20" nur mit Restzeit und nicht in der Pause
+  // bleibt bis zum Druckende stehen; „empty at about today 18:20" nur mit Restzeit und nicht in der Pause
   if (e.knapp) {
     const drauf = Number.isFinite(e.rolleJetzt_g) ? e.rolleJetzt_g : e.rolle.rest_g;
-    const wann = Number.isFinite(e.leerUm) ? ` – leer ca. <b>${esc(endeText(e.leerUm, jetzt))}</b>` : '';
-    return `<div class="rolle knapp">⚠ Rolle reicht nicht für diesen Druck${wann}`
-      + ` (noch ca. ${esc(gewichtKurz(drauf))} drauf, braucht noch ca. ${esc(gewichtKurz(e.restBedarf_g))})</div>`;
+    const wann = Number.isFinite(e.leerUm) ? ` – ${th('empty at about {zeit}', { zeit: `<b>${esc(endeText(e.leerUm, jetzt))}</b>` })}` : '';
+    return `<div class="rolle knapp">⚠ ${tx('Spool is not enough for this print')}${wann}`
+      + ` (${tx('about {drauf} left, needs about {bedarf} more', { drauf: gewichtKurz(drauf), bedarf: gewichtKurz(e.restBedarf_g) })})</div>`;
   }
   return '';
 }
@@ -413,7 +417,7 @@ function amsHtml(z) {
   return `<div class="ams">${faecher.map((s) => {
     const rest = s.restProzent != null && Number.isFinite(Number(s.restProzent)) ? ` · ${Math.round(Number(s.restProzent))} %` : '';
     return `<span class="ams-slot${s.aktiv ? ' aktiv' : ''}">${farbPunkt(s.farbe)}<b>${esc(s.slot)}</b> ${esc(s.material || '?')}${rest}`
-      + `${s.aktiv ? '<span class="vh"> (aktiv)</span>' : ''}</span>`;
+      + `${s.aktiv ? `<span class="vh"> (${tx('active')})</span>` : ''}</span>`;
   }).join('')}</div>`;
 }
 
@@ -427,7 +431,7 @@ function filamentHtml(e, jetzt) {
   }
   if (z.online) teile.push(amsHtml(z));
   const inhalt = teile.filter(Boolean);
-  return inhalt.length ? `${mikroLabel('Filament')}${inhalt.join('')}` : '';
+  return inhalt.length ? `${mikroLabel(t('Filament'))}${inhalt.join('')}` : '';
 }
 
 // ---- 6. Meldungen und Hinweise ----
@@ -436,7 +440,7 @@ function filamentHtml(e, jetzt) {
 function codeHtml(f) {
   if (!f.code) return '';
   const wiki = !f.text && wikiLink(f.code);
-  return wiki ? ` <a class="hms-code" href="${esc(wiki)}" target="_blank" rel="noopener noreferrer" title="Im Bambu-Wiki nachsehen">${esc(f.code)}</a>`
+  return wiki ? ` <a class="hms-code" href="${esc(wiki)}" target="_blank" rel="noopener noreferrer" title="${esc(t('Look it up in the Bambu wiki'))}">${esc(f.code)}</a>`
     : ` <span class="hms-code">${esc(f.code)}</span>`;
 }
 
@@ -446,10 +450,10 @@ function fehlerHtml(e, anzahl = 2) {
   const d = e.drucker || {};
   const alle = (z.fehler || []).filter(aufKachel);
   const zeilen = alle.slice(0, anzahl).map((f) =>
-    `<div class="hms${meldungRot(f, z) ? '' : ' leicht'}"><span class="hms-text">${esc(f.text || 'Fehler')}</span>${codeHtml(f)}</div>`);
+    `<div class="hms${meldungRot(f, z) ? '' : ' leicht'}"><span class="hms-text">${esc(f.text || t('Error'))}</span>${codeHtml(f)}</div>`);
   const mehr = alle.length - zeilen.length;
   if (mehr > 0 && d.id != null) {
-    zeilen.push(`<a class="mehr-meldungen" href="${esc(`${druckerHref(d)}#werte-${d.id}`)}">+ ${mehr} weitere ${mehr === 1 ? 'Meldung' : 'Meldungen'}</a>`);
+    zeilen.push(`<a class="mehr-meldungen" href="${esc(`${druckerHref(d)}#werte-${d.id}`)}">+ ${txn(mehr, '{n} more message', '{n} more messages')}</a>`);
   }
   return zeilen.join('');
 }
@@ -460,10 +464,10 @@ function meldungenHtml(e) {
   const teile = [];
   if (z.status === 'manuell') {
     // der bekannte Hinweis (unten) sagt es schon genauer
-    if (!d.bekannt_hinweis) teile.push('<div class="hinweis">Keine Live-Anbindung – Drucke im Protokoll nachtragen.</div>');
+    if (!d.bekannt_hinweis) teile.push(`<div class="hinweis">${tx('No live connection – add prints in the log.')}</div>`);
   } else if (nichtEingerichtet(z)) {
-    // Statusband sagt „Nicht eingerichtet" – hier nur, was fehlt
-    teile.push(`<div class="hinweis">${esc(z.hinweis.slice(NICHT_EINGERICHTET.length))}</div>`);
+    // Statusband sagt „Not set up" – hier nur, was fehlt
+    teile.push(`<div class="hinweis">${esc(wasFehlt(z.hinweis))}</div>`);
   } else {
     teile.push(fehlerHtml(e));
     // Hinweis: bei Störung/Pause steht er schon im Band, bei veralteten Daten ebenso
@@ -471,7 +475,7 @@ function meldungenHtml(e) {
       teile.push(`<div class="hinweis${e.gruppe === 'offline' ? ' wichtig' : ''}">${esc(z.hinweis)}</div>`);
     }
   }
-  if (d.bekannt_hinweis) teile.push(`<div class="hinweis">ℹ ${esc(d.bekannt_hinweis)}</div>`);
+  if (d.bekannt_hinweis) teile.push(`<div class="hinweis">ℹ ${esc(bekanntText(d.bekannt_hinweis))}</div>`);
   teile.push(bekanntFormHtml(e));
   return teile.filter(Boolean).join('');
 }
@@ -483,10 +487,10 @@ function bekanntFormHtml(e) {
   const d = e.drucker || {};
   const setzen = !d.bekannt_hinweis && e.gruppe === 'offline';
   if (!setzen && !d.bekannt_hinweis) return '';
-  const frage = !setzen && d.bekannt_hinweis !== BEKANNT_AUS ? ` data-bestaetigen="${esc(`Hinweis „${d.bekannt_hinweis}“ entfernen?`)}"` : '';
+  const frage = !setzen && d.bekannt_hinweis !== BEKANNT_AUS ? ` data-bestaetigen="${esc(t('Remove the note “{hinweis}”?', { hinweis: d.bekannt_hinweis }))}"` : '';
   return `<form class="bekannt-form" method="post" action="/drucker/${esc(encodeURIComponent(d.id))}/bekannt"${frage}>`
     + `<input type="hidden" name="hinweis" value="${setzen ? esc(BEKANNT_AUS) : ''}">`
-    + `<button class="klein zweit" type="submit">${setzen ? 'Als bekannt markieren' : 'Hinweis entfernen'}</button></form>`;
+    + `<button class="klein zweit" type="submit">${esc(setzen ? t('Mark as known') : t('Remove note'))}</button></form>`;
 }
 
 // Inhalt von .dk-info. kamera: false → ohne Kamerabild und Kamera-Kapsel (Detailseite)
@@ -534,35 +538,35 @@ function werteHtml(eintrag) {
   const tp = z.temp || {};
   const status = z.status || 'unbekannt';
   const zeilen = [
-    ['Status', `${STATUS[status] || status}${z.rohStatus ? ` (${z.rohStatus})` : ''}`],
-    ['Verbindung', z.online ? `online${z.sync === false ? ' (Stand unvollständig)' : ''}` : 'offline'],
-    ['Datei', z.datei || '–'],
-    ['Fortschritt', Number.isFinite(z.prozent) ? `${Math.round(z.prozent)} %` : '–'],
-    ['Restzeit', dauer(z.restMin)],
-    ['Schicht', z.schicht != null && z.schichtenGesamt ? `${z.schicht} / ${z.schichtenGesamt}` : '–'],
-    ['Düse', temp(tp.duese, tp.dueseZiel)],
-    ['Bett', temp(tp.bett, tp.bettZiel)],
+    [t('Status'), `${STATUS[status] ? t(STATUS[status]) : status}${z.rohStatus ? ` (${z.rohStatus})` : ''}`],
+    [t('Connection'), z.online ? `online${z.sync === false ? ` (${t('state incomplete')})` : ''}` : 'offline'],
+    [t('File'), z.datei || '–'],
+    [t('Progress'), Number.isFinite(z.prozent) ? `${Math.round(z.prozent)} %` : '–'],
+    [t('Time left'), dauer(z.restMin)],
+    [t('Layer'), z.schicht != null && z.schichtenGesamt ? `${z.schicht} / ${z.schichtenGesamt}` : '–'],
+    [t('Nozzle'), temp(tp.duese, tp.dueseZiel)],
+    [t('Bed'), temp(tp.bett, tp.bettZiel)],
   ];
-  if (tp.kammer != null) zeilen.push(['Kammer', temp(tp.kammer)]);
+  if (tp.kammer != null) zeilen.push([t('Chamber'), temp(tp.kammer)]);
   for (const s of z.slots || []) {
     if (!s) continue;
     const rest = s.restProzent == null ? '' : ` · ${Math.round(s.restProzent)} %`;
-    zeilen.push([`Rolle ${s.slot === 'ext' ? '(extern)' : s.slot || ''}`, `${s.material || '?'}${rest}${s.aktiv ? ' · aktiv' : ''}`]);
+    zeilen.push([`${t('Spool')} ${s.slot === 'ext' ? `(${t('external')})` : s.slot || ''}`, `${s.material || '?'}${rest}${s.aktiv ? ` · ${t('active')}` : ''}`]);
   }
-  zeilen.push(['Letzte Nachricht', z.zeit ? uhrzeit(z.zeit) : '–']);
-  if (z.hinweis) zeilen.push(['Hinweis', z.hinweis]);
+  zeilen.push([t('Last message'), z.zeit ? uhrzeit(z.zeit) : '–']);
+  if (z.hinweis) zeilen.push([t('Hint'), z.hinweis]);
   const fehler = (z.fehler || []).filter(Boolean).map((f) =>
     `<tr class="${f.stufe === 'info' ? '' : 'fehler'}"><td class="l">${esc(meldungText(f))}</td>`
-    + `<td class="l mono">${esc(f.code || '')}</td><td class="l"${f.stufe ? ` title="Stufe: ${esc(f.stufe)}"` : ''}>${esc(ART_TEXT[f.art] || 'Fehler')}</td></tr>`).join('');
+    + `<td class="l mono">${esc(f.code || '')}</td><td class="l"${f.stufe ? ` title="${esc(t('Level: {stufe}', { stufe: f.stufe }))}"` : ''}>${tx(ART_TEXT[f.art] || T('Error'))}</td></tr>`).join('');
   return `<table class="tabelle werte-tabelle"><tbody>${zeilen.map(([k, v]) =>
     `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`
-    + (fehler ? `<h2 style="margin-top:14px;">Meldungen</h2><table class="tabelle"><tbody>${fehler}</tbody></table>` : '');
+    + (fehler ? `<h2 style="margin-top:14px;">${tx('Messages')}</h2><table class="tabelle"><tbody>${fehler}</tbody></table>` : '');
 }
 
 // ---- Hinweis-Kasten unter den Karten: Wartung, Systemhinweise, Codes ohne Text ----
-const ART_TEXT = { fehler: 'Fehler', hinweis: 'Hinweis', wartung: 'Wartung', intern: 'ohne Text' };
+const ART_TEXT = { fehler: T('Error'), hinweis: T('Hint'), wartung: T('Maintenance'), intern: T('no text') };
 const ART_RANG = { hinweis: 0, wartung: 1, intern: 2 };
-const meldungText = (f) => f.text || (f.art === 'intern' ? 'Interne Meldung – Bambu hat dazu keinen Text' : 'Fehler');
+const meldungText = (f) => f.text || (f.art === 'intern' ? t('Internal message – Bambu has no text for it') : t('Error'));
 
 // gleiche Meldung auf mehreren Druckern → eine Zeile: [{ code, art, text, drucker: [{ id, name }] }]
 function hinweiseListe(liste) {
@@ -588,7 +592,7 @@ function hinweiseHtml(liste, { nurArten = null } = {}) {
   const eintraege = hinweiseListe(liste).filter((h) => !nurArten || nurArten.includes(h.art));
   if (!eintraege.length) return '';
   // ohne Text: die Nummer ist die einzige Angabe – statt dreimal derselbe Satz (Erklärung unten)
-  const zeile = (h) => `<li class="hw hw-${esc(h.art)}"><span class="hw-art">${esc(ART_TEXT[h.art])}</span>`
+  const zeile = (h) => `<li class="hw hw-${esc(h.art)}"><span class="hw-art">${tx(ART_TEXT[h.art])}</span>`
     + (h.art === 'intern' ? `<span class="hw-text mono">${esc(h.code)}</span>` : `<span class="hw-text">${esc(h.text)}</span>`)
     + `<span class="hw-drucker">${h.drucker.map((d) => `<a href="/drucker/${esc(encodeURIComponent(d.id))}">${esc(d.name)}</a>`).join(', ')}</span>`
     + (h.art === 'intern' ? '' : `<span class="hw-code">${esc(h.code)}</span>`) + '</li>';
@@ -596,49 +600,49 @@ function hinweiseHtml(liste, { nurArten = null } = {}) {
   const ohneText = eintraege.filter((h) => h.art === 'intern');
   const arten = new Set(eintraege.map((h) => h.art));
   const notizen = [
-    'Lösen keinen Alarm aus und erscheinen nicht als Störung.',
-    arten.has('wartung') ? 'Wartung erledigt? Am Drucker bestätigen – solange er sie meldet, steht sie hier.' : '',
-    arten.has('intern') ? '„ohne Text": Bambu hat für diese Nummern keine Beschreibung hinterlegt – sie sind nur zur Vollständigkeit hier.' : '',
+    t('These raise no alarm and do not show as a fault.'),
+    arten.has('wartung') ? t('Maintenance done? Confirm it on the printer – as long as it reports it, it stays here.') : '',
+    arten.has('intern') ? t('“no text”: Bambu has no description for these numbers – they are only here for completeness.') : '',
   ].filter(Boolean);
   // Codes ohne Text sagen nichts → eingeklappt; die Erklärung hinter „Was heißt das?"
   const intern = ohneText.length
-    ? `<details class="hw-ohne"><summary>${ohneText.length} ${ohneText.length === 1 ? 'Code' : 'Codes'} ohne Text</summary>`
+    ? `<details class="hw-ohne"><summary>${txn(ohneText.length, '{n} code without text', '{n} codes without text')}</summary>`
       + `<ul class="hw-liste">${ohneText.map(zeile).join('')}</ul></details>` : '';
   return `${mitText.length ? `<ul class="hw-liste">${mitText.map(zeile).join('')}</ul>` : ''}${intern}`
-    + `<details class="hw-notiz"><summary>Was heißt das?</summary><p class="klein">${notizen.map(esc).join(' ')}</p></details>`;
+    + `<details class="hw-notiz"><summary>${tx('What does this mean?')}</summary><p class="klein">${notizen.map(esc).join(' ')}</p></details>`;
 }
 
-// Gesamtzeile in der Seitenleiste: „1 Störung · 2 abnehmen · 3 drucken · 2 frei"
+// Gesamtzeile in der Seitenleiste: „1 fault · 2 to clear · 3 printing · 2 idle"
 function gesamtText(liste) {
   const z = zaehlen(liste);
   const teile = [];
-  if (z.stoerung) teile.push(`${z.stoerung} Störung`);
-  if (z.abnehmen) teile.push(`${z.abnehmen} abnehmen`);
-  if (z.pause) teile.push(`${z.pause} Pause`);
-  if (z.offline) teile.push(`${z.offline} offline`);
-  if (z.druckt) teile.push(`${z.druckt} drucken`);
-  if (z.frei) teile.push(`${z.frei} frei`);
-  return teile.join(' · ') || `${(liste || []).length} Drucker`;
+  if (z.stoerung) teile.push(tn(z.stoerung, '{n} fault', '{n} faults'));
+  if (z.abnehmen) teile.push(t('{n} to clear', { n: z.abnehmen }));
+  if (z.pause) teile.push(t('{n} paused', { n: z.pause }));
+  if (z.offline) teile.push(t('{n} offline', { n: z.offline }));
+  if (z.druckt) teile.push(t('{n} printing', { n: z.druckt }));
+  if (z.frei) teile.push(t('{n} idle', { n: z.frei }));
+  return teile.join(' · ') || tn((liste || []).length, '{n} printer', '{n} printers');
 }
 
 // Live-Zusammenfassung im Kopf der Drucker-Seite: je Gruppe mit Druckern eine Kapsel
-// „● 2 abnehmen" (Punkt in der Farbe des Statusbands). SSE „gesamt" bringt sie fertig mit.
+// „● 2 need you" (Punkt in der Farbe des Statusbands). SSE „gesamt" bringt sie fertig mit.
 // Ampel wie die Filter-Chips: Störung (mit offline) · braucht dich (abnehmen, Pause, frei) · druckt
 const ZUSAMMENFASSUNG = [
-  ['stoerung', 'Störung', 'Störungen'], ['dich', 'braucht dich', 'brauchen dich'], ['druckt', 'druckt', 'drucken'],
+  ['stoerung', T('fault'), T('faults')], ['dich', T('needs you'), T('need you')], ['druckt', T('is printing'), T('are printing')],
 ];
 function zusammenfassungHtml(liste) {
   const z = zaehlen(liste);
   return ZUSAMMENFASSUNG.filter(([g]) => z[`ampel_${g}`] > 0).map(([g, eins, mehr]) => {
     const n = z[`ampel_${g}`];
-    return `<span class="pill zf-pill zf-${g}"><i class="zf-punkt"></i><b>${n}</b> ${n === 1 ? eins : mehr}</span>`;
+    return `<span class="pill zf-pill zf-${g}"><i class="zf-punkt"></i><b>${n}</b> ${tx(n === 1 ? eins : mehr)}</span>`;
   }).join('');
 }
 
-// „heute 17:45 · in 2 h 13" für „Nächster fertig: P2S-3 · …"
+// „today 17:45 · in 2 h 13" für „Next done: P2S-3 · …"
 function naechsterText(n, jetzt = Date.now()) {
   if (!n) return '';
-  return `${endeText(n.ende, jetzt)} · in ${dauerKurz(n.restMin)}`;
+  return `${endeText(n.ende, jetzt)} · ${t('in {dauer}', { dauer: dauerKurz(n.restMin) })}`;
 }
 
 module.exports = {

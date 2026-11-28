@@ -16,6 +16,8 @@
 //  sich im Protokoll korrigieren.
 // ============================================================
 
+const { t } = require('../sprache');
+
 const ENDUNGEN = ['.3mf', '.gcode', '.flow', '.gco', '.bgcode'];
 const MAX_LAENGE = 300;
 
@@ -228,7 +230,7 @@ function lernen(db, dateiname, druckdateiId, { modell = null } = {}) {
   const norm = normalisieren(dateiname);
   if (!norm) return { gelernt: false, bestaetigt: false, muster: '', konflikt: null, auch: [] };
   const ziel = db.prepare('SELECT * FROM druckdatei WHERE id = ?').get(druckdateiId);
-  if (!ziel) throw new Error('Druckdatei nicht gefunden');
+  if (!ziel) throw new Error(t('Print file not found'));
   const ergebnis = (gelernt, bestaetigt, konflikt = null, auch = []) => ({ gelernt, bestaetigt, muster: norm, konflikt, auch });
   const eigenes = modell ? String(modell).trim().toUpperCase() : null;
   const lauf = db.transaction(() => {

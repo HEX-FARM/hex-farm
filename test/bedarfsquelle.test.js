@@ -246,7 +246,7 @@ test('Einstellungen: Bedarfsquelle wählbar (von Hand / HTTP), andere Werte abge
     assert.strictEqual(app.ctx.db.prepare("SELECT wert FROM einstellung WHERE schluessel = 'bedarfsquelle'").get().wert, 'packstation');
     const html = await (await fetch(`${basis}/einstellungen`)).text();
     assert.ok(html.includes('<option value="packstation" selected>'));
-    assert.ok(html.includes('Bedarfsquelle</span><span>aus – PACKSTATION_URL ist nicht gesetzt.'));
+    assert.ok(html.includes('Bedarfsquelle</span><span>aus – DEMAND_SOURCE_URL ist nicht gesetzt.'));
     const plan = await (await fetch(`${basis}/druckplan`)).text();
     assert.ok(plan.includes('Noch kein Stand von der Bedarfsquelle'));
   } finally {

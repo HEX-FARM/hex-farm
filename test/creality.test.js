@@ -245,7 +245,7 @@ test('WebSocket: liest Text, lange, gestückelte und maskierte Rahmen – sendet
   ]));
   await bis(() => s.zu, 2000, 'Close');
   assert.deepStrictEqual(s.nachrichten.slice(1), ['{"layer":1}', lang, '{"state":1}', '{"layer":2}']);
-  assert.strictEqual(s.zu, 'vom Drucker geschlossen');
+  assert.strictEqual(s.zu, 'closed by the printer');
   assert.deepStrictEqual(s.fehler, []);
   await warte(50);
   const alles = f.alles();
@@ -265,18 +265,18 @@ test('WebSocket: falsche Antworten, zu große Nachricht und ungültige Adressen'
   const falsch = await fakeCreality(t, { antwort: () => 'HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: falsch\r\n\r\n' });
   const b = verbindenUndSammeln(falsch.port);
   await bis(() => b.zu, 2000, 'Accept');
-  assert.match(b.fehler[0], /Accept passt nicht/);
+  assert.match(b.fehler[0], /Accept does not match/);
   assert.strictEqual(b.offen, false);
 
   const gross = await fakeCreality(t);
   const c = verbindenUndSammeln(gross.port, { maxNachricht: 100 });
   await bis(() => c.zu, 2000, 'zu groß');
-  assert.match(c.fehler[0], /zu groß/);
+  assert.match(c.fehler[0], /too large/);
 
   for (const host of ['', 'a b', 'x/y', 'http://x', null, '1.2.3.4:80']) {
-    assert.throws(() => crealityVerbinden(host), /ungültige Creality-Adresse/, String(host));
+    assert.throws(() => crealityVerbinden(host), /invalid Creality address/, String(host));
   }
-  assert.throws(() => crealityVerbinden('127.0.0.1', { port: 70000 }), /ungültiger Port/);
+  assert.throws(() => crealityVerbinden('127.0.0.1', { port: 70000 }), /invalid port/);
 });
 
 // ---------------- Adapter ----------------

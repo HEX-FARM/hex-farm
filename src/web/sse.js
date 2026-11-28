@@ -28,6 +28,7 @@ const { gesamtAmpel } = require('../drucker/normalform');
 const { sortieren, bereiche, zaehlen, naechsterFertig } = require('./dringlichkeit');
 const kachelDaten = require('./kachelDaten');
 const { wartungAnzahl } = require('./abzeichen');
+const { t } = require('../sprache');
 
 const DROSSEL_MS = 1000;
 const HERZSCHLAG_MS = 20000;
@@ -75,7 +76,7 @@ class SseHub {
   verbinden(req, res, { pruefen = null } = {}) {
     if (this.clients.size >= this.maxClients) {
       res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '30' });
-      res.end('Zu viele Live-Verbindungen – bitte später erneut versuchen.');
+      res.end(t('Too many live connections – please try again later.'));
       return false;
     }
     res.writeHead(200, {
@@ -169,11 +170,11 @@ class SseHub {
   geaendert(id) {
     if (this.wartend.has(id)) return; // wird ohnehin gleich gesendet
     const warte = Math.max(0, DROSSEL_MS - (this.uhr() - (this.letzteZeit.get(id) || 0)));
-    const t = setTimeout(() => {
+    const tl = setTimeout(() => {
       this.wartend.delete(id);
       this.senden(id);
     }, warte);
-    this.wartend.set(id, t);
+    this.wartend.set(id, tl);
   }
 
   // eine Kachel prüfen (nach einer Druckermeldung) – plus Reihenfolge und Gesamt
@@ -233,7 +234,7 @@ class SseHub {
   stop() {
     if (this.herz) clearInterval(this.herz);
     if (this.takt) clearInterval(this.takt);
-    for (const t of this.wartend.values()) clearTimeout(t);
+    for (const tl of this.wartend.values()) clearTimeout(tl);
     this.wartend.clear();
     if (typeof this.manager.off === 'function') this.manager.off('zustand', this.hoerer);
     for (const res of this.clients.keys()) {

@@ -11,6 +11,7 @@ const { anmeldeRouten } = require('./seiten/login');
 const { seiteUebersicht } = require('./seiten/uebersicht');
 const { ampelFuer } = require('../drucker/normalform');
 const abzeichen = require('./abzeichen');
+const { t } = require('../sprache');
 
 // kamera: /kamera/:id/bild.jpg, /live, /freigeben · push: Abos und /sw.js · geraete: Passkeys
 // wartung: Wartungsprogramm nach Druckstunden · mehr: am Handy alles, was unten keinen Platz hat
@@ -48,9 +49,9 @@ function fremdeEinbettungAblehnen(req, res, next) {
   const site = req.get('sec-fetch-site');
   if (!site || site === 'same-origin' || site === 'none') return next();
   // Kamera und Daten nie auf Veranlassung einer fremden Seite – auch nicht per Link/window.open (Live-Plätze)
-  if (req.path.startsWith('/kamera/') || req.path.startsWith('/api/')) return res.status(403).send('Abgelehnt: nur von HEX-FARM selbst.');
+  if (req.path.startsWith('/kamera/') || req.path.startsWith('/api/')) return res.status(403).send(t('Refused: only from HEX-FARM itself.'));
   if (req.get('sec-fetch-mode') === 'navigate' && (req.get('sec-fetch-dest') || 'document') === 'document') return next();
-  return res.status(403).send('Abgelehnt: Einbettung von einer anderen Seite.');
+  return res.status(403).send(t('Refused: embedding from another page.'));
 }
 
 // Meldungen in der Adresse (?m= / ?f=) zeigt HEX-FARM nur an, wenn es sie selbst gesetzt hat: Weiterleitungen
@@ -59,8 +60,8 @@ function meldungenSignieren(schluessel, { uhr = Date.now } = {}) {
   // signiert werden Seite, Meldung, Fehler und Zeitpunkt – eindeutig getrennt (JSON); gültig eine Stunde, nur auf
   // genau dieser Seite (Nachprüfung 24.11.)
   const GUELTIG_S = 3600;
-  const sig = (pfad, m, f, t) => crypto.createHmac('sha256', schluessel)
-    .update(JSON.stringify(['hexfarm-meldung', pfad, m, f, t])).digest('base64url').slice(0, 22);
+  const sig = (pfad, m, f, tl) => crypto.createHmac('sha256', schluessel)
+    .update(JSON.stringify(['hexfarm-meldung', pfad, m, f, tl])).digest('base64url').slice(0, 22);
   // die Adresse bleibt, wie sie ist – nur „&ms=…" kommt vor den Anker
   const ziel = (url) => {
     if (typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//')) return url;
@@ -68,9 +69,9 @@ function meldungenSignieren(schluessel, { uhr = Date.now } = {}) {
     const vorn = i < 0 ? url : url.slice(0, i);
     if (!/\?(?:.*&)?[mf]=/.test(vorn)) return url;
     const u = new URL(vorn, 'http://x');
-    const t = Math.floor(uhr() / 1000).toString(36);
-    const s = sig(u.pathname, u.searchParams.get('m') || '', u.searchParams.get('f') || '', t);
-    return `${vorn}&ms=${t}.${s}${i < 0 ? '' : url.slice(i)}`;
+    const tl = Math.floor(uhr() / 1000).toString(36);
+    const s = sig(u.pathname, u.searchParams.get('m') || '', u.searchParams.get('f') || '', tl);
+    return `${vorn}&ms=${tl}.${s}${i < 0 ? '' : url.slice(i)}`;
   };
   const pruefen = (req) => {
     const { m = '', f = '', ms = '' } = req.query;
@@ -78,9 +79,9 @@ function meldungenSignieren(schluessel, { uhr = Date.now } = {}) {
     if (typeof m !== 'string' || typeof f !== 'string' || typeof ms !== 'string') return false;
     const teile = /^([0-9a-z]{1,10})\.([A-Za-z0-9_-]{22})$/.exec(ms);
     if (!teile) return false;
-    const t = parseInt(teile[1], 36);
+    const tl = parseInt(teile[1], 36);
     const jetzt = Math.floor(uhr() / 1000);
-    if (!(t <= jetzt + 60 && jetzt - t <= GUELTIG_S)) return false;
+    if (!(tl <= jetzt + 60 && jetzt - tl <= GUELTIG_S)) return false;
     const soll = sig(req.path, m, f, teile[1]);
     return crypto.timingSafeEqual(Buffer.from(teile[2]), Buffer.from(soll));
   };
@@ -192,14 +193,14 @@ function routenAnlegen(app, ctx) {
 
   for (const seite of SEITEN) seite.routen(app, ctx);
 
-  app.use((req, res) => res.status(404).send('Nicht gefunden'));
+  app.use((req, res) => res.status(404).send(t('Not found')));
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     // Fehler des Absenders (kaputtes JSON, zu groß) sind kein Serverfehler – kurz antworten, nicht loggen
     const status = Number(err.status || err.statusCode);
-    if (status >= 400 && status < 500) return res.status(status).send(status === 413 ? 'Anfrage zu groß' : 'Ungültige Anfrage');
+    if (status >= 400 && status < 500) return res.status(status).send(status === 413 ? t('Request too large') : t('Invalid request'));
     ctx.log.error(err);
-    return res.status(500).send('Interner Fehler – siehe Log.');
+    return res.status(500).send(t('Internal error – see the log.'));
   });
 }
 

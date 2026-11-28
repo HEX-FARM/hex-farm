@@ -6,8 +6,9 @@ HEX-FARM kann den Bedarf statt von Hand aus einem eigenen System lesen, zum Beis
 Dieses System heißt in HEX-FARM **Bedarfsquelle**. Es liefert offene Bestellungen, Verkaufszahlen und Artikel je SKU über
 einen einzigen HTTP-Endpunkt. HEX-FARM liest nur.
 
-Im Code und in der `.env` heißt die Anbindung aus historischen Gründen `packstation` (`PACKSTATION_URL`, `src/packstation/`).
-Den Namen in der Oberfläche legt `BEDARFSQUELLE_NAME` fest (Vorgabe „Bedarfsquelle“).
+Im Code heißt die Anbindung aus historischen Gründen `packstation` (`src/packstation/`); in der `.env` heißt sie
+`DEMAND_SOURCE_URL` (früher `PACKSTATION_URL`, gilt weiter). Den Namen in der Oberfläche legt `DEMAND_SOURCE_NAME` fest
+(Vorgabe „Bedarfsquelle“, englisch „Demand source“).
 
 ## Grundregeln
 1. **Nur lesen.** HEX-FARM schickt `GET` auf genau einen Pfad und sonst nichts.
@@ -68,7 +69,7 @@ Kleinschreibung). Mengen sind ganze Zahlen. Zeiten im ISO-8601-Format in UTC, `s
 Fremde Felder fallen weg.
 
 ## So nutzt HEX-FARM die Daten
-- **Einstellung** in der `.env`: `PACKSTATION_URL` (z. B. `http://127.0.0.1:3000`, leer = aus) und `PACKSTATION_MIN`
+- **Einstellung** in der `.env`: `DEMAND_SOURCE_URL` (z. B. `http://127.0.0.1:3000`, leer = aus) und `DEMAND_SOURCE_MIN`
   (Abstand der Abrufe in Minuten, Vorgabe 5). Danach unter ⚙ Einstellungen → Betrieb die Bedarfsquelle wählen.
 - **Bedarf je SKU** = `bestellungen.je_sku[].offen`. Ist `bestellungen.stand` älter als 24 h, warnt der Druckplan; ohne Stand rechnet er ohne Bedarf.
 - **Bestseller-Vorrat:** aus `verkauf` – Verkauf je Tag = max(t7/7, t30/30) über die Stückliste. Zahlen älter als 7 Tage geben einen

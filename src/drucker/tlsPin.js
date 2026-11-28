@@ -22,6 +22,7 @@
 const crypto = require('crypto');
 const tls = require('tls');
 const { Duplex } = require('stream');
+const { t } = require('../sprache');
 
 const DIENSTE = Object.freeze(['mqtt', 'kamera6000', 'rtsps']);
 const DIENST_NAME = Object.freeze({ mqtt: 'Status (MQTT)', kamera6000: 'Kamera', rtsps: 'Kamera (RTSPS)' });
@@ -66,7 +67,7 @@ class TlsPins {
   pruefen(druckerId, dienst, cert) {
     if (!DIENSTE.includes(dienst)) return { ok: false, fehler: zertifikatFehler(`unbekannter Dienst ${dienst}`) };
     const fp = fingerabdruck(cert);
-    if (!fp) return { ok: false, fehler: zertifikatFehler('Drucker zeigt kein Zertifikat – Zugangscode nicht gesendet') };
+    if (!fp) return { ok: false, fehler: zertifikatFehler(t('The printer shows no certificate – access code not sent')) };
     const z = this.st.get.get(druckerId, dienst);
     if (!z) {
       // Ist für einen anderen Dienst desselben Druckers schon ein Zertifikat gemerkt, muss dieser Dienst eines davon zeigen –
@@ -74,14 +75,14 @@ class TlsPins {
       const andere = this.st.alle.all(druckerId).filter((x) => x.sha256);
       if (!andere.length || andere.some((x) => x.sha256 === fp)) {
         this.st.neu.run(druckerId, dienst, fp, this.uhr());
-        this.log.log(`[${druckerId}] Zertifikat für ${DIENST_NAME[dienst]} gemerkt (${kurz(fp)}).`);
+        this.log.log(`[${druckerId}] certificate for ${DIENST_NAME[dienst]} remembered (${kurz(fp)}).`);
         return { ok: true, neu: true };
       }
       const jetzt = this.uhr();
       this.st.neuOffen.run(druckerId, dienst, jetzt, fp, jetzt);
-      this.log.warn(`[${druckerId}] Zertifikat für ${DIENST_NAME[dienst]} (${kurz(fp)}) passt zu keinem gemerkten dieses Druckers – `
-        + 'Zugangscode NICHT gesendet. Prüfen und unter Einstellungen › Drucker annehmen.');
-      return { ok: false, fehler: zertifikatFehler(`${DIENST_NAME[dienst]}: anderes Zertifikat als beim Status – Zugangscode nicht gesendet. Unter Einstellungen › Drucker prüfen und annehmen.`) };
+      this.log.warn(`[${druckerId}] certificate for ${DIENST_NAME[dienst]} (${kurz(fp)}) matches none remembered for this printer – `
+        + 'access code NOT sent. Check it and accept it under Settings › Printers.');
+      return { ok: false, fehler: zertifikatFehler(t('{dienst}: different certificate than for the status – access code not sent. Check and accept it under Settings › Printers.', { dienst: DIENST_NAME[dienst] })) };
     }
     if (fp === z.sha256) { // Fingerabdruck eines öffentlichen Zertifikats – kein Geheimnis, einfacher Vergleich genügt
       if (z.abweichung) this.st.abweichungWeg.run(druckerId, dienst);
@@ -89,10 +90,10 @@ class TlsPins {
     }
     if (z.abweichung !== fp) {
       this.st.abweichung.run(fp, this.uhr(), druckerId, dienst);
-      this.log.warn(`[${druckerId}] Zertifikat für ${DIENST_NAME[dienst]} hat sich geändert (${kurz(z.sha256)} → ${kurz(fp)}) – `
-        + 'Zugangscode NICHT gesendet. Prüfen und unter Einstellungen › Drucker annehmen.');
+      this.log.warn(`[${druckerId}] certificate for ${DIENST_NAME[dienst]} has changed (${kurz(z.sha256)} → ${kurz(fp)}) – `
+        + 'access code NOT sent. Check it and accept it under Settings › Printers.');
     }
-    return { ok: false, fehler: zertifikatFehler('Zertifikat des Druckers hat sich geändert – Zugangscode nicht gesendet. Unter Einstellungen › Drucker prüfen und annehmen.') };
+    return { ok: false, fehler: zertifikatFehler(t('The printer’s certificate has changed – access code not sent. Check and accept it under Settings › Printers.')) };
   }
 
   // für config.tlsPruefen: (druckerId, dienst, cert) → Ergebnis wie pruefen
@@ -202,7 +203,7 @@ function gepinnterTlsStrom({ host, port, tlsOptionen = {}, pruefen, maxPaket = M
     try {
       r = typeof pruefen === 'function' ? pruefen(sock.getPeerCertificate()) : { ok: true };
     } catch (e) {
-      r = { ok: false, fehler: zertifikatFehler(`Zertifikat nicht prüfbar (${e.message})`) };
+      r = { ok: false, fehler: zertifikatFehler(t('Certificate cannot be checked ({fehler})', { fehler: e.message })) };
     }
     if (!r || !r.ok) {
       strom.destroy((r && r.fehler) || zertifikatFehler('Zertifikat abgelehnt'));
@@ -213,7 +214,7 @@ function gepinnterTlsStrom({ host, port, tlsOptionen = {}, pruefen, maxPaket = M
   });
   sock.on('data', (buf) => {
     if (!waechter(buf)) {
-      const e = new Error(`Nachricht vom Drucker größer als ${Math.round(maxPaket / 1024)} KB – Verbindung getrennt`);
+      const e = new Error(t('Message from the printer larger than {kb} KB – connection closed', { kb: Math.round(maxPaket / 1024) }));
       e.code = CODE_ZU_GROSS;
       strom.destroy(e);
       return;

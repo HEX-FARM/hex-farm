@@ -212,8 +212,8 @@ test('Moonraker: state "constructor"/"__proto__" → unbekannt (kein Prototyp), 
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   const basis = `http://127.0.0.1:${server.address().port}`;
   try {
-    await assert.rejects(moonrakerGet(basis, '/server/info'), /Moonraker-Antwort zu groß/);
-    await assert.rejects(moonrakerGet(basis, '/printer/info'), /Moonraker-Antwort zu groß/);
+    await assert.rejects(moonrakerGet(basis, '/server/info'), /Moonraker response too large/);
+    await assert.rejects(moonrakerGet(basis, '/printer/info'), /Moonraker response too large/);
   } finally {
     await new Promise((ok) => server.close(ok));
   }
@@ -235,7 +235,7 @@ test('Moonraker-Adapter: Fehler beim Verarbeiten im Takt → gemeldet, kein Abst
   try {
     adapter.start();
     assert.ok(await bisWahr(() => n >= 4), 'Takt läuft weiter');
-    assert.ok(fehler.some((f) => /Antwort nicht verarbeitet: Zuhörer kaputt/.test(f)), fehler.join(' | '));
+    assert.ok(fehler.some((f) => /response not processed: Zuhörer kaputt/.test(f)), fehler.join(' | '));
   } finally {
     adapter.stop();
     await new Promise((ok) => server.close(ok));
@@ -283,7 +283,7 @@ test('Manager: kaputte Normalform (Status als Objekt, Riesen-Fehlerliste, zu tie
     // Status, den der Sim-Adapter nie meldet → wird sicher gespeichert
     adapter.emit('zustand', { id: 'x-1', online: true, status: 'abgenommen', fehler: [] });
     adapter.emit('zustand', { id: 'x-1', online: true, status: 'abgenommen', fehler: [] });
-    assert.strictEqual(logs.filter((l) => /Daten vom Drucker nicht verarbeitet: Zuhörer kaputt/.test(l)).length, 1, 'je Minute einmal im Log');
+    assert.strictEqual(logs.filter((l) => /data from the printer not processed: Zuhörer kaputt/.test(l)).length, 1, 'je Minute einmal im Log');
     const gespeichert = d.prepare("SELECT roh_json, norm_json FROM zustand_letzt WHERE drucker_id = 'x-1'").get();
     assert.ok(gespeichert && gespeichert.roh_json === null && JSON.parse(gespeichert.norm_json).status === 'abgenommen', JSON.stringify(gespeichert && { roh: gespeichert.roh_json && gespeichert.roh_json.slice(0, 80), norm: gespeichert.norm_json.slice(0, 80) }));
   } finally {

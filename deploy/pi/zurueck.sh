@@ -28,33 +28,33 @@ for a in "$@"; do
   case "$a" in
     --mit-db) MITDB=1 ;;
     --probe) PROBE=1 ;;
-    -*) echo "Unbekannte Option: $a" >&2; exit 2 ;;
+    -*) echo "Unknown option: $a" >&2; exit 2 ;;
     *) STEMPEL="$a" ;;
   esac
 done
 version() { grep -E '^Version:' "$1/info.txt" 2>/dev/null | cut -d' ' -f2- || true; }
 
 if [ -z "$STEMPEL" ]; then
-  echo "Sicherungen in $ABLAGE (neueste zuletzt):"
+  echo "Backups in $ABLAGE (newest last):"
   for d in "$ABLAGE"/*/; do
     if [ -d "${d}code" ]; then
       echo "  $(basename "$d")  HEX-FARM $(version "$d")  $(grep -E '^Inhalt:' "${d}info.txt" 2>/dev/null | cut -d' ' -f2-)"
     fi
   done
-  echo "Aufruf: bash ~/hex-farm/deploy/pi/zurueck.sh <Stempel> [--mit-db] [--probe]"
+  echo "Usage: bash ~/hex-farm/deploy/pi/zurueck.sh <stamp> [--mit-db] [--probe]"
   exit 2
 fi
 QUELLE="$ABLAGE/$STEMPEL"
-[ -d "$QUELLE/code" ] || { echo "Sicherung $STEMPEL nicht gefunden ($QUELLE)." >&2; exit 2; }
-if [ "$MITDB" = 1 ] && [ ! -f "$QUELLE/hexfarm.db" ]; then echo "In $STEMPEL liegt keine Datenbank." >&2; exit 2; fi
+[ -d "$QUELLE/code" ] || { echo "Backup $STEMPEL not found ($QUELLE)." >&2; exit 2; }
+if [ "$MITDB" = 1 ] && [ ! -f "$QUELLE/hexfarm.db" ]; then echo "$STEMPEL holds no database." >&2; exit 2; fi
 
-tu() { if [ "$PROBE" = 1 ]; then echo "  [probe] $*"; else "$@"; fi; }
-echo "== HEX-FARM zurück auf $STEMPEL (Version $(version "$QUELLE"))$([ "$PROBE" = 1 ] && echo ' – Probe, ändert nichts')"
+tu() { if [ "$PROBE" = 1 ]; then echo "  [dry-run] $*"; else "$@"; fi; }
+echo "== HEX-FARM back to $STEMPEL (version $(version "$QUELLE"))$([ "$PROBE" = 1 ] && echo ' – dry run, changes nothing')"
 
 if [ "$MITDB" = 1 ]; then
   # außerhalb der Stempel-Ordner: sichern.sh rotiert nur diese
   BEISEITE="$ABLAGE/vor-zurueck-$(date +%Y%m%d-%H%M%S)"
-  echo "-- Datenbank: Dienst stoppen, aktuelle DB nach $BEISEITE, Sicherung einspielen"
+  echo "-- database: stop the service, current DB to $BEISEITE, restore the backup"
   tu sudo systemctl stop hex-farm.service
   tu mkdir -p "$BEISEITE"
   for f in hexfarm.db hexfarm.db-wal hexfarm.db-shm; do
@@ -64,16 +64,16 @@ if [ "$MITDB" = 1 ]; then
   tu cp "$QUELLE/hexfarm.db" "$DATEN/hexfarm.db"
 fi
 
-echo "-- Code zurückspielen (.env, node_modules und die Rückweg-Werkzeuge bleiben)"
+echo "-- restoring code (.env, node_modules and the way-back tools stay)"
 # --checksum: Inhalt vergleichen, nicht Größe+Zeit (gleich große Datei in derselben Sekunde geändert)
 tu rsync -a --checksum --delete --exclude /deploy/pi/zurueck.sh --exclude /deploy/pi/sichern.sh \
   --exclude node_modules --exclude /.env --exclude '/data*/' "$QUELLE/code/" "$CODE/"
 
-echo "-- installieren: Pakete nur bei anderem package-lock.json, Neustart, Gesundheitsprüfung"
+echo "-- install: packages only with another package-lock.json, restart, health check"
 if [ "$PROBE" = 1 ]; then
-  echo "  [probe] bash $CODE/deploy/pi/installieren.sh"
-  echo "== Probe fertig – nichts geändert."
+  echo "  [dry-run] bash $CODE/deploy/pi/installieren.sh"
+  echo "== Dry run done – nothing changed."
   exit 0
 fi
 bash "$CODE/deploy/pi/installieren.sh"
-echo "== Zurück auf $STEMPEL.$([ "$MITDB" = 1 ] && echo " Die vorherige Datenbank liegt in $BEISEITE.")"
+echo "== Back on $STEMPEL.$([ "$MITDB" = 1 ] && echo " The previous database is in $BEISEITE.")"

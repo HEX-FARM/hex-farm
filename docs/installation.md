@@ -42,7 +42,7 @@ Download the installer, look at it and run it – as a normal user, not as root 
 ```bash
 curl -fsSLO https://github.com/HEX-FARM/hex-farm/releases/latest/download/install.sh
 less install.sh            # see what it does
-bash install.sh --probe    # shows everything, changes nothing
+bash install.sh --dry-run  # shows everything, changes nothing
 bash install.sh --tailscale
 ```
 
@@ -67,16 +67,16 @@ sha256sum -c SHA256SUMS
 ```
 
 Offline or for a specific file: put the release archive, `SHA256SUMS` and `SHA256SUMS.sig` into the same folder and run
-`bash install.sh --datei hex-farm-<version>.tar.gz`.
+`bash install.sh --file hex-farm-<version>.tar.gz`.
 
 ### What goes where
 
 | What | Where |
 |---|---|
-| program, one folder per version | `~/hex-farm/versionen/<version>`, link `~/hex-farm/aktuell` |
+| program, one folder per version | `~/hex-farm/versions/<version>`, links `~/hex-farm/current` and `~/hex-farm/previous` |
 | settings (readable only by you) | `~/hex-farm/.env` (template with explanations) |
-| database, backups, keys | `~/hex-farm-daten` – kept on every update |
-| database backup before every update (the five newest) | `~/hex-farm/sicherungen` |
+| database, backups, keys | `~/hex-farm-data` – kept on every update |
+| database backup before every update (the five newest) | `~/hex-farm/backups` |
 | the installer itself, for later updates | `~/hex-farm/install.sh` |
 | service (starts with the computer, limited to 512 MB and 1.5 cores) | `hex-farm.service` |
 | command for the most common tasks | `hex-farm` |
@@ -90,44 +90,44 @@ no rights to change the system. What the service may do is defined in the instal
 
 At the end the installer prints a **setup code** (valid for 60 minutes, once). Open the HTTPS address on your Mac or
 iPhone, enter the code and create a **passkey** right away. From then on you sign in with the passkey only. The code never
-appears in the log – it is created directly in the database when you run `hex-farm zugang` (the installer does this for
+appears in the log – it is created directly in the database when you run `hex-farm access` (the installer does this for
 you the first time).
 
-- Code expired or lost: `hex-farm zugang` prints a new one.
-- More devices: *Einstellungen → Geräte & Passkeys* (Settings → Devices & passkeys).
-- No device with a passkey at hand: `hex-farm zugang` then prints an **emergency code** (15 minutes) to create a passkey on
+- Code expired or lost: `hex-farm access` prints a new one.
+- More devices: *Settings → Devices & passkeys*.
+- No device with a passkey at hand: `hex-farm access` then prints an **emergency code** (15 minutes) to create a passkey on
   the new device.
 
 ## 4. Add printers
 
-*Einstellungen → Drucker → Drucker hinzufügen* (Settings → Printers → Add printer): ID (e.g. `p2s-1`), name, model,
+*Settings → Printers → Add printer*: ID (e.g. `p2s-1`), name, model,
 connection (Bambu, Moonraker, Creality), IP address, serial number, camera and, for Bambu, the **access code**. HEX-FARM
 keeps the codes in the data folder (`geheim/`, readable only by HEX-FARM) and never shows them again. If you prefer, put
-them into the `.env` instead (`DRUCKER_<ID>_CODE`, takes precedence).
+them into the `.env` instead (`PRINTER_<ID>_CODE`, takes precedence).
 
 On the first connection HEX-FARM remembers the **certificate** of every Bambu printer and checks it every time before the
 access code is sent. The camera has to present the same certificate as the status connection. If a device with a different
-certificate suddenly answers at the address, the code is not sent and the card shows “Zertifikat des Druckers hat sich
-geändert” (the printer's certificate has changed). If you reset or replaced the printer, accept the new certificate under
-*Einstellungen → Drucker* (with Touch ID). Otherwise: check what is connected to your network.
+certificate suddenly answers at the address, the code is not sent and the card shows “The printer’s certificate has
+changed”. If you reset or replaced the printer, accept the new certificate under *Settings → Printers* (with Touch ID). Otherwise: check what is connected to your network.
 
 Which Bambu printers are in the network (only listens, sends nothing):
 
 ```bash
-node ~/hex-farm/aktuell/tools/drucker-finden.js --sekunden 30
+node ~/hex-farm/current/tools/drucker-finden.js --seconds 30
 ```
 
-## 5. Push messages
+## 5. Push notifications
 
-*Einstellungen → Push-Meldungen → auf diesem Gerät einschalten* (turn on for this device). On an iPhone (iOS 16.4 or newer)
+*Settings → Push notifications → Switch on push on this device*. On an iPhone (iOS 16.4 or newer)
 first add HEX-FARM to the home screen in Safari (*Share → Add to Home Screen*) and open it from there. HEX-FARM creates the
 push key itself.
 
-## 6. Start values and printer messages
+## 6. Language, start values and printer messages
 
-- *Einstellungen → Betrieb* (Settings → Operation): default material, brand, colour and roll weight for incoming rolls,
-  filament lead time, target print hours. A new installation starts with PLA, 1000 g and 14 days.
-- Bambu's German message texts (HMS) are not part of HEX-FARM. If you want them, create them with `tools/hms-texte.js` and
+- The interface is English. German: *Settings → Appearance → Language* (or `UI_LANGUAGE=de` in the `.env`).
+- *Settings → Operation*: default material, brand, colour and spool weight for incoming spools, filament lead time, target
+  print hours. A new installation starts with PLA, 1000 g and 14 days.
+- Bambu's message texts (HMS) are not part of HEX-FARM. If you want them, create them with `tools/hms-texte.js` and
   put `hms_texte.json` into the data folder (see [Configuration](configuration.md#printer-message-texts)). Without them
   HEX-FARM shows its own texts and links to the Bambu wiki.
 
@@ -137,20 +137,20 @@ push key itself.
 |---|---|
 | `hex-farm status` | is the service running, which version, how many printers |
 | `hex-farm log` | follow the log (Ctrl+C ends) |
-| `hex-farm zugang` | new setup or emergency code |
+| `hex-farm access` | new setup or emergency code |
 | `hex-farm version` | installed version |
 | `hex-farm update` | update to the newest version (`--version X.Y.Z` for a specific one) – with the stored installer, verified against the key of the first installation |
-| `bash ~/hex-farm/install.sh --zurueck` | back to the previous version |
-| `bash ~/hex-farm/install.sh --entfernen` | remove service, command and its own `tailscale serve` rule – data, `.env` and versions stay |
+| `bash ~/hex-farm/install.sh --rollback` | back to the previous version |
+| `bash ~/hex-farm/install.sh --uninstall` | remove service, command and its own `tailscale serve` rule – data, `.env` and versions stay |
 
-Before every update the installer backs up the database to `~/hex-farm/sicherungen/vor-<version>-….db`. If the new version
+Before every update the installer backs up the database to `~/hex-farm/backups/before-<version>-….db`. If the new version
 does not start, it switches back to the previous one by itself. In addition HEX-FARM makes a backup every day (14 copies,
-`~/hex-farm-daten/backup`).
+`~/hex-farm-data/backup`).
 
-Only if you know exactly why: `--ohne-signatur` installs without signature check (checksum only; the stored installer then
-stays as it was), `--ohne-pruefung` a file without any `SHA256SUMS`, `--aelter` a version older than the installed one
-(going back to the previous one is easier with `--zurueck`, which also restores the previous service file).
-`--aus-quelle` compiles the database library itself instead of downloading a prebuilt one (needs `build-essential python3`).
+Only if you know exactly why: `--skip-signature` installs without signature check (checksum only; the stored installer then
+stays as it was), `--skip-checksum` a file without any `SHA256SUMS`, `--older` a version older than the installed one
+(going back to the previous one is easier with `--rollback`, which also restores the previous service file).
+`--from-source` compiles the database library itself instead of downloading a prebuilt one (needs `build-essential python3`).
 
 The data and program folders must not be your home folder and must not lie inside each other, and Node should be installed
 system-wide (NodeSource) or via nvm – otherwise the sandboxed service would see more than necessary; the installer tells you.
@@ -162,11 +162,11 @@ system-wide (NodeSource) or via nvm – otherwise the sandboxed service would se
   `bash install.sh` again.
 - **“Passkeys need a secure connection”:** open HEX-FARM via the HTTPS address, not the IP. `PUBLIC_URL` in
   `~/hex-farm/.env` must be exactly that address.
-- **Push stays off:** *Einstellungen → Push-Meldungen* names the reason.
+- **Push stays off:** *Settings → Push notifications* names the reason.
 - **A printer stays offline:** check IP, serial number and access code; computer and printer must be in the same network
   (`drucker-finden.js` above shows it).
-- **“Zertifikat des Druckers hat sich geändert”:** see section 4.
-- **“Muster … ist ungültig oder zu riskant” in the log:** a catalog pattern has more than two open repetitions (`.*`, `+`) –
+- **“The printer’s certificate has changed”:** see section 4.
+- **“Pattern … is not a valid or a too risky regular expression”:** a catalog pattern has more than two open repetitions (`.*`, `+`) –
   simplify it in the catalog, e.g. `/part.*v2/` instead of `/.*part.*v2.*red.*/`.
 
 Bugs and wishes: the project's issues on GitHub. Security problems please not in public, but as described in

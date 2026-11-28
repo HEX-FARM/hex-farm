@@ -37,8 +37,8 @@ test('Alles andere wirft – und es wird nichts gesendet oder gemeldet', () => {
   const c = falscherClient();
   let gemeldet = 0;
   for (const befehl of verboten) {
-    assert.throws(() => nurLesen.sendeNurLesen(c, 'SN123', befehl, () => { gemeldet += 1; }), /nicht erlaubt/, String(befehl));
-    assert.throws(() => nurLesen.anfrageBauen(befehl), /nicht erlaubt/);
+    assert.throws(() => nurLesen.sendeNurLesen(c, 'SN123', befehl, () => { gemeldet += 1; }), /not allowed/, String(befehl));
+    assert.throws(() => nurLesen.anfrageBauen(befehl), /not allowed/);
   }
   assert.strictEqual(c.gesendet.length, 0);
   assert.strictEqual(gemeldet, 0);
@@ -47,7 +47,7 @@ test('Alles andere wirft – und es wird nichts gesendet oder gemeldet', () => {
 test('Seriennummer mit MQTT-Platzhaltern oder Pfadtrennern wird abgelehnt', () => {
   const c = falscherClient();
   for (const sn of ['#', '+', 'a/b', 'SN/../x', '', null, 'SN 1', 'x'.repeat(65)]) {
-    assert.throws(() => nurLesen.sendeNurLesen(c, sn, 'pushing.pushall'), /Seriennummer/, String(sn));
+    assert.throws(() => nurLesen.sendeNurLesen(c, sn, 'pushing.pushall'), /serial number/, String(sn));
   }
   assert.strictEqual(c.gesendet.length, 0);
 });
@@ -91,7 +91,7 @@ test('Moonraker: andere Methoden und Pfade werfen', async () => {
   const basis = 'http://192.0.2.10:7125';
   // (undefined = Vorgabe GET)
   for (const m of ['POST', 'DELETE', 'PUT', 'get', 'HEAD', '', null]) {
-    assert.throws(() => nurLesen.moonrakerUrl(basis, '/printer/info', m), /nicht erlaubt/, String(m));
+    assert.throws(() => nurLesen.moonrakerUrl(basis, '/printer/info', m), /not allowed/, String(m));
   }
   for (const pfad of [
     '/printer/gcode/script?script=G28', '/printer/print/start', '/printer/print/cancel', '/printer/print/pause',
@@ -100,9 +100,9 @@ test('Moonraker: andere Methoden und Pfade werfen', async () => {
     '/printer/infoX', '/printer/info/x', '//evil.example/printer/info', 'http://evil.example/printer/info',
     'printer/info', '\\\\evil/printer/info', '', null,
   ]) {
-    assert.throws(() => nurLesen.moonrakerUrl(basis, pfad), /nicht erlaubt/, String(pfad));
+    assert.throws(() => nurLesen.moonrakerUrl(basis, pfad), /not allowed/, String(pfad));
   }
-  assert.throws(() => nurLesen.moonrakerUrl('file:///etc', '/printer/info'), /nur http/);
-  await assert.rejects(nurLesen.moonrakerAnfrage(basis, '/printer/info', { methode: 'POST' }), /nicht erlaubt/);
-  await assert.rejects(nurLesen.moonrakerGet(basis, '/printer/gcode/script?script=G28'), /nicht erlaubt/);
+  assert.throws(() => nurLesen.moonrakerUrl('file:///etc', '/printer/info'), /only http/);
+  await assert.rejects(nurLesen.moonrakerAnfrage(basis, '/printer/info', { methode: 'POST' }), /not allowed/);
+  await assert.rejects(nurLesen.moonrakerGet(basis, '/printer/gcode/script?script=G28'), /not allowed/);
 });

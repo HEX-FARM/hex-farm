@@ -9,6 +9,7 @@
 //    lieferzeit_tage     Filament-Lieferzeit fürs Nachbestellen
 // ============================================================
 const { einstellung } = require('./db');
+const { t } = require('./sprache');
 
 const NEUTRAL = Object.freeze({ material: 'PLA', marke: '', farbe: '', netto_g: 1000, lieferzeit_tage: 14 });
 const GRENZEN = Object.freeze({ netto_min: 50, netto_max: 50000, liefer_max: 365 });
@@ -38,23 +39,23 @@ function ausFormular(body = {}) {
   const werte = {};
   if (body.filament_material !== undefined) {
     const m = String(body.filament_material).trim().toUpperCase();
-    if (!MATERIAL_MUSTER.test(m)) return { werte: null, fehler: 'Material: 1 bis 20 Zeichen, z. B. PLA oder PETG.' };
+    if (!MATERIAL_MUSTER.test(m)) return { werte: null, fehler: t('Material: 1 to 20 characters, e.g. PLA or PETG.') };
     werte.filament_material = m;
   }
   if (body.filament_marke !== undefined) {
     const k = String(body.filament_marke).replace(/\s+/g, ' ').trim();
-    if (k.length > 40) return { werte: null, fehler: 'Marke: höchstens 40 Zeichen.' };
+    if (k.length > 40) return { werte: null, fehler: t('Brand: at most 40 characters.') };
     werte.filament_marke = k;
   }
   if (body.filament_farbe !== undefined) {
     const f = String(body.filament_farbe).replace(/\s+/g, ' ').trim();
-    if (f.length > 40) return { werte: null, fehler: 'Farbe: höchstens 40 Zeichen.' };
+    if (f.length > 40) return { werte: null, fehler: t('Colour: at most 40 characters.') };
     werte.filament_farbe = f;
   }
   if (body.filament_netto_g !== undefined) {
     const n = Number(String(body.filament_netto_g).trim());
     if (!(Number.isInteger(n) && n >= GRENZEN.netto_min && n <= GRENZEN.netto_max)) {
-      return { werte: null, fehler: `Netto je Rolle: ${GRENZEN.netto_min} bis ${GRENZEN.netto_max} g.` };
+      return { werte: null, fehler: t('Net per spool: {min} to {max} g.', { min: GRENZEN.netto_min, max: GRENZEN.netto_max }) };
     }
     werte.filament_netto_g = n;
   }

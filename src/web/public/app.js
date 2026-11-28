@@ -6,6 +6,15 @@
 (function () {
   'use strict';
 
+  // Texte: Deutsch liefert die Seite in <script id="texte"> (src/web/rahmen.js), sonst gilt der englische Text
+  var TEXTE = (function () {
+    try { var el = document.getElementById('texte'); return el ? JSON.parse(el.textContent) : {}; } catch (e) { return {}; }
+  })();
+  function t(text, werte) {
+    var s = Object.prototype.hasOwnProperty.call(TEXTE, text) ? TEXTE[text] : text;
+    return werte ? s.replace(/\{(\w+)\}/g, function (m, k) { return Object.prototype.hasOwnProperty.call(werte, k) ? String(werte[k]) : m; }) : s;
+  }
+
   var toast = document.getElementById('toast');
   function zeigeToast(text, ok) {
     if (!toast) return;
@@ -29,31 +38,31 @@
   // ---- Darstellung: System → Hell → Dunkel (data-thema an <html>, localStorage hexfarm.thema).
   //      Vor dem ersten Zeichnen setzt /static/thema.js die gemerkte Wahl. ----
   var THEMEN = ['system', 'hell', 'dunkel'];
-  var THEMA_TEXT = { system: 'System', hell: 'Hell', dunkel: 'Dunkel' };
+  var THEMA_TEXT = { system: t('System'), hell: t('Light'), dunkel: t('Dark') };
 
   function themaJetzt() {
-    var t = html.getAttribute('data-thema');
-    return t === 'hell' || t === 'dunkel' ? t : 'system';
+    var wahl = html.getAttribute('data-thema');
+    return wahl === 'hell' || wahl === 'dunkel' ? wahl : 'system';
   }
 
   function themaZeigen() {
-    var t = themaJetzt();
-    var naechstes = THEMEN[(THEMEN.indexOf(t) + 1) % THEMEN.length];
+    var jetzt = themaJetzt();
+    var naechstes = THEMEN[(THEMEN.indexOf(jetzt) + 1) % THEMEN.length];
     var knopf = document.getElementById('thema-knopf');
     if (knopf) {
-      knopf.setAttribute('aria-label', 'Darstellung: ' + THEMA_TEXT[t]);
-      knopf.title = 'Darstellung: ' + THEMA_TEXT[t] + ' – tippen für ' + THEMA_TEXT[naechstes];
+      knopf.setAttribute('aria-label', t('Appearance: {thema}', { thema: THEMA_TEXT[jetzt] }));
+      knopf.title = t('Appearance: {thema} – tap for {naechstes}', { thema: THEMA_TEXT[jetzt], naechstes: THEMA_TEXT[naechstes] });
     }
     Array.prototype.forEach.call(document.querySelectorAll('[data-thema-wert]'), function (b) {
-      b.setAttribute('aria-pressed', b.getAttribute('data-thema-wert') === t ? 'true' : 'false');
+      b.setAttribute('aria-pressed', b.getAttribute('data-thema-wert') === jetzt ? 'true' : 'false');
     });
   }
 
-  function themaSetzen(t, merken) {
-    if (t === 'hell' || t === 'dunkel') html.setAttribute('data-thema', t); else html.removeAttribute('data-thema');
+  function themaSetzen(wahl, merken) {
+    if (wahl === 'hell' || wahl === 'dunkel') html.setAttribute('data-thema', wahl); else html.removeAttribute('data-thema');
     if (merken) {
       try {
-        if (t === 'hell' || t === 'dunkel') window.localStorage.setItem('hexfarm.thema', t);
+        if (wahl === 'hell' || wahl === 'dunkel') window.localStorage.setItem('hexfarm.thema', wahl);
         else window.localStorage.removeItem('hexfarm.thema');
       } catch (e) { /* gilt dann bis zum Neuladen */ }
     }
@@ -86,7 +95,7 @@
     if (!knopf) return;
     function zeigen() {
       var schmal = html.getAttribute('data-leiste') === 'schmal';
-      var text = schmal ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen';
+      var text = schmal ? t('Expand sidebar') : t('Collapse sidebar');
       knopf.setAttribute('aria-expanded', schmal ? 'false' : 'true');
       knopf.setAttribute('aria-label', text);
       knopf.title = text;
@@ -186,14 +195,14 @@
     }).then(function (r) {
       if (r.type === 'opaqueredirect') { window.location.reload(); return null; } // abgemeldet → Login
       var typ = r.headers.get('content-type') || '';
-      if (typ.indexOf('application/json') < 0) return { ok: false, meldung: 'Unerwartete Antwort (' + r.status + ').' };
+      if (typ.indexOf('application/json') < 0) return { ok: false, meldung: t('Unexpected response ({status}).', { status: r.status }) };
       return r.json();
     }).then(function (d) {
       if (!d) return;
-      zeigeToast(d.meldung || (d.ok ? 'Erledigt.' : 'Fehlgeschlagen.'), Boolean(d.ok));
+      zeigeToast(d.meldung || (d.ok ? t('Done.') : t('Failed.')), Boolean(d.ok));
       if (!d.ok) freigeben();
     }).catch(function () {
-      zeigeToast('Keine Verbindung – bitte erneut versuchen.', false);
+      zeigeToast(t('No connection – please try again.'), false);
       freigeben();
     });
   }
@@ -421,11 +430,11 @@
     if (leer.hidden) return;
     var text = document.getElementById('such-leer-text');
     if (text) {
-      text.textContent = woerter.length ? 'Kein Drucker passt zu „' + suchfeld().value.trim() + '“.'
-        : 'Alle Drucker hier sind offline und ausgeblendet.';
+      text.textContent = woerter.length ? t('No printer matches “{suche}”.', { suche: suchfeld().value.trim() })
+        : t('All printers here are offline and hidden.');
     }
     var knopf = document.getElementById('such-leeren');
-    if (knopf) knopf.textContent = woerter.length ? 'Suche leeren' : 'Offline wieder zeigen';
+    if (knopf) knopf.textContent = woerter.length ? t('Clear search') : t('Show offline again');
   }
 
   filternAnwenden = function () {
@@ -595,8 +604,8 @@
     if (neuGeladen) return;
     neuGeladen = true;
     try { // Schleifenschutz: höchstens alle 15 s
-      var t = Number(window.sessionStorage.getItem('hexfarm.neuGeladen') || 0);
-      if (Date.now() - t < 15000) return;
+      var zuletzt = Number(window.sessionStorage.getItem('hexfarm.neuGeladen') || 0);
+      if (Date.now() - zuletzt < 15000) return;
       window.sessionStorage.setItem('hexfarm.neuGeladen', String(Date.now()));
     } catch (x) { /* egal */ }
     window.location.reload();
@@ -610,11 +619,12 @@
   function naechsterZeigen(nf, n) {
     nf.textContent = '';
     if (n) {
-      nf.appendChild(document.createTextNode('Nächster fertig: '));
+      var vorlage = t('Next done: {name}').split('{name}');
+      nf.appendChild(document.createTextNode(vorlage[0]));
       var name = document.createElement('b');
       name.textContent = n.name;
       nf.appendChild(name);
-      nf.appendChild(document.createTextNode(' · ' + n.text));
+      nf.appendChild(document.createTextNode((vorlage[1] || '') + ' · ' + n.text));
       var p = Number(n.prozent);
       if (n.prozent != null && isFinite(p)) {
         p = Math.max(0, Math.min(100, Math.round(p)));
@@ -642,17 +652,17 @@
     function liveZeigen(an) {
       if (!live) return;
       live.hidden = false;
-      live.textContent = an ? 'Live' : 'getrennt';
+      live.textContent = an ? 'Live' : t('disconnected');
       live.className = 'live ' + (an ? 'an' : 'aus');
     }
     var url = '/api/ereignisse' + (werte ? '?detail=' + encodeURIComponent(werte.getAttribute('data-werte')) : '');
     var quelle = new EventSource(url);
     quelle.addEventListener('open', function () {
-      if (hinweis) hinweis.textContent = 'Live verbunden.';
+      if (hinweis) hinweis.textContent = t('Live connected.');
       liveZeigen(true);
     });
     quelle.addEventListener('error', function () {
-      if (hinweis) hinweis.textContent = 'Live-Verbindung unterbrochen – verbinde neu …';
+      if (hinweis) hinweis.textContent = t('Live connection lost – reconnecting …');
       liveZeigen(false);
     });
 
@@ -717,10 +727,10 @@
         var p = document.createElement('span');
         p.className = 'punkt ' + d.ampel;
         g.appendChild(p);
-        var t = document.createElement('span');
-        t.className = 'gesamt-text';
-        t.textContent = d.text;
-        g.appendChild(t);
+        var gt = document.createElement('span');
+        gt.className = 'gesamt-text';
+        gt.textContent = d.text;
+        g.appendChild(gt);
         g.title = d.text;
       }
       if (d.zaehler) abzeichenSetzen('drucker', d.zaehler.dich);
@@ -775,8 +785,8 @@
     // Nach „Kamera freigeben" nicht wieder verbinden (sonst ist die Kamera
     // nach 60 s wieder belegt, z. B. für Bambu Studio) – erst auf Knopfdruck.
     if (/[?&]m=Kamera(%20|\+| )freigegeben/.test(window.location.search)) {
-      img.alt = 'Kamera freigegeben';
-      knopf.textContent = 'Kamera wieder verbinden';
+      img.alt = t('Camera released');
+      knopf.textContent = t('Reconnect camera');
       knopf.addEventListener('click', function () { window.location.href = window.location.pathname; });
       return;
     }
@@ -792,30 +802,30 @@
     }, 10000);
     // kein Bild: den Grund vom Server holen (startet nichts) und zeigen; abgelehntes Live zurücksetzen
     img.addEventListener('error', function () {
-      img.alt = 'Kein Kamerabild';
+      img.alt = t('No camera image');
       if (an) {
         an = false;
-        knopf.textContent = 'Live ansehen';
+        knopf.textContent = t('Watch live');
       }
       if (!window.fetch) return;
       window.fetch('/kamera/' + encodeURIComponent(id) + '/grund', { credentials: 'same-origin', cache: 'no-store' })
         .then(function (r) { return r.ok ? r.text() : ''; })
-        .then(function (t) { grundZeigen(t ? t.slice(0, 300) : 'Kein Kamerabild'); })
-        .catch(function () { grundZeigen('Kein Kamerabild'); });
+        .then(function (grund) { grundZeigen(grund ? grund.slice(0, 300) : t('No camera image')); })
+        .catch(function () { grundZeigen(t('No camera image')); });
     });
     img.addEventListener('load', function () { grundZeigen(''); });
     knopf.addEventListener('click', function () {
       an = !an;
       grundZeigen('');
       img.src = an ? '/kamera/' + encodeURIComponent(id) + '/live' : '/kamera/' + encodeURIComponent(id) + '/bild.jpg?t=' + Date.now();
-      knopf.textContent = an ? 'Live beenden' : 'Live ansehen';
+      knopf.textContent = an ? t('Stop live') : t('Watch live');
     });
     // Live-Stream beim Verlassen/Verstecken beenden
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState !== 'visible' && an) {
         an = false;
         img.src = '/kamera/' + encodeURIComponent(id) + '/bild.jpg?t=' + Date.now();
-        knopf.textContent = 'Live ansehen';
+        knopf.textContent = t('Watch live');
       }
     });
     window.addEventListener('pagehide', function () { clearInterval(standbild); img.src = ''; });

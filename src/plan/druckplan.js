@@ -30,7 +30,9 @@
 //  gäbe es für eine PETG-Farm nie PETG-Vorschläge.
 // ============================================================
 
-const STUFEN = { 1: 'Rückstand', 2: 'unter Mindestbestand', 3: 'Auffüllen', 4: 'Bestseller-Vorrat' };
+const { t, T } = require('../sprache');
+
+const STUFEN = { 1: T('Backlog'), 2: T('below minimum stock'), 3: T('Top-up'), 4: T('Best-seller stock') };
 const MATERIAL_VORGABE = 'PETG';
 const OFFEN = new Set(['geplant', 'gestartet']);
 const EBEN_GESTARTET_MS = 20 * 60000; // so lange gilt ein „gestartet an"-Drucker noch als belegt
@@ -41,7 +43,7 @@ const zahlOder = (v, vorgabe = 0) => (Number.isFinite(Number(v)) && v !== null &
 
 // Stück dieses Teils je Platte in einer Druckdatei (0 = nicht enthalten)
 function stueckJePlatte(dd, teilId) {
-  const e = (dd.teile || []).find((t) => t.teil_id === teilId);
+  const e = (dd.teile || []).find((tl) => tl.teil_id === teilId);
   return e ? zahlOder(e.stueck_platte) : 0;
 }
 
@@ -57,9 +59,9 @@ function dbJeStunde(dd, teileNachId) {
   const m = zahlOder(dd.minuten_platte);
   if (m <= 0) return null;
   let summe = 0;
-  for (const t of dd.teile || []) {
-    const teil = teileNachId.get(t.teil_id);
-    summe += zahlOder(t.stueck_platte) * zahlOder(teil && teil.db_stueck);
+  for (const tl of dd.teile || []) {
+    const teil = teileNachId.get(tl.teil_id);
+    summe += zahlOder(tl.stueck_platte) * zahlOder(teil && teil.db_stueck);
   }
   return summe / (m / 60);
 }
@@ -112,7 +114,7 @@ function explodieren(bedarf, stueckliste, teile) {
     jeSku.get(k).push(z);
   }
   const lagerSku = new Map();
-  for (const t of teile || []) if (t.lager_sku) lagerSku.set(norm(t.lager_sku), t.id);
+  for (const tl of teile || []) if (tl.lager_sku) lagerSku.set(norm(tl.lager_sku), tl.id);
 
   const jeTeil = new Map();
   const unbekannt = [];
@@ -136,8 +138,8 @@ function explodieren(bedarf, stueckliste, teile) {
 function inArbeitBerechnen(auftraege, laufend, ddNachId) {
   const jeTeil = new Map();
   const add = (dd, platten) => {
-    for (const t of dd.teile || []) {
-      jeTeil.set(t.teil_id, (jeTeil.get(t.teil_id) || 0) + platten * zahlOder(t.stueck_platte));
+    for (const tl of dd.teile || []) {
+      jeTeil.set(tl.teil_id, (jeTeil.get(tl.teil_id) || 0) + platten * zahlOder(tl.stueck_platte));
     }
   };
   const offene = (auftraege || []).filter((a) => OFFEN.has(a.status));
@@ -177,15 +179,15 @@ function filamentWarnung(material, gramm, filamentRest) {
   if (!material || !(gramm > 0)) return null;
   const m = norm(material);
   const rest = filamentRest ? filamentRest[m] : undefined;
-  if (rest == null) return `Keine ${m}-Spulen erfasst – Restmenge unbekannt (braucht ${Math.round(gramm)} g).`;
-  if (rest < gramm) return `Nur noch ${Math.round(rest)} g ${m} auf allen Spulen – braucht ${Math.round(gramm)} g.`;
+  if (rest == null) return t('No {m} spools recorded – amount left unknown (needs {g} g).', { m, g: Math.round(gramm) });
+  if (rest < gramm) return t('Only {rest} g {m} left on all spools – needs {g} g.', { rest: Math.round(rest), m, g: Math.round(gramm) });
   return null;
 }
 
 // Hauptfunktion
 function berechnen(daten = {}, optionen = {}) {
   const teile = daten.teile || [];
-  const teileNachId = new Map(teile.map((t) => [t.id, t]));
+  const teileNachId = new Map(teile.map((tl) => [tl.id, tl]));
   const druckdateien = (daten.druckdateien || []).filter((d) => d.aktiv !== 0);
   const ddNachId = new Map((daten.druckdateien || []).map((d) => [d.id, d]));
   const bestand = daten.bestand || {};
@@ -202,16 +204,16 @@ function berechnen(daten = {}, optionen = {}) {
     : new Map();
 
   // ---- Zeilen je Teil ----
-  const zeilen = teile.filter((t) => t.aktiv !== 0).map((t) => {
-    const bedarf = bedarfJeTeil.get(t.id) || 0;
-    const b = zahlOder(bestand[t.id]);
-    const ia = inArbeit.get(t.id) || 0;
-    const min = zahlOder(t.mindestbestand);
+  const zeilen = teile.filter((tl) => tl.aktiv !== 0).map((tl) => {
+    const bedarf = bedarfJeTeil.get(tl.id) || 0;
+    const b = zahlOder(bestand[tl.id]);
+    const ia = inArbeit.get(tl.id) || 0;
+    const min = zahlOder(tl.mindestbestand);
     const fehl = Math.max(0, bedarf + min - b - ia);
-    const proTag = verkaufJeTag.get(t.id) || 0;
+    const proTag = verkaufJeTag.get(tl.id) || 0;
     const vorrat = Math.ceil(proTag * vorratTage);
     return {
-      teil_id: t.id, teil: t.name, material: t.material || null, mindestbestand: min,
+      teil_id: tl.id, teil: tl.name, material: tl.material || null, mindestbestand: min,
       bedarf, bestand: b, inArbeit: ia,
       rueckstand: Math.max(0, bedarf - b - ia),
       fehl,
@@ -264,16 +266,16 @@ function berechnen(daten = {}, optionen = {}) {
     let platten = Math.ceil(offen / stueck);
     if (zahlOder(dd.platten, 1) > 1) platten = Math.min(platten, zahlOder(dd.platten, 1));
     const deckt = [];
-    for (const t of dd.teile || []) {
-      const n = platten * zahlOder(t.stueck_platte);
-      rest.set(t.teil_id, (rest.get(t.teil_id) || 0) - n);
-      const teil = teileNachId.get(t.teil_id);
-      deckt.push({ teil_id: t.teil_id, teil: teil ? teil.name : `#${t.teil_id}`, stueck: n });
+    for (const tl of dd.teile || []) {
+      const n = platten * zahlOder(tl.stueck_platte);
+      rest.set(tl.teil_id, (rest.get(tl.teil_id) || 0) - n);
+      const teil = teileNachId.get(tl.teil_id);
+      deckt.push({ teil_id: tl.teil_id, teil: teil ? teil.name : `#${tl.teil_id}`, stueck: n });
     }
     const minuten = zahlOder(dd.minuten_platte) > 0 ? platten * zahlOder(dd.minuten_platte) : null;
     const gramm = zahlOder(dd.gramm_platte) > 0 ? platten * zahlOder(dd.gramm_platte) : null;
     vorschlaege.push({
-      stufe: k.stufe, stufeText: STUFEN[k.stufe],
+      stufe: k.stufe, stufeText: t(STUFEN[k.stufe]),
       teil_id: k.teil_id, teil: k.teil,
       bedarf: k.bedarf, bestand: k.bestand, inArbeit: k.inArbeit, mindestbestand: k.mindestbestand,
       rueckstand: k.rueckstand, fehl: k.fehl, offen,
@@ -317,7 +319,7 @@ function berechnen(daten = {}, optionen = {}) {
       freieDrucker.push({
         drucker_id: d.id, name: d.name, modell: d.modell, printflow: Boolean(d.printflow),
         materialien: [...materialien], materialQuelle, vorschlag: null, warnung: null, belegt: true,
-        hinweis: `Auftrag #${eben.id} (${dd ? dd.name : 'Druckdatei'}) eben gestartet – wartet auf Druckbeginn.`,
+        hinweis: t('Job #{id} ({datei}) just started – waiting for the print to begin.', { id: eben.id, datei: dd ? dd.name : t('Print file') }),
       });
       continue;
     }
@@ -332,7 +334,7 @@ function berechnen(daten = {}, optionen = {}) {
       const erster = (dd.teile || [])[0];
       const teil = erster ? teileNachId.get(erster.teil_id) : null;
       vorschlag = {
-        art: 'auftrag', auftrag_id: g.a.id, stufeText: 'übernommen',
+        art: 'auftrag', auftrag_id: g.a.id, stufeText: t('taken over'),
         teil_id: teil ? teil.id : null, teil: teil ? teil.name : '',
         druckdatei_id: dd.id, druckdatei: dd.name, platten,
         minuten: zahlOder(dd.minuten_platte) > 0 ? platten * dd.minuten_platte : null,
@@ -363,7 +365,7 @@ function berechnen(daten = {}, optionen = {}) {
     freieDrucker.push({
       drucker_id: d.id, name: d.name, modell: d.modell, printflow: Boolean(d.printflow),
       materialien: [...materialien], materialQuelle,
-      hinweis: materialQuelle === 'vorgabe' ? `Keine Rolle zugeordnet – ${[...materialien][0]} angenommen.` : null,
+      hinweis: materialQuelle === 'vorgabe' ? t('No spool assigned – {material} assumed.', { material: [...materialien][0] }) : null,
       vorschlag,
       warnung: vorschlag ? filamentWarnung(vorschlag.material, vorschlag.gramm, filamentRest) : null,
     });

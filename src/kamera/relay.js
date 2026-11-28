@@ -24,6 +24,7 @@
 //  Ereignisse: 'bild' (Buffer), 'quelleEnde' (Error|null), 'angehalten', 'status'
 // ============================================================
 const { EventEmitter } = require('events');
+const { t } = require('../sprache');
 
 const GRENZE = 'hexfarmbild';
 const CRLF = Buffer.from('\r\n');
@@ -162,7 +163,7 @@ class Relay extends EventEmitter {
   // MJPEG-Abonnent (res: http.ServerResponse o. ä.). kopf() wird aufgerufen,
   // nachdem alle Prüfungen bestanden sind und bevor das erste Bild geht.
   abonnieren(res, kopf = null) {
-    if (this.gesperrt) throw new KameraFehler(`Kamera ist freigegeben – wieder verfügbar in ${this.sperreRestS()} s`, 503);
+    if (this.gesperrt) throw new KameraFehler(t('The camera is released – available again in {n} s', { n: this.sperreRestS() }), 503);
     const jetzt = this.uhr();
     this.zuletztBenutzt = jetzt;
     // zuerst eintragen (zählt als „gewünscht" beim Moduswechsel), aber erst nach kopf() beliefern
@@ -261,9 +262,9 @@ class Relay extends EventEmitter {
     });
     q.on('fehler', (e) => {
       if (this.quelle !== q) return;
-      this.letzterFehler = (e && e.message) || 'Fehler';
+      this.letzterFehler = (e && e.message) || t('Error');
       this.fehlerZeit = this.uhr();
-      if (this.log && this.log.warn) this.log.warn(`[kamera ${this.id}] ${this.letzterFehler}`);
+      if (this.log && this.log.warn) this.log.warn(`[camera ${this.id}] ${this.letzterFehler}`);
     });
     q.on('ende', (e) => {
       if (this.stoppend === q) {

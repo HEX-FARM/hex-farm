@@ -201,7 +201,7 @@ test('„Zuletzt": Datenbankfehler → Warnung, Karte bleibt (ohne Zeile)', () =
   const daten = kachelDaten.erstellen({ db, manager, log: { warn: (t) => warnungen.push(t) } });
   db.exec('DROP TABLE druckdatei_teil');
   assert.strictEqual(daten.anreichern(manager.eintrag('p2s-1'), JETZT).zuletzt, null);
-  assert.ok(warnungen.some((w) => w.startsWith('[übersicht] ')), warnungen.join(' | '));
+  assert.ok(warnungen.some((w) => w.startsWith('[overview] ')), warnungen.join(' | '));
 });
 
 // ---- Seite: Kopf, Werkzeugleiste, Bereiche, Größen ----

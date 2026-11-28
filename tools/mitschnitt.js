@@ -35,7 +35,7 @@ function argumente(argv) {
   return a;
 }
 
-const HILFE = `Aufruf: HEXFARM_CODE=<LAN-Code> node tools/mitschnitt.js --host <IP> --seriennummer <SN> [--datei x.jsonl] [--minuten n] [--port 8883]`;
+const HILFE = `Usage: HEXFARM_CODE=<LAN code> node tools/mitschnitt.js --host <IP> --seriennummer <SN> [--datei x.jsonl] [--minuten n] [--port 8883]`;
 
 function zeitstempel(d = new Date()) {
   const z = (n) => String(n).padStart(2, '0');
@@ -50,8 +50,8 @@ function main() {
   const code = String(process.env.HEXFARM_CODE || '').trim();
   const port = Number(a.port || 8883);
   if (!host || !sn) { console.error(HILFE); process.exit(2); }
-  if (!code) { console.error('Zugangscode fehlt: bitte HEXFARM_CODE setzen (nicht als Argument übergeben).'); process.exit(2); }
-  console.error('Hinweis: Dieses Werkzeug prüft das Zertifikat des Druckers NICHT (anders als HEX-FARM selbst) – nur im eigenen, vertrauten Netz benutzen.');
+  if (!code) { console.error('Access code missing: please set HEXFARM_CODE (do not pass it as an argument).'); process.exit(2); }
+  console.error('Note: this tool does NOT check the printer’s certificate (unlike HEX-FARM itself) – use it only in your own, trusted network.');
   try { anfrageTopic(sn); } catch (e) { console.error(e.message); process.exit(2); }
 
   const datei = path.resolve(a.datei || path.join(__dirname, '..', 'test', 'fixtures', 'aufgezeichnet', `mitschnitt-${zeitstempel()}.jsonl`));
@@ -77,9 +77,9 @@ function main() {
   const melden = (e) => console.error(`→ ${e.ziel.split(sn).join('SERIAL')} ${JSON.stringify(e.inhalt)}`);
 
   client.on('connect', () => {
-    console.error(`Verbunden mit ${host}:${port} – schreibe nach ${datei}`);
+    console.error(`Connected to ${host}:${port} – writing to ${datei}`);
     client.subscribe(reportTopic, { qos: 0 }, (err) => {
-      if (err) { console.error(`Abonnieren fehlgeschlagen: ${err.message}`); return; }
+      if (err) { console.error(`Subscribing failed: ${err.message}`); return; }
       try {
         sendeNurLesen(client, sn, 'info.get_version', melden);
         sendeNurLesen(client, sn, 'pushing.pushall', melden);
@@ -102,17 +102,17 @@ function main() {
     }
     aus.write(`${zeile}\n`);
     anzahl += 1;
-    if (anzahl === 1 || anzahl % 25 === 0) console.error(`${anzahl} Nachrichten`);
+    if (anzahl === 1 || anzahl % 25 === 0) console.error(`${anzahl} messages`);
   });
 
-  client.on('error', (err) => console.error(`Fehler: ${err.message}`));
+  client.on('error', (err) => console.error(`Error: ${err.message}`));
   let beendet = false;
-  client.on('close', () => { if (!beendet) console.error('Verbindung getrennt – neuer Versuch in 5 s'); });
+  client.on('close', () => { if (!beendet) console.error('Connection lost – next try in 5 s'); });
 
   const beenden = () => {
     if (beendet) return;
     beendet = true;
-    console.error(`Beende – ${anzahl} Nachrichten in ${datei}`);
+    console.error(`Stopping – ${anzahl} messages in ${datei}`);
     client.end(true, () => aus.end(() => process.exit(0)));
   };
   process.on('SIGINT', beenden);

@@ -22,6 +22,7 @@ const { zaehlen } = require('./dringlichkeit');
 const { gesamtText } = require('./kachel');
 const { gesamtAmpel } = require('../drucker/normalform');
 const spulen = require('../filament/spulen');
+const { t } = require('../sprache');
 
 const PUFFER_MS = 60000;
 const ARTEN = ['filament', 'protokoll', 'druckplan'];
@@ -179,7 +180,7 @@ function leiste(ctx = {}, bekannt = {}, { jetzt = Date.now() } = {}) {
   };
   const gesamt = liste.length
     ? { ampel: gesamtAmpel(liste.map((e) => e.ampel)), text: gesamtText(liste) }
-    : { ampel: 'grau', text: 'Noch keine Drucker' };
+    : { ampel: 'grau', text: t('No printers yet') };
   return { gesamt, abzeichen };
 }
 

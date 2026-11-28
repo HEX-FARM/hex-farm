@@ -10,6 +10,8 @@
 //  Maps kommen als Map zurück (COSE nutzt negative Zahlen als Schlüssel).
 // ============================================================
 
+const { t } = require('../sprache');
+
 const GRENZEN = { maxBytes: 64 * 1024, maxTiefe: 8, maxElemente: 256 };
 const utf8 = new TextDecoder('utf-8', { fatal: true });
 
@@ -18,7 +20,7 @@ class CborFehler extends Error {}
 function leser(buf, grenzen) {
   let pos = 0;
   const brauche = (n) => {
-    if (n < 0 || pos + n > buf.length) throw new CborFehler('CBOR: Daten zu kurz');
+    if (n < 0 || pos + n > buf.length) throw new CborFehler(t('CBOR: data too short'));
   };
   const u8 = () => { brauche(1); return buf[pos++]; };
 
@@ -32,15 +34,15 @@ function leser(buf, grenzen) {
       brauche(8);
       const v = buf.readBigUInt64BE(pos);
       pos += 8;
-      if (v > BigInt(Number.MAX_SAFE_INTEGER)) throw new CborFehler('CBOR: Zahl zu groß');
+      if (v > BigInt(Number.MAX_SAFE_INTEGER)) throw new CborFehler(t('CBOR: number too large'));
       return Number(v);
     }
-    if (info === 31) throw new CborFehler('CBOR: unbestimmte Länge nicht erlaubt');
-    throw new CborFehler('CBOR: reservierte Zusatzinfo');
+    if (info === 31) throw new CborFehler(t('CBOR: indefinite length not allowed'));
+    throw new CborFehler(t('CBOR: reserved additional info'));
   }
 
   function element(tiefe) {
-    if (tiefe > grenzen.maxTiefe) throw new CborFehler('CBOR: zu tief verschachtelt');
+    if (tiefe > grenzen.maxTiefe) throw new CborFehler(t('CBOR: nested too deeply'));
     const kopf = u8();
     const art = kopf >> 5;
     const info = kopf & 0x1f;
@@ -58,37 +60,37 @@ function leser(buf, grenzen) {
         const n = argument(info);
         brauche(n);
         let s;
-        try { s = utf8.decode(buf.subarray(pos, pos + n)); } catch (e) { throw new CborFehler('CBOR: ungültiges UTF-8'); }
+        try { s = utf8.decode(buf.subarray(pos, pos + n)); } catch (e) { throw new CborFehler(t('CBOR: invalid UTF-8')); }
         pos += n;
         return s;
       }
       case 4: {
         const n = argument(info);
-        if (n > grenzen.maxElemente) throw new CborFehler('CBOR: zu viele Elemente');
+        if (n > grenzen.maxElemente) throw new CborFehler(t('CBOR: too many elements'));
         const a = [];
         for (let i = 0; i < n; i += 1) a.push(element(tiefe + 1));
         return a;
       }
       case 5: {
         const n = argument(info);
-        if (n > grenzen.maxElemente) throw new CborFehler('CBOR: zu viele Elemente');
+        if (n > grenzen.maxElemente) throw new CborFehler(t('CBOR: too many elements'));
         const m = new Map();
         for (let i = 0; i < n; i += 1) {
           const k = element(tiefe + 1);
-          if (typeof k !== 'number' && typeof k !== 'string') throw new CborFehler('CBOR: Map-Schlüssel muss Zahl oder Text sein');
-          if (m.has(k)) throw new CborFehler('CBOR: doppelter Map-Schlüssel');
+          if (typeof k !== 'number' && typeof k !== 'string') throw new CborFehler(t('CBOR: map key must be a number or text'));
+          if (m.has(k)) throw new CborFehler(t('CBOR: duplicate map key'));
           m.set(k, element(tiefe + 1));
         }
         return m;
       }
-      case 6: throw new CborFehler('CBOR: Tags nicht unterstützt');
+      case 6: throw new CborFehler(t('CBOR: tags not supported'));
       default: // 7: einfache Werte / Gleitkomma
         if (info === 20) return false;
         if (info === 21) return true;
         if (info === 22) return null;
         if (info === 23) return undefined;
-        if (info === 31) throw new CborFehler('CBOR: unbestimmte Länge nicht erlaubt');
-        throw new CborFehler('CBOR: Gleitkomma/einfacher Wert nicht unterstützt');
+        if (info === 31) throw new CborFehler(t('CBOR: indefinite length not allowed'));
+        throw new CborFehler(t('CBOR: float/simple value not supported'));
     }
   }
 
@@ -99,10 +101,10 @@ function leser(buf, grenzen) {
 // hinter dem COSE-Schlüssel in authData) bleibt dem Aufrufer überlassen.
 function dekodierenErstes(eingabe, optionen = {}) {
   const grenzen = { ...GRENZEN, ...optionen };
-  if (!Buffer.isBuffer(eingabe) && !(eingabe instanceof Uint8Array)) throw new CborFehler('CBOR: Buffer erwartet');
+  if (!Buffer.isBuffer(eingabe) && !(eingabe instanceof Uint8Array)) throw new CborFehler(t('CBOR: buffer expected'));
   const buf = Buffer.isBuffer(eingabe) ? eingabe : Buffer.from(eingabe);
-  if (!buf.length) throw new CborFehler('CBOR: leer');
-  if (buf.length > grenzen.maxBytes) throw new CborFehler('CBOR: zu groß');
+  if (!buf.length) throw new CborFehler(t('CBOR: empty'));
+  if (buf.length > grenzen.maxBytes) throw new CborFehler(t('CBOR: too large'));
   const l = leser(buf, grenzen);
   const wert = l.element(0);
   return { wert, laenge: l.pos };
@@ -111,7 +113,7 @@ function dekodierenErstes(eingabe, optionen = {}) {
 // Genau ein Element, ohne Rest
 function dekodieren(eingabe, optionen = {}) {
   const { wert, laenge } = dekodierenErstes(eingabe, optionen);
-  if (laenge !== eingabe.length) throw new CborFehler('CBOR: Daten nach dem Ende');
+  if (laenge !== eingabe.length) throw new CborFehler(t('CBOR: data after the end'));
   return wert;
 }
 

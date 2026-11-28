@@ -21,6 +21,7 @@ const kachelDaten = require('../kachelDaten');
 const { symbol } = require('../symbole');
 const { seitenKopf, kopfLink, leer } = require('../muster');
 const { leiste } = require('../abzeichen');
+const { t, tx, th } = require('../../sprache');
 
 // Filter per CSS über data-gruppe (kein JS nötig, um Karten auszublenden); data-versteckt = Suche/Offline (app.js).
 // Eine Ampel umfasst mehrere Gruppen (dringlichkeit.CHIPS).
@@ -208,15 +209,15 @@ function chipsHtml(zaehler, filter) {
   const chip = (id, name, anzahl) => `<a class="chip${id ? ` c-${id}` : ''}${anzahl ? '' : ' null'}${filter === id ? ' aktiv' : ''}"`
     + ` href="/${id ? `?filter=${id}` : ''}" data-filter="${id}"${filter === id ? ' aria-current="true"' : ''}>`
     + `${id ? '<i></i>' : ''}<span>${esc(name)}</span> <b data-zaehler="${id ? `ampel_${id}` : 'gesamt'}">${anzahl}</b></a>`;
-  return `<nav class="chips" id="chips" aria-label="Filter">${chip('', 'Alle', zaehler.gesamt)}`
-    + `${CHIPS.map(([id, name]) => chip(id, name, zaehler[`ampel_${id}`] || 0)).join('')}</nav>`;
+  return `<nav class="chips" id="chips" aria-label="${esc(t('Filter'))}">${chip('', t('All'), zaehler.gesamt)}`
+    + `${CHIPS.map(([id, name]) => chip(id, t(name), zaehler[`ampel_${id}`] || 0)).join('')}</nav>`;
 }
 
-// „Nächster fertig: <b>P2S-5</b> · heute 22:24 · in 1 h 08 ▬▬ 67 %" (app.js baut es bei SSE „gesamt" genauso)
+// „Next done: <b>P2S-5</b> · today 22:24 · in 1 h 08 ▬▬ 67 %" (app.js baut es bei SSE „gesamt" genauso)
 function naechsterHtml(n, jetzt) {
   if (!n) return '';
   const p = Number.isFinite(n.prozent) ? n.prozent : null;
-  return `Nächster fertig: <b>${esc(n.name)}</b> · ${esc(naechsterText(n, jetzt))}`
+  return `${th('Next done: {name}', { name: `<b>${esc(n.name)}</b>` })} · ${esc(naechsterText(n, jetzt))}`
     + (p == null ? '' : `<span class="mini-balken" aria-hidden="true"><i style="width:${p}%"></i></span><b class="mini-prozent">${p} %</b>`);
 }
 
@@ -225,17 +226,17 @@ function werkzeugHtml(zaehler, filter) {
   const segment = (attr, wert, inhalt, label = '') => `<button type="button" data-${attr}-wert="${wert}" aria-pressed="false"`
     + `${attr === 'groesse' ? ' class="g-knopf"' : ''}>${inhalt}${label ? `<span class="vh"> (${label})</span>` : ''}</button>`;
   return `<div class="werkzeugleiste ue-werkzeug">
-  <div class="wl-suche" data-nur-js hidden>${symbol('suche')}<input type="search" id="ue-suche" placeholder="Drucker, Teil oder Datei suchen"`
-    + ` aria-label="Drucker, Teil oder Datei suchen" autocomplete="off" spellcheck="false" enterkeyhint="search"></div>
+  <div class="wl-suche" data-nur-js hidden>${symbol('suche')}<input type="search" id="ue-suche" placeholder="${esc(t('Search printer, part or file'))}"`
+    + ` aria-label="${esc(t('Search printer, part or file'))}" autocomplete="off" spellcheck="false" enterkeyhint="search"></div>
   ${chipsHtml(zaehler, filter)}
   <div class="wl-gruppe ue-optionen" data-nur-js hidden>
-    <button type="button" class="umschalter" id="ue-offline" aria-pressed="false">${symbol('offline')}Offline ausblenden</button>
-    <label class="wl-sort">${symbol('sortieren')}<span class="vh">Sortieren nach</span><select id="ue-sortierung">`
-    + '<option value="dringlichkeit">Dringlichkeit</option><option value="name">Name</option></select></label>'
-    + `<div class="segment" role="group" aria-label="Ansicht">${segment('ansicht', 'karten', `${symbol('kacheln')}Karten`)}`
-    + `${segment('ansicht', 'liste', `${symbol('liste')}Liste`)}</div>`
-    + `<div class="segment ue-groessen" role="group" aria-label="Kartengröße">${segment('groesse', 's', 'S', 'klein')}`
-    + `${segment('groesse', 'm', 'M', 'mittel')}${segment('groesse', 'l', 'L', 'groß')}</div>
+    <button type="button" class="umschalter" id="ue-offline" aria-pressed="false">${symbol('offline')}${tx('Hide offline')}</button>
+    <label class="wl-sort">${symbol('sortieren')}<span class="vh">${tx('Sort by')}</span><select id="ue-sortierung">`
+    + `<option value="dringlichkeit">${tx('Urgency')}</option><option value="name">${tx('Name')}</option></select></label>`
+    + `<div class="segment" role="group" aria-label="${esc(t('View'))}">${segment('ansicht', 'karten', `${symbol('kacheln')}${tx('Cards')}`)}`
+    + `${segment('ansicht', 'liste', `${symbol('liste')}${tx('List')}`)}</div>`
+    + `<div class="segment ue-groessen" role="group" aria-label="${esc(t('Card size'))}">${segment('groesse', 's', 'S', esc(t('small')))}`
+    + `${segment('groesse', 'm', 'M', esc(t('medium')))}${segment('groesse', 'l', 'L', esc(t('large')))}</div>
   </div>
 </div>`;
 }
@@ -257,13 +258,13 @@ function seiteUebersicht(manager, { meldung = '', simHinweis = false, filter = '
 
   const kopf = seitenKopf({
     symbol: 'drucker',
-    titel: 'Drucker',
+    titel: t('Printers'),
     unterzeileHtml: liste.length
       ? `<span class="ue-live"><span class="zf-pills" id="ue-zf">${zusammenfassungHtml(liste)}</span>`
         + `<span class="naechster" id="naechster"${n ? '' : ' hidden'}>${naechsterHtml(n, jetzt)}</span></span>`
-      : 'Noch keine Drucker angelegt.',
+      : esc(t('No printers added yet.')),
     // „+ Drucker" nur, solange noch keiner angelegt ist – sonst über die Einstellungen
-    aktionen: liste.length ? '' : kopfLink({ href: '/einstellungen#drucker', text: 'Drucker', symbol: 'plus', label: 'Drucker hinzufügen' }),
+    aktionen: liste.length ? '' : kopfLink({ href: '/einstellungen#drucker', text: t('Printer'), symbol: 'plus', label: t('Add printer') }),
   });
   // Kamera-Grenzen je Topf: app.js fragt in der Übersicht nie mehr Kameras an, als der Dienst zulässt
   const kd = ctx && ctx.dienste && ctx.dienste.kamera;
@@ -271,35 +272,35 @@ function seiteUebersicht(manager, { meldung = '', simHinweis = false, filter = '
     ? ` data-kamera-max="${esc(kd.max)}"${Number.isFinite(kd.max6000) ? ` data-kamera-max6000="${esc(kd.max6000)}"` : ''}` : '';
 
   const inhalt = `${STIL}
-${simHinweis ? '<div class="info"><b>Simulation:</b> Alle Drucker sind simuliert (SIM_ALLE=1). Keine echten Drucker verbunden.</div>' : ''}
+${simHinweis ? `<div class="info"><b>${tx('Simulation:')}</b> ${tx('All printers are simulated (SIM_ALL=1). No real printers connected.')}</div>` : ''}
 ${liste.length === 0
-    ? `<section>${leer({ symbol: 'drucker', text: 'Noch keine Drucker angelegt.', aktion: { href: '/einstellungen#drucker', text: 'Drucker anlegen' } })}</section>`
+    ? `<section>${leer({ symbol: 'drucker', text: t('No printers added yet.'), aktion: { href: '/einstellungen#drucker', text: t('Add printers') } })}</section>`
     : `<div id="uebersicht"${f ? ` data-filter="${esc(f)}"` : ''}${kameraGrenzen}>
 ${werkzeugHtml(zaehler, f)}
-<p class="alles-gut" id="alles-gut"${dich.ids.length ? ' hidden' : ''}>Nichts zu tun – kein Drucker braucht dich gerade.</p>
-<p class="leer filter-leer">Kein Drucker in diesem Filter. <a href="/" data-filter="">Alle zeigen</a></p>
-<p class="leer such-leer" id="such-leer" hidden><span id="such-leer-text">Kein Drucker passt zur Suche.</span>`
-      + ` <button type="button" class="klein zweit" id="such-leeren">Suche leeren</button></p>
+<p class="alles-gut" id="alles-gut"${dich.ids.length ? ' hidden' : ''}>${tx('Nothing to do – no printer needs you right now.')}</p>
+<p class="leer filter-leer">${tx('No printer in this filter.')} <a href="/" data-filter="">${tx('Show all')}</a></p>
+<p class="leer such-leer" id="such-leer" hidden><span id="such-leer-text">${tx('No printer matches the search.')}</span>`
+      + ` <button type="button" class="klein zweit" id="such-leeren">${tx('Clear search')}</button></p>
 <div class="bereich" id="b-dich" data-bereich="dich"${dich.ids.length ? '' : ' hidden'}>
-  <h2>Braucht dich <span class="anzahl" id="anzahl-dich">${dich.ids.length}</span></h2>
+  <h2>${tx('Needs you')} <span class="anzahl" id="anzahl-dich">${dich.ids.length}</span></h2>
   <div class="farm" id="farm-dich">${kacheln(dich.ids)}</div>
 </div>
 <div class="bereich" id="b-rest" data-bereich="rest"${rest.ids.length ? '' : ' hidden'}>
-  <h2>Läuft</h2>
+  <h2>${tx('Running')}</h2>
   <div class="farm" id="farm-rest">${kacheln(rest.ids)}</div>
 </div>
 <div class="bereich" id="b-name" data-bereich="name" hidden>
-  <h2 class="vh">Alle Drucker nach Name</h2>
+  <h2 class="vh">${tx('All printers by name')}</h2>
   <div class="farm" id="farm-name"></div>
 </div>
 <section class="hinweise" id="hinweise" aria-live="polite"${hinweise ? '' : ' hidden'}>
-  <div class="ab-kopf"><h2>Meldungen der Drucker <span class="anzahl" id="anzahl-hinweise">${hinweise}</span></h2>`
-      + `<a class="ab-aktionen" href="/wartung">Alles zur Wartung →</a></div>
+  <div class="ab-kopf"><h2>${tx('Printer messages')} <span class="anzahl" id="anzahl-hinweise">${hinweise}</span></h2>`
+      + `<a class="ab-aktionen" href="/wartung">${tx('All about maintenance →')}</a></div>
   <div id="hinweise-inhalt">${hinweiseHtml(liste)}</div>
 </section>
 </div>`}
-<p class="klein" id="verbindung">Live-Verbindung wird aufgebaut …</p>`;
-  return rahmen('uebersicht', inhalt, { titel: 'HEX-FARM · Drucker', gesamt, abzeichen, meldung, kopf });
+<p class="klein" id="verbindung">${tx('Connecting live …')}</p>`;
+  return rahmen('uebersicht', inhalt, { titel: `HEX-FARM · ${t('Printers')}`, gesamt, abzeichen, meldung, kopf });
 }
 
 module.exports = { seiteUebersicht, naechsterHtml };

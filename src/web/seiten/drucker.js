@@ -17,7 +17,15 @@ const { ergebnisKapsel } = require('./protokoll');
 const { seitenKopf, abschnitt, leer } = require('../muster');
 const { modellSymbol } = require('../symbole');
 const { leiste } = require('../abzeichen');
-const { BEKANNT_AUS } = require('../../drucker/normalform');
+const { BEKANNT_AUS, bekanntText, statusWort } = require('../../drucker/normalform');
+const { t, tx, T } = require('../../sprache');
+
+// Art der Ereignisse (Tabelle „Events") – deutsch die Schlüssel selbst
+const EREIGNIS_ART = {
+  online: T('online'), offline: T('offline'), fehler: T('error'), nachtrag: T('added later'), wiedergeoeffnet: T('reopened'),
+  fortgesetzt: T('resumed'),
+};
+const ereignisArt = (a) => (EREIGNIS_ART[a] ? t(EREIGNIS_ART[a]) : String(a ?? ''));
 
 const STIL = `<style>
   .detail-raster { display:grid; grid-template-columns:minmax(0, 1fr); gap:16px 18px; align-items:start; }
@@ -84,64 +92,64 @@ function seiteDrucker(ctx, id, { meldung = '', jetzt = Date.now() } = {}) {
 
   const kameraKarte = `<section class="kamera-karte">
     ${kamera
-    ? `<img class="kamera kamera-gross" id="live" data-live="${esc(d.id)}" alt="Kamera ${esc(d.name)}">
+    ? `<img class="kamera kamera-gross" id="live" data-live="${esc(d.id)}" alt="${esc(t('Camera {name}', { name: d.name }))}">
        <div class="hinweis kamera-grund" id="kamera-grund" role="status" hidden></div>
        <div class="kamera-leiste">
-         <button class="klein haupt" type="button" data-aktion="live-an">Live ansehen</button>
-         <form method="post" action="/kamera/${href}/freigeben"><button class="klein aus" type="submit">Kamera freigeben</button></form>
-         <span class="klein">„Freigeben" beendet die Verbindung sofort, z. B. für die Live-Ansicht in Bambu Studio.</span>
+         <button class="klein haupt" type="button" data-aktion="live-an">${tx('Watch live')}</button>
+         <form method="post" action="/kamera/${href}/freigeben"><button class="klein aus" type="submit">${tx('Release camera')}</button></form>
+         <span class="klein">${tx('“Release” ends the connection right away, e.g. for the live view in Bambu Studio.')}</span>
        </div>`
-    : leer({ symbol: 'kamera', text: 'Keine Kamera eingerichtet.' })}
+    : leer({ symbol: 'kamera', text: t('No camera set up.') })}
   </section>`;
 
   const stammdaten = abschnitt({
-    titel: 'Stammdaten',
+    titel: t('Details'),
     inhalt: `<table class="tabelle"><tbody>
-    <tr><td>Modell</td><td>${esc(modellName(d.modell))}</td></tr>
-    <tr><td>Anbindung</td><td>${esc(ctx.config.SIM_ALLE ? 'sim (SIM_ALLE)' : d.adapter)}</td></tr>
-    <tr><td>Adresse</td><td class="mono">${esc(d.host || '–')}</td></tr>
-    <tr><td>Kamera</td><td>${esc(d.kamera)}</td></tr>
-    <tr><td>PrintFlow3D</td><td>${d.printflow ? 'ja' : 'nein'}</td></tr>
+    <tr><td>${tx('Model')}</td><td>${esc(modellName(d.modell))}</td></tr>
+    <tr><td>${tx('Connection type')}</td><td>${esc(ctx.config.SIM_ALLE ? 'sim (SIM_ALL)' : d.adapter)}</td></tr>
+    <tr><td>${tx('Address')}</td><td class="mono">${esc(d.host || '–')}</td></tr>
+    <tr><td>${tx('Camera')}</td><td>${esc(d.kamera === 'keine' ? t('none') : d.kamera)}</td></tr>
+    <tr><td>PrintFlow3D</td><td>${esc(d.printflow ? t('yes') : t('no'))}</td></tr>
   </tbody></table>`,
   });
 
   const letzteDrucke = abschnitt({
-    titel: 'Letzte Drucke', klasse: 'letzte-drucke',
-    aktionen: `<a class="klein" href="/protokoll?drucker=${esc(href)}&amp;tage=30">Alle im Protokoll →</a>`,
+    titel: t('Recent prints'), klasse: 'letzte-drucke',
+    aktionen: `<a class="klein" href="/protokoll?drucker=${esc(href)}&amp;tage=30">${tx('All in the log →')}</a>`,
     // am Handy wird jede Zeile eine Karte (.karten-handy): Teil mit Bild als Titel, darunter die Werte
-    inhalt: drucke.length ? `<div class="breit"><table class="tabelle karten-handy"><thead><tr><th class="l">Teil / Datei</th>
-    <th class="l">Start</th><th class="l">Ergebnis</th><th>Dauer</th><th>Gramm</th></tr></thead><tbody>
+    inhalt: drucke.length ? `<div class="breit"><table class="tabelle karten-handy"><thead><tr><th class="l">${tx('Part / file')}</th>
+    <th class="l">${tx('Start')}</th><th class="l">${tx('Result')}</th><th>${tx('Duration')}</th><th>${tx('Grams')}</th></tr></thead><tbody>
     ${drucke.map((j) => `<tr class="${j.ergebnis === 'fehlgeschlagen' || j.ergebnis === 'abgebrochen' ? 'fehler' : j.geprueft ? '' : 'pruefen'}">
       <td class="l"><div class="ld-teil">${teilBild(j)}<div>${esc(j.druckdatei || j.datei || '–')}`
       + `${j.druckdatei && j.datei ? `<div class="klein mono">${esc(j.datei)}</div>` : ''}</div></div></td>
-      <td class="l zeit-zelle" data-label="Start">${esc(wann(j.start))}</td>
-      <td class="l" data-label="Ergebnis">${ergebnisKapsel(j.ergebnis)}</td>
-      <td class="zeit-zelle" data-label="Dauer">${esc(j.start && (j.ende || j.ergebnis === 'laeuft') ? dauer(((j.ende || jetzt) - j.start) / 60000) : '–')}</td>
-      <td data-label="Gramm">${esc(gramm(j.gramm_ist))}</td></tr>`).join('')}
-  </tbody></table></div>` : '<p class="leer">Noch keine Drucke erfasst.</p>',
+      <td class="l zeit-zelle" data-label="${esc(t('Start'))}">${esc(wann(j.start))}</td>
+      <td class="l" data-label="${esc(t('Result'))}">${ergebnisKapsel(j.ergebnis)}</td>
+      <td class="zeit-zelle" data-label="${esc(t('Duration'))}">${esc(j.start && (j.ende || j.ergebnis === 'laeuft') ? dauer(((j.ende || jetzt) - j.start) / 60000) : '–')}</td>
+      <td data-label="${esc(t('Grams'))}">${esc(gramm(j.gramm_ist))}</td></tr>`).join('')}
+  </tbody></table></div>` : `<p class="leer">${tx('No prints recorded yet.')}</p>`,
   });
 
   const statusverlauf = abschnitt({
-    titel: 'Statusverlauf',
-    inhalt: verlauf.length ? `<table class="tabelle"><thead><tr><th>Status</th><th>seit</th><th>Dauer</th></tr></thead><tbody>
-    ${verlauf.map((v) => `<tr><td>${esc(v.status)}</td><td class="zeit-zelle">${esc(wann(v.von))}</td>
+    titel: t('Status history'),
+    inhalt: verlauf.length ? `<table class="tabelle"><thead><tr><th>${tx('Status')}</th><th>${tx('since')}</th><th>${tx('Duration')}</th></tr></thead><tbody>
+    ${verlauf.map((v) => `<tr><td>${esc(statusWort(v.status))}</td><td class="zeit-zelle">${esc(wann(v.von))}</td>
       <td>${esc(dauer(((v.bis || jetzt) - v.von) / 60000))}</td></tr>`).join('')}
-  </tbody></table>` : '<p class="leer">Noch kein Verlauf.</p>',
+  </tbody></table>` : `<p class="leer">${tx('No history yet.')}</p>`,
   });
 
   const ereignisListe = abschnitt({
-    titel: 'Ereignisse',
+    titel: t('Events'),
     inhalt: ereignisse.length ? `<div class="breit"><table class="tabelle"><tbody>
     ${ereignisse.map((v) => `<tr class="${v.art === 'fehler' ? 'fehler' : ''}"><td class="zeit-zelle">${esc(wann(v.zeit))}</td>
-      <td class="l">${esc(v.art)}</td><td class="l mono">${esc(v.code || '')}</td><td class="l">${esc(v.text || '')}</td></tr>`).join('')}
-  </tbody></table></div>` : '<p class="leer">Keine Ereignisse.</p>',
+      <td class="l">${esc(ereignisArt(v.art))}</td><td class="l mono">${esc(v.code || '')}</td><td class="l">${esc(v.text || '')}</td></tr>`).join('')}
+  </tbody></table></div>` : `<p class="leer">${tx('No events.')}</p>`,
   });
 
   const inhalt = `${STIL}
 <div class="detail-raster">
   <div class="detail-spalte">
     ${kameraKarte}
-    ${abschnitt({ titel: 'Live-Werte', inhalt: `<div id="werte-${esc(d.id)}" data-werte="${esc(d.id)}">${werteHtml(e)}</div>` })}
+    ${abschnitt({ titel: t('Live values'), inhalt: `<div id="werte-${esc(d.id)}" data-werte="${esc(d.id)}">${werteHtml(e)}</div>` })}
   </div>
   <div class="detail-spalte">
     ${kachel(e, jetzt, { kamera: false, klasse: 'detail' })}
@@ -157,7 +165,7 @@ function seiteDrucker(ctx, id, { meldung = '', jetzt = Date.now() } = {}) {
     titel: d.name,
     unterzeileHtml: `<span class="dt-kopfzeile"><span class="dt-modell">${esc(modellText(d))}</span>`
       + `<span class="pills" id="kopf-pills-${esc(d.id)}">${kapselnHtml(e, jetzt, { kamera: false })}</span></span>`,
-    zurueck: { href: '/', text: 'Drucker' },
+    zurueck: { href: '/', text: t('Printers') },
   });
   return rahmen('drucker', inhalt, { titel: `HEX-FARM · ${d.name}`, meldung, ...leiste(ctx), kopf });
 }
@@ -172,22 +180,22 @@ function mitMeldung(pfad, meldung) {
 // sonst würde der Fingerabdruck eines schon laufenden neuen Drucks gemerkt.
 function platteLeer(ctx, id) {
   const e = ctx.manager.eintrag(id);
-  if (!e) return { status: 404, ok: false, meldung: 'Drucker nicht gefunden.' };
+  if (!e) return { status: 404, ok: false, meldung: t('Printer not found.') };
   const roh = ctx.manager.zustaende && ctx.manager.zustaende.get(id);
   if (e.zustand.status === 'fertig') {
     ctx.manager.platteLeer(id);
-    return { status: 200, ok: true, meldung: `${e.drucker.name}: Platte als leer markiert.` };
+    return { status: 200, ok: true, meldung: t('{name}: plate marked as clear.', { name: e.drucker.name }) };
   }
   if (roh && (roh.status === 'fertig' || roh.status === 'fehler') && e.zustand.status === 'bereit') {
-    return { status: 200, ok: true, meldung: `${e.drucker.name}: Platte war schon als leer markiert.` };
+    return { status: 200, ok: true, meldung: t('{name}: plate was already marked as clear.', { name: e.drucker.name }) };
   }
-  return { status: 409, ok: false, meldung: `${e.drucker.name} ist nicht mehr fertig – nichts zu tun.` };
+  return { status: 409, ok: false, meldung: t('{name} is no longer finished – nothing to do.', { name: e.drucker.name }) };
 }
 
 function routen(app, ctx) {
   app.get('/drucker/:id', (req, res) => {
     const html = seiteDrucker(ctx, req.params.id, { meldung: req.query.m || '' });
-    if (!html) return res.status(404).send('Drucker nicht gefunden');
+    if (!html) return res.status(404).send(t('Printer not found'));
     return res.send(html);
   });
   app.post('/drucker/:id/platte-leer', (req, res) => {
@@ -196,7 +204,7 @@ function routen(app, ctx) {
     if (/application\/json/i.test(req.get('accept') || '')) {
       return res.status(erg.status).set('Cache-Control', 'no-store').json({ ok: erg.ok, meldung: erg.meldung });
     }
-    if (erg.status === 404) return res.status(404).send('Drucker nicht gefunden');
+    if (erg.status === 404) return res.status(404).send(t('Printer not found'));
     const weiter = req.body && req.body.weiter ? auth.sichererPfad(req.body.weiter) : `/drucker/${encodeURIComponent(id)}`;
     return res.redirect(303, mitMeldung(weiter, erg.meldung));
   });
@@ -207,16 +215,17 @@ function routen(app, ctx) {
   app.post('/drucker/:id/bekannt', (req, res) => {
     const id = req.params.id;
     const d = ctx.manager.drucker && ctx.manager.drucker.get(id);
-    if (!d) return res.status(404).send('Drucker nicht gefunden');
+    if (!d) return res.status(404).send(t('Printer not found'));
     const text = String((req.body && req.body.hinweis) || '').trim();
     const z = ctx.manager.zustaende && ctx.manager.zustaende.get(id);
     const offline = !z || z.online === false;
     if (text && !(text === BEKANNT_AUS && offline)) {
-      return res.status(403).send('Abgelehnt: hier nur „Bewusst ausgeschaltet" für einen offline Drucker – eigene Hinweise bitte in den Einstellungen.');
+      return res.status(403).send(t('Refused: here only “Switched off on purpose” for an offline printer – please set your own notes in the settings.'));
     }
     ctx.manager.bekanntSetzen(id, text);
     const weiter = req.body && req.body.weiter ? auth.sichererPfad(req.body.weiter) : '/';
-    const meldung = d.bekannt_hinweis ? `${d.name}: als bekannt markiert („${d.bekannt_hinweis}“).` : `${d.name}: Hinweis entfernt.`;
+    const meldung = d.bekannt_hinweis ? t('{name}: marked as known (“{hinweis}”).', { name: d.name, hinweis: bekanntText(d.bekannt_hinweis) })
+      : t('{name}: note removed.', { name: d.name });
     return res.redirect(303, mitMeldung(weiter, meldung));
   });
 }

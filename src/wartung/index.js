@@ -21,6 +21,7 @@ const { einstellung, einstellungSetzen } = require('../db');
 const { liveSeitJeDrucker } = require('../statistik/kennzahlen');
 const programm = require('./programm');
 const { zahlLesen } = require('../util/zahl');
+const { t } = require('../sprache');
 
 const PUFFER_MS = 60000;
 const NAME_MAX = 60;
@@ -53,10 +54,10 @@ const anKreuz = (v) => v === '1' || v === 'on' || v === 1 || v === true;
 
 // '' → null, Ganzzahl im Bereich → Zahl, sonst undefined (Fehler)
 function ganzzahlFeld(v, max) {
-  const t = String(v ?? '').trim();
-  if (!t) return null;
-  if (!/^\d{1,6}$/.test(t)) return undefined;
-  const n = Number(t);
+  const tl = String(v ?? '').trim();
+  if (!tl) return null;
+  if (!/^\d{1,6}$/.test(tl)) return undefined;
+  const n = Number(tl);
   return n >= 1 && n <= max ? n : undefined;
 }
 
@@ -155,7 +156,7 @@ function erstellen(ctx) {
 
   function druckerPruefen(id) {
     const d = q.einDrucker.get(String(id || ''));
-    if (!d) throw new Error('Unbekannter Drucker.');
+    if (!d) throw new Error(t('Unknown printer.'));
     return d;
   }
 
@@ -170,8 +171,8 @@ function erstellen(ctx) {
     const d = druckerPruefen(druckerId);
     const a = aufgabePruefen(aufgabeId);
     const wann = zeit == null ? jetzt : Math.round(Number(zeit));
-    if (!Number.isFinite(wann) || wann < FRUEHESTENS) throw new Error('Das Datum stimmt nicht.');
-    if (wann > jetzt + ZUKUNFT_MS) throw new Error('Das Datum liegt in der Zukunft.');
+    if (!Number.isFinite(wann) || wann < FRUEHESTENS) throw new Error(t('The date is not valid.'));
+    if (wann > jetzt + ZUKUNFT_MS) throw new Error(t('The date is in the future.'));
     const text = String(notiz ?? '').trim().slice(0, NOTIZ_MAX) || null;
     const id = Number(q.eintragen.run(d.id, a.id, wann, jetzt, text).lastInsertRowid);
     leeren();
@@ -228,18 +229,18 @@ function erstellen(ctx) {
 
   function aufgabeSpeichern(body = {}) {
     const name = String(body.name ?? '').trim().replace(/\s+/g, ' ');
-    if (!name || name.length > NAME_MAX) throw new Error(`Name der Aufgabe: 1 bis ${NAME_MAX} Zeichen.`);
+    if (!name || name.length > NAME_MAX) throw new Error(t('Name of the task: 1 to {max} characters.', { max: NAME_MAX }));
     const modelle = String(body.modelle ?? '').split(',').map((m) => m.trim().toUpperCase()).filter(Boolean);
-    if (modelle.some((m) => !/^[A-Z0-9_-]{1,20}$/.test(m))) throw new Error('Modelle: kommagetrennt, z. B. „P2S, A1“ – leer heißt alle.');
+    if (modelle.some((m) => !/^[A-Z0-9_-]{1,20}$/.test(m))) throw new Error(t('Models: comma-separated, e.g. “P2S, A1” – empty means all.'));
     const h = ganzzahlFeld(body.intervall_h, STUNDEN_MAX);
-    const t = ganzzahlFeld(body.intervall_t, TAGE_MAX);
-    if (h === undefined) throw new Error(`Druckstunden: ganze Zahl von 1 bis ${STUNDEN_MAX} – oder leer.`);
-    if (t === undefined) throw new Error(`Tage: ganze Zahl von 1 bis ${TAGE_MAX} – oder leer.`);
+    const tl = ganzzahlFeld(body.intervall_t, TAGE_MAX);
+    if (h === undefined) throw new Error(t('Print hours: a whole number from 1 to {max} – or empty.', { max: STUNDEN_MAX }));
+    if (tl === undefined) throw new Error(t('Days: a whole number from 1 to {max} – or empty.', { max: TAGE_MAX }));
     // beide leer: nur Verlauf (Reparatur, Tausch außer der Reihe) – wird nie fällig
     const anleitung = String(body.anleitung ?? '').trim().replace(/\s+/g, ' ');
-    if (anleitung.length > ANLEITUNG_MAX) throw new Error(`Anleitung: höchstens ${ANLEITUNG_MAX} Zeichen.`);
+    if (anleitung.length > ANLEITUNG_MAX) throw new Error(t('Instructions: at most {max} characters.', { max: ANLEITUNG_MAX }));
     const werte = {
-      name, modelle: [...new Set(modelle)].join(','), intervall_h: h, intervall_t: t,
+      name, modelle: [...new Set(modelle)].join(','), intervall_h: h, intervall_t: tl,
       verschleiss: anKreuz(body.verschleiss) ? 1 : 0, anleitung: anleitung || null, aktiv: anKreuz(body.aktiv) ? 1 : 0,
     };
     let id;
@@ -264,7 +265,7 @@ function erstellen(ctx) {
   function stundenLautDisplay(druckerId, text, jetzt = uhr()) {
     const d = druckerPruefen(druckerId);
     const z = zahlLesen(text);
-    if (z != null && !(z >= 0 && z <= STUNDEN_MAX)) throw new Error(`Druckstunden laut Display: Zahl von 0 bis ${STUNDEN_MAX}.`);
+    if (z != null && !(z >= 0 && z <= STUNDEN_MAX)) throw new Error(t('Print hours on the display: a number from 0 to {max}.', { max: STUNDEN_MAX }));
     const gezaehlt = (Number(q.gesamtEiner.get({ id: d.id, jetzt }).ms) || 0) / programm.STUNDE;
     const vorher = z == null ? 0 : Math.max(0, Math.round((z - gezaehlt) * 10) / 10);
     q.vorher.run(vorher, d.id);

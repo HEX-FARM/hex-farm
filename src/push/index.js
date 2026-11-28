@@ -33,6 +33,7 @@ const teilInfo = require('../katalog/teilInfo');
 const spulen = require('../filament/spulen');
 const warteschlange = require('../plan/warteschlange');
 const { einstellung, einstellungSetzen } = require('../db');
+const { t, T } = require('../sprache');
 
 const GRENZE_STUNDE = 30;
 const MELDUNGEN_MAX = 500;
@@ -81,7 +82,7 @@ function einstellungenSpeichern(db, b = {}) {
   })();
 }
 
-const geraetSaeubern = (g) => String(g ?? '').replace(/[\u0000-\u001f\u007f-\u009f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Gerät';
+const geraetSaeubern = (g) => String(g ?? '').replace(/[\u0000-\u001f\u007f-\u009f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || t('Device');
 
 function erstellen(ctx, optionen = {}) {
   const { db } = ctx;
@@ -99,14 +100,15 @@ function erstellen(ctx, optionen = {}) {
     const z = zugang(config);
     if (z.secure && !z.fehler) kontakt = z.origin;
   }
-  if (!config.VAPID_PRIVAT) grund = 'Kein Push-Schlüssel (der Datenordner ist nicht beschreibbar – siehe Log – oder VAPID_PRIVAT in der .env setzen).';
-  else if (!kontakt) grund = 'Kein Kontakt für die Push-Dienste: PUBLIC_URL mit https (tailscale serve) oder PUSH_KONTAKT=mailto:… in der .env.';
-  else if (!webpush.kontaktPruefen(kontakt)) grund = 'PUSH_KONTAKT muss mailto:… oder https://… sein.';
+  // grund: englischer Text (Log), die Seite zeigt ihn mit t() in der Sprache der Oberfläche
+  if (!config.VAPID_PRIVAT) grund = T('No push key (the data folder is not writable – see the log – or set VAPID_PRIVATE in the .env).');
+  else if (!kontakt) grund = T('No contact for the push services: PUBLIC_URL with https (tailscale serve) or PUSH_CONTACT=mailto:… in the .env.');
+  else if (!webpush.kontaktPruefen(kontakt)) grund = T('PUSH_CONTACT must be mailto:… or https://….');
   else {
-    try { schluessel = webpush.vapidSchluessel(config.VAPID_PRIVAT); } catch (e) { grund = `VAPID_PRIVAT ungültig: ${e.message}`; }
+    try { schluessel = webpush.vapidSchluessel(config.VAPID_PRIVAT); } catch (e) { grund = t('VAPID_PRIVATE invalid: {fehler}', { fehler: e.message }); }
   }
   const bereit = Boolean(schluessel);
-  if (!bereit && config.VAPID_PRIVAT) log.warn(`[push] aus: ${grund}`);
+  if (!bereit && config.VAPID_PRIVAT) log.warn(`[push] off: ${grund}`);
 
   const st = {
     // Zugestellt wird an ALLE aktiven Abos – auch wenn die Sitzung, in der eins angelegt wurde, inzwischen beendet ist
@@ -149,10 +151,10 @@ function erstellen(ctx, optionen = {}) {
   function teilZu(drucker, datei) {
     if (!datei) return {};
     try {
-      const t = teilInfo.laden(db, { datei, modell: drucker.modell, druckerId: drucker.id });
-      return t ? { teil: t.name, stueck: t.stueck } : {};
+      const tl = teilInfo.laden(db, { datei, modell: drucker.modell, druckerId: drucker.id });
+      return tl ? { teil: tl.name, stueck: tl.stueck } : {};
     } catch (e) {
-      log.warn(`[push] Teil: ${e.message}`);
+      log.warn(`[push] part: ${e.message}`);
       return {};
     }
   }
@@ -165,7 +167,7 @@ function erstellen(ctx, optionen = {}) {
       const s = spulen.spuleAmPlatz(db, drucker.id, slot) || (slot !== 'ext' ? spulen.spuleAmPlatz(db, drucker.id, 'ext') : null);
       return s ? { material: s.material, farbe: s.farbe } : null;
     } catch (e) {
-      log.warn(`[push] Rolle: ${e.message}`);
+      log.warn(`[push] spool: ${e.message}`);
       return null;
     }
   }
@@ -188,19 +190,19 @@ function erstellen(ctx, optionen = {}) {
   }
 
   function jobInfo(zeile, drucker) {
-    let t = null;
+    let tl = null;
     try {
-      t = zeile.druckdatei_id != null ? teilInfo.laden(db, { druckdateiId: zeile.druckdatei_id }) : null;
+      tl = zeile.druckdatei_id != null ? teilInfo.laden(db, { druckdateiId: zeile.druckdatei_id }) : null;
     } catch (e) {
-      log.warn(`[push] Teil: ${e.message}`);
+      log.warn(`[push] part: ${e.message}`);
     }
-    const platten = Number(zeile.platten_ist) > 0 ? Number(zeile.platten_ist) : (t ? t.platten : 1);
+    const platten = Number(zeile.platten_ist) > 0 ? Number(zeile.platten_ist) : (tl ? tl.platten : 1);
     const beobachtet = zeile.start != null && zeile.ende != null && START_BEOBACHTET.has(zeile.start_quelle);
     return {
-      teil: t ? t.name : null,
-      stueck: t && t.stueckPlatte ? t.stueckPlatte * platten : null,
+      teil: tl ? tl.name : null,
+      stueck: tl && tl.stueckPlatte ? tl.stueckPlatte * platten : null,
       laufzeitMin: beobachtet ? Math.max(0, zeile.ende - zeile.start) / 60000 : null,
-      referenzMin: t && t.minutenPlatte ? t.minutenPlatte * platten : null,
+      referenzMin: tl && tl.minutenPlatte ? tl.minutenPlatte * platten : null,
       grund: zeile.ergebnis === 'fehlgeschlagen' ? grundZu(zeile, drucker, beobachtet ? zeile.start : null) : null,
       danach: zeile.ergebnis === 'fertig' ? danachZu(drucker) : null,
     };
@@ -238,7 +240,7 @@ function erstellen(ctx, optionen = {}) {
     let fehler = 0;
     for (const abo of abos) {
       if (abo.vapid_k && abo.vapid_k !== schluessel.oeffentlichB64) {
-        st.aus.run('Anderer VAPID-Schlüssel – Push auf diesem Gerät neu einschalten.', abo.id);
+        st.aus.run(t('Different VAPID key – switch push on again on this device.'), abo.id);
         fehler += 1;
         continue;
       }
@@ -259,12 +261,12 @@ function erstellen(ctx, optionen = {}) {
       }
       switch (erg.ergebnis) {
         case 'ok': st.ok.run(jetzt, abo.id); ok += 1; break;
-        case 'abgelaufen': st.aus.run(`HTTP ${erg.status}: Abo abgelaufen – Push auf dem Gerät neu einschalten.`, abo.id); fehler += 1; break;
-        case 'ungueltig': st.aus.run(`Abo ungültig: ${String(erg.fehler).slice(0, 120)}`, abo.id); fehler += 1; break;
+        case 'abgelaufen': st.aus.run(t('HTTP {status}: subscription expired – switch push on again on the device.', { status: erg.status }), abo.id); fehler += 1; break;
+        case 'ungueltig': st.aus.run(t('Subscription invalid: {fehler}', { fehler: String(erg.fehler).slice(0, 120) }), abo.id); fehler += 1; break;
         case 'fehler': st.fehler.run(`HTTP ${erg.status} vom Push-Dienst`, abo.id); fehler += 1; break;
         case 'warten':
           sperren.set(host, erg.bis);
-          st.hinweis.run(`HTTP 429: Push-Dienst bremst bis ${new Date(erg.bis).toISOString().slice(11, 16)} UTC`, abo.id);
+          st.hinweis.run(t('HTTP 429: the push service throttles until {zeit} UTC', { zeit: new Date(erg.bis).toISOString().slice(11, 16) }), abo.id);
           fehler += 1;
           break;
         default: // server (nach 1 Wiederholung) oder netz
@@ -306,7 +308,7 @@ function erstellen(ctx, optionen = {}) {
     return { status: erg.ok ? 'gesendet' : 'fehler', ...erg };
   }
 
-  const ausloesen = (ev) => melden(ev).catch((e) => log.error(`[push] Senden fehlgeschlagen: ${e.message}`));
+  const ausloesen = (ev) => melden(ev).catch((e) => log.error(`[push] sending failed: ${e.message}`));
 
   async function test() {
     if (!bereit) return { ok: false, meldung: grund };
@@ -314,10 +316,10 @@ function erstellen(ctx, optionen = {}) {
     if (st.stunde.get(jetzt - 3600000).n >= GRENZE_STUNDE) return { ok: false, meldung: 'Obergrenze (30 Meldungen je Stunde) erreicht.' };
     const ev = melder.ereignis({ kategorie: 'test', ...texte.testText(), url: '/einstellungen#push', ttl: 600 });
     const abos = st.aktive.all().length;
-    if (!abos) return { ok: false, meldung: 'Noch kein Gerät angemeldet – erst „Push einschalten".' };
+    if (!abos) return { ok: false, meldung: t('No device signed up yet – first “switch on push”.') };
     const erg = await anAlle(ev);
     protokollieren(ev, 'test', erg.ok);
-    return { ok: erg.ok > 0, gesendet: erg.ok, fehler: erg.fehler, meldung: `${erg.ok} von ${abos} Gerät(en) angenommen.` };
+    return { ok: erg.ok > 0, gesendet: erg.ok, fehler: erg.fehler, meldung: t('{ok} of {n} device(s) accepted.', { ok: erg.ok, n: abos }) };
   }
 
   function filamentPruefen() {
@@ -438,10 +440,10 @@ function erstellen(ctx, optionen = {}) {
   // passkeyId: Passkey der Sitzung – wird der Passkey entfernt, fallen seine Abos weg; sitzungNonce: dessen Sitzung –
   // meldet sie sich ab, ruht das Abo (bis das Gerät nach neuer Anmeldung Push wieder einschaltet)
   function aboSpeichern(eingabe = {}, { passkeyId = null, sitzungNonce = null } = {}) {
-    if (!bereit) throw new Error(`Push ist nicht eingerichtet: ${grund}`);
+    if (!bereit) throw new Error(t('Push is not set up: {grund}', { grund: t(grund) }));
     const abo = webpush.aboPruefen(eingabe);
     const vorhanden = db.prepare('SELECT id FROM push_abo WHERE endpoint = ?').get(abo.endpoint);
-    if (!vorhanden && st.anzahl.get().n >= ABOS_MAX) throw new Error(`Höchstens ${ABOS_MAX} Geräte – bitte alte entfernen.`);
+    if (!vorhanden && st.anzahl.get().n >= ABOS_MAX) throw new Error(t('At most {n} devices – please remove old ones.', { n: ABOS_MAX }));
     const geraet = geraetSaeubern(eingabe.geraet);
     if (vorhanden) {
       db.prepare(`UPDATE push_abo SET p256dh = ?, auth = ?, geraet = ?, vapid_k = ?, aktiv = 1, fehler_anzahl = 0, letzter_fehler = NULL,

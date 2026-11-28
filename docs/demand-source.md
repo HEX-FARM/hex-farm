@@ -3,11 +3,12 @@
 **English** · [Deutsch](de/bedarfsquelle.md)
 
 Instead of entering demand by hand, HEX-FARM can read it from your own system – for example a shipping or warehouse app.
-In HEX-FARM this system is called the **demand source** (*Bedarfsquelle*). It provides open orders, sales figures and
+In HEX-FARM this system is called the **demand source**. It provides open orders, sales figures and
 articles per SKU through a single HTTP endpoint. HEX-FARM only reads.
 
-For historical reasons the connection is called `packstation` in the code and in the `.env` (`PACKSTATION_URL`,
-`src/packstation/`). `BEDARFSQUELLE_NAME` sets the name shown in the user interface (default “Bedarfsquelle”).
+For historical reasons the connection is called `packstation` in the code (`src/packstation/`); in the `.env` it is
+`DEMAND_SOURCE_URL` (formerly `PACKSTATION_URL`, still works). `DEMAND_SOURCE_NAME` sets the name shown in the interface
+(default “Demand source”, in German “Bedarfsquelle”).
 
 ## Ground rules
 1. **Read-only.** HEX-FARM sends `GET` to exactly one path and nothing else.
@@ -67,8 +68,8 @@ Every part may be missing. `"stand": null` means the source has no data (yet), e
 integers. Times in ISO 8601 in UTC, `seit` as a date `YYYY-MM-DD`. Titles at most 120 characters. Unknown fields are dropped.
 
 ## How HEX-FARM uses the data
-- **Setting** in the `.env`: `PACKSTATION_URL` (e.g. `http://127.0.0.1:3000`, empty = off) and `PACKSTATION_MIN` (minutes
-  between requests, default 5). Then choose the demand source under *Einstellungen → Betrieb* (settings → operation).
+- **Setting** in the `.env`: `DEMAND_SOURCE_URL` (e.g. `http://127.0.0.1:3000`, empty = off) and `DEMAND_SOURCE_MIN`
+  (minutes between requests, default 5). Then choose the demand source under *Settings → Operation*.
 - **Demand per SKU** = `bestellungen.je_sku[].offen`. If `bestellungen.stand` is older than 24 h, the print plan warns;
   without a `stand` it calculates without demand.
 - **Bestseller stock:** from `verkauf` – sales per day = max(t7/7, t30/30) via the bill of materials. Figures older than 7

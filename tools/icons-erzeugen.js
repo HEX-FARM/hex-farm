@@ -33,8 +33,8 @@ function block(typ, daten) {
 
 // pixel: Buffer mit breite*hoehe*kanaele Bytes (kanaele 4 = RGBA, 3 = RGB)
 function pngKodieren(breite, hoehe, pixel, kanaele = 4) {
-  if (kanaele !== 3 && kanaele !== 4) throw new Error('kanaele muss 3 oder 4 sein');
-  if (pixel.length !== breite * hoehe * kanaele) throw new Error('Pixelzahl passt nicht');
+  if (kanaele !== 3 && kanaele !== 4) throw new Error('kanaele must be 3 or 4');
+  if (pixel.length !== breite * hoehe * kanaele) throw new Error('pixel count does not match');
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(breite, 0);
   ihdr.writeUInt32BE(hoehe, 4);
@@ -152,7 +152,7 @@ function alleErzeugen(ziel) {
 
 if (require.main === module) {
   const ziel = path.resolve(process.argv[2] || path.join(__dirname, '..', 'src', 'web', 'public'));
-  for (const e of alleErzeugen(ziel)) console.log(`${e.datei}: ${e.bytes} Bytes`);
+  for (const e of alleErzeugen(ziel)) console.log(`${e.datei}: ${e.bytes} bytes`);
   console.log(`→ ${ziel}`);
 }
 

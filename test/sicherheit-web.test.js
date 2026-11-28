@@ -23,7 +23,7 @@ async function mitApp(fn, extra = {}) {
 test('LOGIN_AUS: Start verweigert mit HINTER_PROXY oder offener Lauschadresse; Anfragen über einen Proxy abgelehnt', async () => {
   for (const extra of [{ HINTER_PROXY: true }, { HOST: '0.0.0.0' }, { HOST: '100.64.0.1' }]) {
     assert.throws(() => starten({ PORT: 0, DB_DATEI: ':memory:', SIM_ALLE: true, LOGIN_AUS: true, DRUCKER_DATEI: '', log: still, ...extra }),
-      /LOGIN_AUS=1 nur, wenn HEX-FARM ausschließlich lokal lauscht/, JSON.stringify(extra));
+      /LOGIN_OFF=1 only if HEX-FARM listens locally only/, JSON.stringify(extra));
   }
   await mitApp(async (app, basis) => {
     assert.strictEqual((await fetch(`${basis}/`)).status, 200);

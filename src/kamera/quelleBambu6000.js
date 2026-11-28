@@ -21,6 +21,7 @@
 const { EventEmitter } = require('events');
 const tls = require('tls');
 const { JpegTrenner } = require('./jpegTrenner');
+const { t } = require('../sprache');
 
 // TLS fest auf 1.2 (siehe Kopf)
 const TLS_OPTIONEN = Object.freeze({
@@ -41,7 +42,7 @@ function authPaket(code, benutzer = 'bblp') {
   p.writeUInt32LE(0, 12);
   const b = Buffer.from(String(benutzer), 'ascii');
   const c = Buffer.from(String(code), 'ascii');
-  if (b.length > 32 || c.length > 32) throw new Error('Benutzer oder Zugangscode zu lang');
+  if (b.length > 32 || c.length > 32) throw new Error(t('User or access code too long'));
   b.copy(p, 16);
   c.copy(p, 48);
   return p;
@@ -84,7 +85,7 @@ class QuelleBambu6000 extends EventEmitter {
   start() {
     if (this.socket || this.beendet) return;
     if (!this.host || !this.code) {
-      this.fehler(new Error('Adresse oder Zugangscode fehlt'), 'KONFIG');
+      this.fehler(new Error(t('Address or access code missing')), 'KONFIG');
       this.abschliessen();
       return;
     }
@@ -121,7 +122,7 @@ class QuelleBambu6000 extends EventEmitter {
       socket.write(paket);
     });
     socket.on('timeout', () => {
-      this.fehler(new Error('Verbindung zur Kamera: Zeitüberschreitung'), 'ZEIT');
+      this.fehler(new Error(t('Connection to the camera: timeout')), 'ZEIT');
       socket.destroy();
     });
     socket.on('data', (chunk) => this.daten(chunk));
@@ -132,8 +133,8 @@ class QuelleBambu6000 extends EventEmitter {
     socket.on('close', () => {
       if (!this.gestoppt && !this.fehlerGemeldet) {
         this.fehler(new Error(this.bilder
-          ? 'Kamera hat die Verbindung beendet'
-          : 'Kamera hat die Verbindung ohne Bild beendet (Zugangscode falsch oder Kamera belegt?)'), 'BEENDET');
+          ? t('The camera ended the connection')
+          : t('The camera ended the connection without an image (wrong access code or camera busy?)')), 'BEENDET');
       }
       this.abschliessen();
     });
@@ -144,7 +145,7 @@ class QuelleBambu6000 extends EventEmitter {
         ? jetzt - this.gestartet > this.ersteBildMs
         : jetzt - this.letztesBild > this.stilleMs;
       if (zuLangsam && !this.gestoppt) {
-        this.fehler(new Error(this.bilder === 0 ? 'Kein Kamerabild (Zeitüberschreitung)' : 'Kamera liefert keine Bilder mehr'), 'ZEIT');
+        this.fehler(new Error(this.bilder === 0 ? t('No camera image (timeout)') : t('The camera no longer delivers images')), 'ZEIT');
         socket.destroy();
       }
     }, 1000);
@@ -160,14 +161,14 @@ class QuelleBambu6000 extends EventEmitter {
     this.puffer = this.puffer.length ? Buffer.concat([this.puffer, chunk]) : chunk;
     while (this.puffer.length >= KOPF) {
       const laenge = this.puffer.readUInt32LE(0);
-      if (laenge < 4 || laenge > MAX_BILD) { this.rueckfall('Kopf mit ungültiger Länge'); return; }
+      if (laenge < 4 || laenge > MAX_BILD) { this.rueckfall(t('Header with invalid length')); return; }
       if (this.puffer.length < KOPF + laenge) {
-        if (this.puffer.length > MAX_PUFFER) { this.rueckfall('Puffer zu groß'); return; }
+        if (this.puffer.length > MAX_PUFFER) { this.rueckfall(t('Buffer too large')); return; }
         break;
       }
       const nutzlast = this.puffer.subarray(KOPF, KOPF + laenge);
       const ende = jpegEnde(nutzlast);
-      if (nutzlast[0] !== 0xff || nutzlast[1] !== 0xd8 || ende < 0) { this.rueckfall('Nutzlast ist kein JPEG'); return; }
+      if (nutzlast[0] !== 0xff || nutzlast[1] !== 0xd8 || ende < 0) { this.rueckfall(t('Payload is not a JPEG')); return; }
       this.bildMelden(Buffer.from(nutzlast.subarray(0, ende)));
       this.puffer = this.puffer.subarray(KOPF + laenge);
     }

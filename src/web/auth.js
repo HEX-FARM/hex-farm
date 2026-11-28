@@ -2,7 +2,7 @@
 //  Login für einen Benutzer – ohne express-session.
 //  Sitzungsschlüssel aus der .env (SESSION_SECRET) oder von HEX-FARM selbst erzeugt (src/geheim.js).
 //  Anmeldung per Passkey (src/web/passkey.js). Den ersten Passkey legt man mit dem
-//  Einrichtungscode an (hex-farm zugang bzw. tools/zugang-notfall.js, nie im Log) – oder, wenn LOGIN_HASH gesetzt ist, mit dem
+//  Einrichtungscode an (hex-farm access bzw. tools/zugang-notfall.js, nie im Log) – oder, wenn LOGIN_HASH gesetzt ist, mit dem
 //  Passwort. Einen weiteren ohne Passkey nur mit Notfall-Code (und ggf. Passwort).
 //  Cookie: <art>.<passkey>.<ablauf>.<hmac>  (HttpOnly, SameSite=Strict,
 //  Secure bei https-PUBLIC_URL)
@@ -13,6 +13,7 @@
 const crypto = require('crypto');
 
 const { zugang } = require('../config');
+const { t } = require('../sprache');
 
 const COOKIE = 'hexfarm';
 const COOKIE_STUFE = 'hexfarm_uv';
@@ -200,7 +201,7 @@ function middleware(config, db) {
       const host = String(req.get('host') || '').replace(/:\d{1,5}$/, '').toLowerCase();
       const lokalerHost = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
       if (!vomRechnerSelbst(req.socket && req.socket.remoteAddress) || ueberProxy(req) || !lokalerHost) {
-        return res.status(403).send('LOGIN_AUS=1 gilt nur für Aufrufe direkt auf diesem Rechner (Entwicklung).');
+        return res.status(403).send(t('LOGIN_OFF=1 only applies to requests directly on this computer (development).'));
       }
       req.sitzung = { art: 'voll', passkey: 0, loginAus: true };
       return next();
@@ -215,7 +216,7 @@ function middleware(config, db) {
     if (s && nurEinrichten(s.art)) {
       req.sitzung = s;
       if (EINRICHTUNG.some((r) => r.test(req.path))) return next();
-      if (api) return res.status(403).json({ ok: false, meldung: 'Erst einen Passkey anlegen (Geräte & Passkeys).' });
+      if (api) return res.status(403).json({ ok: false, meldung: t('Create a passkey first (Devices & passkeys).') });
       return res.redirect('/geraete');
     }
     if (api) return res.status(401).json({ ok: false, meldung: 'Nicht angemeldet' });
@@ -276,7 +277,7 @@ function herkunftPruefen(req, res, next) {
   const sfs = req.get('sec-fetch-site');
   if (sfs) {
     if (sfs === 'same-origin' || sfs === 'none') return next();
-    return res.status(403).send('Abgelehnt: Anfrage kam nicht von HEX-FARM.');
+    return res.status(403).send(t('Refused: the request did not come from HEX-FARM.'));
   }
   const origin = req.get('origin');
   if (!origin) {
@@ -293,14 +294,17 @@ function herkunftPruefen(req, res, next) {
   const vomProxy = typeof vertraut === 'function' && req.socket && vertraut(req.socket.remoteAddress, 0);
   const erlaubt = [req.get('host'), vomProxy ? req.get('x-forwarded-host') : null].filter(Boolean);
   if (host && erlaubt.includes(host)) return next();
-  return res.status(403).send('Abgelehnt: Anfrage kam nicht von HEX-FARM.');
+  return res.status(403).send(t('Refused: the request did not come from HEX-FARM.'));
 }
 
 // nur relative Weiterleitungen innerhalb der App
 const sichererPfad = (p) => (typeof p === 'string' && /^\/(?!\/)[^\s\\]*$/.test(p) ? p : '/');
 
+// Befehl für einen Einrichtungs- oder Notfall-Code auf dem HEX-FARM-Rechner (install.sh legt ihn an)
+const ZUGANG_BEFEHL = 'hex-farm access';
+
 module.exports = {
-  hashErzeugen, passwortPruefen, cookieWert, cookieGueltig, sitzungWert, sitzungLesen, sitzungPruefen,
+  ZUGANG_BEFEHL, hashErzeugen, passwortPruefen, cookieWert, cookieGueltig, sitzungWert, sitzungLesen, sitzungPruefen,
   middleware, sitzungSetzen, cookieLoeschen, cookiesLesen, sitzungsCookie, namen, eingerichtet, mitPasswort,
   gebremstGeheim, fehlversuchGeheim, vomRechnerSelbst, ueberProxy, zugangSitzungNeu, zugangSitzungBeenden,
   stufeSetzen, stufeGueltig, gebremst, fehlversuch, bremseZuruecksetzen, nurEinrichten,

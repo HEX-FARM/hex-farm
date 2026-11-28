@@ -17,7 +17,8 @@
 //  erstellen(ctx, { anfrage?, uhr? }) → { aktiv, grund, abrufen(), status(), stop() }
 // ============================================================
 const lesen = require('./lesen');
-const { NAME } = require('./name');
+const { name: quelleName } = require('./name');
+const { t, T } = require('../sprache');
 const { einstellung, einstellungSetzen } = require('../db');
 
 const ERSTER_ABRUF_MS = 3000;
@@ -74,8 +75,8 @@ function abgangBuchen(db, daten, jetzt) {
       if (!delta) continue;
       const teile = teileDerSku(db, sku);
       if (!teile.length) { ergebnis.ohneTeile.push(sku); continue; }
-      const notiz = `${NAME}: ${delta > 0 ? delta : `${delta} (Korrektur)`}× ${sku} eingelagert`;
-      for (const t of teile) st.buchen.run(t.teil_id, jetzt, -delta * t.menge, notiz);
+      const notiz = t('{quelle}: {menge}× {sku} put into stock', { quelle: quelleName(), menge: delta > 0 ? delta : t('{n} (correction)', { n: delta }), sku });
+      for (const tl of teile) st.buchen.run(tl.teil_id, jetzt, -delta * tl.menge, notiz);
       ergebnis.gebucht.push({ sku, delta });
     }
   })();
@@ -95,11 +96,11 @@ function erstellen(ctx, optionen = {}) {
   const aus = (grund) => ({
     aktiv: false, grund, abrufen: async () => ({ ok: false, fehler: grund }), status: () => ({ ...status, grund }), stop() {},
   });
-  if (!basis) return aus('PACKSTATION_URL ist nicht gesetzt.');
+  if (!basis) return aus(T('DEMAND_SOURCE_URL is not set.'));
   try {
     status.url = lesen.packstationUrl(basis).href;
   } catch (e) {
-    log.warn(`[packstation] aus: ${e.message}`);
+    log.warn(`[demand source] off: ${e.message}`);
     return aus(e.message);
   }
 

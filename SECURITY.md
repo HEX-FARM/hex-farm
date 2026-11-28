@@ -35,7 +35,7 @@ Security fixes are released for the latest version only. Update with `hex-farm u
   as image/stream by other pages (not even by neighbours in the same tailnet).
 - **Signed releases** (`ssh-keygen -Y`, Ed25519): the installer verifies the signature before anything else and stores
   itself for updates, so every update is verified against the key of the first installation. An installer without or with
-  a different key cannot replace it, and an older version is only installed with `--aelter`.
+  a different key cannot replace it, and an older version is only installed with `--older`.
 
   Fingerprint of the release key (check e.g. with `ssh-keygen -l -f <(grep '^SCHLUESSEL=' install.sh | cut -d'"' -f2)`):
 
@@ -56,19 +56,19 @@ Security fixes are released for the latest version only. Update with `hex-farm u
 - **Printers in the LAN:** Bambu printers identify themselves with self-signed certificates. HEX-FARM remembers the
   certificate on the first connection and afterwards sends the access code only to exactly this one – for status and
   camera; the camera has to present the same certificate as the status connection, otherwise it waits to be accepted under
-  *Einstellungen → Drucker*. Whoever already took over the printer's address in the LAN at the *first* connection is not
+  *Settings → Printers*. Whoever already took over the printer's address in the LAN at the *first* connection is not
   detected – so run your printers in a network you trust. Data sent by printers is treated as untrusted input: size, depth
   and frequency are limited, and errors in it do not stop the service.
 - **Moonraker and Creality** speak unencrypted HTTP or WebSocket; there is no access code to steal, but also no protection
   against a device pretending to be the printer.
-- **Demand source** (*Einstellungen → Betrieb*): HEX-FARM takes quantities and SKUs from this address (GET only, values
+- **Demand source** (*Settings → Operation*): HEX-FARM takes quantities and SKUs from this address (GET only, values
   strictly checked). Only enter your own, trusted source.
 - **Catalog patterns** (`/regex/`): at most three repetitions, two of them open; risky patterns are refused or named in the
   log at start-up and ignored.
 - **Database library:** `npm ci` downloads a prebuilt library for `better-sqlite3` from GitHub; the release signature does
-  not cover its origin. If you do not want that, install with `--aus-quelle` (compiles it itself, needs
+  not cover its origin. If you do not want that, install with `--from-source` (compiles it itself, needs
   `build-essential python3`).
-- **`LOGIN_AUS=1`** is for development only: HEX-FARM then only starts if it listens exclusively locally, and refuses every
+- **`LOGIN_OFF=1`** is for development only: HEX-FARM then only starts if it listens exclusively locally, and refuses every
   request through a proxy or from the network.
 
 ---
@@ -109,7 +109,7 @@ Sicherheitskorrekturen gibt es für die jeweils neueste Version. Aktualisieren: 
   sich von anderen Seiten (auch von Nachbarn im selben Tailnet) weder einbetten noch als Bild/Stream einbinden.
 - **Signierte Releases** (`ssh-keygen -Y`, Ed25519): Der Installer prüft die Signatur vor allem anderen und legt sich für
   Updates selbst ab, sodass jedes Update gegen den Schlüssel der ersten Installation geprüft wird. Ein Installer ohne oder
-  mit anderem Schlüssel kann ihn nicht verdrängen, und eine ältere Version wird nur mit `--aelter` eingespielt.
+  mit anderem Schlüssel kann ihn nicht verdrängen, und eine ältere Version wird nur mit `--older` eingespielt.
   Fingerabdruck und öffentlicher Schlüssel stehen oben im englischen Teil; prüfen von Hand:
   [docs/de/installation.md](docs/de/installation.md).
 - **Abgeschotteter Dienst** (systemd): vom Home-Ordner nur Programm (lesen) und Daten (schreiben), keine Geräte, keine
@@ -130,7 +130,7 @@ Sicherheitskorrekturen gibt es für die jeweils neueste Version. Aktualisieren: 
 - **Katalog-Muster** (`/regex/`): höchstens drei Wiederholungen, davon zwei offene; riskante Muster werden abgelehnt bzw.
   beim Start im Log genannt und ignoriert.
 - **Datenbank-Bibliothek:** `npm ci` lädt für `better-sqlite3` eine fertig übersetzte Bibliothek von GitHub nach; deren
-  Herkunft deckt die Release-Signatur nicht ab. Wer das nicht möchte, installiert mit `--aus-quelle` (übersetzt sie selbst,
+  Herkunft deckt die Release-Signatur nicht ab. Wer das nicht möchte, installiert mit `--from-source` (übersetzt sie selbst,
   braucht `build-essential python3`).
-- **`LOGIN_AUS=1`** ist nur für die Entwicklung: HEX-FARM startet damit nur, wenn es ausschließlich lokal lauscht, und lehnt
+- **`LOGIN_OFF=1`** (früher `LOGIN_AUS=1`) ist nur für die Entwicklung: HEX-FARM startet damit nur, wenn es ausschließlich lokal lauscht, und lehnt
   jede Anfrage über einen Proxy oder aus dem Netz ab.

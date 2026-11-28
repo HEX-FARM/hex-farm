@@ -29,7 +29,7 @@ test('Ankündigung lesen: IP, Seriennummer, Modell, Name – fremde Nachrichten 
     verbindung: 'cloud', signal: '-48', firmware: '01.08.00.00',
   });
   const unbekannt = ankuendigungLesen(ANKUENDIGUNG.replace('C12', 'X9').replace('Location: 192.0.2.57', 'Location: kaputt'), '198.51.100.9');
-  assert.deepStrictEqual([unbekannt.modell, unbekannt.ip], ['unbekannt (X9)', '198.51.100.9'], 'ohne gültige Location zählt der Absender');
+  assert.deepStrictEqual([unbekannt.modell, unbekannt.ip], ['unknown (X9)', '198.51.100.9'], 'ohne gültige Location zählt der Absender');
   assert.strictEqual(ankuendigungLesen(ANKUENDIGUNG.replace('C12', 'N7')).modell, 'P2S', 'an P2S beobachtet');
   assert.strictEqual(ankuendigungLesen(ANKUENDIGUNG.replace('C12', 'N9')).modell, 'A2L', 'an einer A2L beobachtet');
   assert.strictEqual(ankuendigungLesen('M-SEARCH * HTTP/1.1\r\nST: ssdp:all\r\n\r\n'), null, 'keine Ankündigung');
@@ -60,7 +60,7 @@ test('Sicherheitsprüfung 18.11.: Steuerzeichen aus der Ankündigung nie ins Ter
     + `DevName.bambu.com: \u001b]0;falsch\u0007\u001b[2JName${'x'.repeat(200)}\r\nDevModel.bambu.com: constructor\r\n`, '192.0.2.5');
   assert.ok(!/[\u0000-\u001f\u007f]/.test(JSON.stringify(Object.values(r)).replace(/\\u/g, '')), JSON.stringify(r));
   assert.ok(r.name.length <= 80 && !r.name.includes('\u001b'));
-  assert.strictEqual(r.modell, 'unbekannt (constructor)');
+  assert.strictEqual(r.modell, 'unknown (constructor)');
   // Modul geladen statt aufgerufen: hört nicht von selbst 30 s zu (dieser Test liefe sonst 30 s)
   const quelle = require('fs').readFileSync(require('path').join(__dirname, '..', 'tools', 'drucker-finden.js'), 'utf8');
   assert.ok(quelle.includes("if (require.main === module || module.id === '[stdin]') main();"));

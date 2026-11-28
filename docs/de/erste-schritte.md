@@ -60,24 +60,25 @@ Tailscale-App auch aufs Handy laden und mit demselben Konto anmelden.
 
 ```bash
 curl -fsSLO https://github.com/HEX-FARM/hex-farm/releases/latest/download/install.sh
-bash install.sh --probe       # zeigt nur, was passieren würde
+bash install.sh --dry-run     # zeigt nur, was passieren würde
 bash install.sh --tailscale   # installiert und richtet HTTPS im Tailnet ein
 ```
 
 Der Installer
 
 - prüft, ob der Download echt ist (Signatur und Prüfsumme) – passt etwas nicht, hört er auf;
-- legt das Programm nach `~/hex-farm`, deine Daten nach `~/hex-farm-daten` und startet den Dienst `hex-farm`;
+- legt das Programm nach `~/hex-farm`, deine Daten nach `~/hex-farm-data` und startet den Dienst `hex-farm`;
 - richtet `tailscale serve` ein, sodass HEX-FARM unter `https://<pi-name>.<dein-tailnet>.ts.net` erreichbar ist;
 - zeigt am Ende einen **Einrichtungscode** (60 Minuten, einmal).
 
-Code verloren oder abgelaufen? `hex-farm zugang` gibt einen neuen.
+Code verloren oder abgelaufen? `hex-farm access` gibt einen neuen.
 
 ## Schritt 4 – Zum ersten Mal anmelden
 
 1. Auf dem Handy (Tailscale eingeschaltet) die HTTPS-Adresse öffnen, die der Installer gezeigt hat.
 2. Den **Einrichtungscode** eingeben.
 3. Gleich einen **Passkey** anlegen. Ab jetzt meldest du dich damit an – ohne Passwort.
+4. Die Oberfläche ist zuerst englisch. Auf Deutsch umstellen: *Settings → Appearance → Language* → *Deutsch*.
 
 Weitere Geräte (zweites Handy, der Mac): *Einstellungen → Geräte & Passkeys*.
 
@@ -90,7 +91,7 @@ Weitere Geräte (zweites Handy, der Mac): *Einstellungen → Geräte & Passkeys*
 - die **IP-Adresse** des Druckers und beim Bambu **Seriennummer** und **LAN-Zugangscode**,
 - die **Kamera**: `rtsps` beim P2S, `bambu6000` bei A1 und A2L, eine Kamera-Adresse bei Klipper, sonst keine.
 
-![Einstellungen: die Druckerliste](../bilder/einstellungen-desktop.webp)
+![Einstellungen: die Druckerliste](../bilder/de/einstellungen-desktop.webp)
 
 HEX-FARM verwahrt die Zugangscodes im Datenordner, nur für HEX-FARM lesbar, und zeigt sie nie wieder an. Beim ersten
 Verbinden merkt es sich das Zertifikat jedes Bambu-Druckers und schickt den Code danach nur noch an genau diesen Drucker.
@@ -111,7 +112,7 @@ oder die Rolle leer ist, wenn ein Drucker offline geht und wenn das Filament kna
 
 ## Im Alltag
 
-![Die Übersicht: Karten, die dich brauchen, sind hell, laufende Drucker dunkel](../bilder/uebersicht-desktop.webp)
+![Die Übersicht: Karten, die dich brauchen, sind hell, laufende Drucker dunkel](../bilder/de/uebersicht-desktop.webp)
 
 - **Helle Karten brauchen dich:** Platte abnehmen, Pause, freier Drucker. **Dunkle Karten** drucken in Ruhe.
   **Bernstein** heißt echtes Problem: Störung, offline, Rolle fast leer.
@@ -124,8 +125,8 @@ Jede Seite ist in der [Bedienung](bedienung.md) erklärt.
 
 - **Update:** `hex-farm update`. Deine Daten bleiben; der Installer sichert vorher die Datenbank und schaltet von selbst
   zurück, wenn die neue Version nicht startet.
-- **Zurück auf die vorige Version:** `bash ~/hex-farm/install.sh --zurueck`.
-- **Sicherungen:** HEX-FARM legt jeden Tag eine Kopie der Datenbank an (die letzten 14) in `~/hex-farm-daten/backup`.
+- **Zurück auf die vorige Version:** `bash ~/hex-farm/install.sh --rollback`.
+- **Sicherungen:** HEX-FARM legt jeden Tag eine Kopie der Datenbank an (die letzten 14) in `~/hex-farm-data/backup`.
 
 ## Wenn etwas nicht geht
 

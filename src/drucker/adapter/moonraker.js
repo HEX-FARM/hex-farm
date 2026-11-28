@@ -7,7 +7,8 @@
 //  Verbindungsfehler → online:false, Neuversuch mit Backoff 5 s → 60 s.
 // ============================================================
 const { EventEmitter } = require('events');
-const { leererZustand, NICHT_EINGERICHTET } = require('../normalform');
+const { leererZustand, nichtEingerichtetText } = require('../normalform');
+const { t } = require('../../sprache');
 const { moonrakerGet } = require('../nurLesen');
 
 const STATUS_PFAD = '/printer/objects/query?print_stats&virtual_sdcard&extruder&heater_bed&display_status';
@@ -72,7 +73,7 @@ function moonrakerNormalisieren(antwort, { id = null, online = true, sync = true
     kammer: null,
   };
   z.slots = [{ slot: 'ext', material: null, farbe: null, restProzent: null, rfid: null, aktiv: laeuft }];
-  if (z.status === 'fehler') z.fehler = [{ code: 'KLIPPER', text: text(ps.message) || 'Klipper meldet einen Fehler' }];
+  if (z.status === 'fehler') z.fehler = [{ code: 'KLIPPER', text: text(ps.message) || t('Klipper reports an error') }];
   return z;
 }
 
@@ -113,7 +114,7 @@ class MoonrakerAdapter extends EventEmitter {
   start() {
     this.gestoppt = false;
     if (!this.basis) {
-      this.hinweis = `${NICHT_EINGERICHTET}IP-Adresse fehlt`;
+      this.hinweis = nichtEingerichtetText(t('IP address missing'));
       setImmediate(() => { if (!this.gestoppt) this.senden(leererZustand(this.id)); });
       return;
     }
@@ -133,7 +134,7 @@ class MoonrakerAdapter extends EventEmitter {
     this.timer = setTimeout(() => {
       this.timer = null;
       this.abfragen().catch((e) => {
-        this.fehlerMelden(new Error(`Antwort nicht verarbeitet: ${(e && e.message) || e}`));
+        this.fehlerMelden(new Error(`response not processed: ${(e && e.message) || e}`));
         this.planen(this.o.intervallMs);
       });
     }, ms);
@@ -212,8 +213,8 @@ class MoonrakerAdapter extends EventEmitter {
     this.online = false;
     if (warOnline) this.gemeldetePfade.clear(); // nach Rückkehr jeden Pfad wieder einmal melden
     const hinweis = err && err.status
-      ? `Moonraker antwortet mit HTTP ${err.status} (Klipper nicht bereit?)`
-      : 'Drucker nicht erreichbar – verbinde neu …';
+      ? t('Moonraker answers with HTTP {status} (Klipper not ready?)', { status: err.status })
+      : t('Printer not reachable – reconnecting …');
     this.fehlerMelden(err);
     if (warOnline || !this.letzterZustand || hinweis !== this.hinweis) {
       this.hinweis = hinweis;
@@ -226,10 +227,10 @@ class MoonrakerAdapter extends EventEmitter {
   }
 
   fehlerMelden(err) {
-    const t = (err && err.message) || String(err);
-    if (t === this.letzterFehler) return;
-    this.letzterFehler = t;
-    this.emit('fehler', new Error(`Moonraker ${this.id}: ${t}`));
+    const text = (err && err.message) || String(err);
+    if (text === this.letzterFehler) return;
+    this.letzterFehler = text;
+    this.emit('fehler', new Error(`Moonraker ${this.id}: ${text}`));
   }
 
   senden(z) {

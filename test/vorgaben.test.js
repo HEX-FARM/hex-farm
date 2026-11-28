@@ -21,7 +21,7 @@ test('Migration 013: neue Datenbank neutral, Datenbank von vor 0.10 übernimmt i
   const neu = db.oeffnen(':memory:');
   assert.deepStrictEqual(werte(neu), { filament_material: 'PLA', filament_marke: '', filament_farbe: '', filament_netto_g: '1000', lieferzeit_tage: '14' });
   assert.deepStrictEqual(mindest(neu), { PETG: 0, PLA: 0, 'PETG-CF': 0 });
-  assert.strictEqual(neu.pragma('user_version', { simple: true }), 15, 'alle Migrationen (013 Startwerte, 014 Push-Sitzung, 015 Drucker-Zertifikate)');
+  assert.strictEqual(neu.pragma('user_version', { simple: true }), 16, 'alle Migrationen (013 Startwerte, 014 Push-Sitzung, 015 Drucker-Zertifikate, 016 Sprache)');
   // die Hilfstabelle verschwindet wieder
   assert.strictEqual(neu.prepare("SELECT COUNT(*) AS n FROM sqlite_temp_master WHERE name = 'migration_start'").get().n, 0);
 

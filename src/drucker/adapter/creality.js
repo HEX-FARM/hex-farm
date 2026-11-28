@@ -32,13 +32,14 @@
 //     offline erst, wenn das scheitert
 // ============================================================
 const { EventEmitter } = require('events');
-const { leererZustand, NICHT_EINGERICHTET } = require('../normalform');
+const { leererZustand, nichtEingerichtetText } = require('../normalform');
+const { t, T } = require('../../sprache');
 const { crealityVerbinden, CREALITY_PORT } = require('../nurLesen');
 
 const STATUS_AUS_STATE = { 0: 'bereit', 1: 'druckt', 2: 'fertig', 3: 'fehler', 4: 'bereit', 5: 'pause' };
 // Klipper-Namen (Creality OS ist Klipper): „cancelled" schließt einen offenen Job als abgebrochen
 const ROH_AUS_STATE = { 0: 'standby', 1: 'printing', 2: 'complete', 3: 'error', 4: 'cancelled', 5: 'paused' };
-const HINWEIS_ABBRUCH = 'Druck wird abgebrochen – Drucker beendet noch den laufenden Schritt';
+const HINWEIS_ABBRUCH = T('Print is being cancelled – the printer is still finishing the current step');
 
 // Große Listen (Dateien, Historie, Objekte) braucht die Normalform nicht
 const NICHT_MERKEN = new Set(['historyList', 'retGcodeFileInfo', 'objects', 'current_object', 'excluded_objects']);
@@ -161,11 +162,11 @@ function crealityNormalisieren(roh, { id = null, online = true, sync = true, zei
   const code = zahl(err.errcode);
   if (code) {
     const key = zahl(err.key);
-    z.fehler.push({ code: `CREALITY_${code}`, text: `Creality meldet Fehler ${code}${key ? ` (key ${key})` : ''}` });
+    z.fehler.push({ code: `CREALITY_${code}`, text: `${t('Creality reports error {code}', { code })}${key ? ` (key ${key})` : ''}` });
   } else if (z.status === 'fehler') {
-    z.fehler.push({ code: 'CREALITY', text: 'Creality meldet einen Fehler' });
+    z.fehler.push({ code: 'CREALITY', text: t('Creality reports an error') });
   }
-  if (z.online && abbruchLaeuft) z.hinweis = HINWEIS_ABBRUCH;
+  if (z.online && abbruchLaeuft) z.hinweis = t(HINWEIS_ABBRUCH);
   return z;
 }
 
@@ -214,12 +215,12 @@ class CrealityAdapter extends EventEmitter {
   start() {
     this.gestoppt = false;
     if (!this.host) {
-      this.hinweis = `${NICHT_EINGERICHTET}IP-Adresse fehlt`;
+      this.hinweis = nichtEingerichtetText(t('IP address missing'));
       setImmediate(() => { if (!this.gestoppt) this.zustandSenden(); });
       return;
     }
     this.timerPruef = setInterval(() => {
-      try { this.pruefen(); } catch (e) { this.fehlerMelden(new Error(`Prüfung fehlgeschlagen: ${e.message}`)); }
+      try { this.pruefen(); } catch (e) { this.fehlerMelden(new Error(`check failed: ${e.message}`)); }
     }, this.o.pruefMs);
     if (this.timerPruef.unref) this.timerPruef.unref();
     this.verbinden();
@@ -246,7 +247,7 @@ class CrealityAdapter extends EventEmitter {
         melden: (e) => this.emit('ausgehend', e),
       });
     } catch (err) { // ungültige Adresse – kein Neuversuch
-      this.hinweis = `${NICHT_EINGERICHTET}${err.message}`;
+      this.hinweis = nichtEingerichtetText(err.message);
       this.fehlerMelden(err);
       this.zustandSenden();
       return;
@@ -268,7 +269,7 @@ class CrealityAdapter extends EventEmitter {
     // läuft im Ereignis des Sockets – ein Fehler hier darf nie den Dienst beenden
     v.on('zu', () => {
       if (this.verbindung !== v) return;
-      try { this.verbindungVerloren(); } catch (e) { this.fehlerMelden(new Error(`Trennung nicht verarbeitet: ${e.message}`)); }
+      try { this.verbindungVerloren(); } catch (e) { this.fehlerMelden(new Error(`disconnect not processed: ${e.message}`)); }
     });
   }
 
@@ -299,7 +300,7 @@ class CrealityAdapter extends EventEmitter {
     this.sendenFaellig = faellig;
     this.timerSenden = setTimeout(() => {
       this.timerSenden = null;
-      try { this.zustandSenden(); } catch (e) { this.fehlerMelden(new Error(`Zustand nicht gesendet: ${e.message}`)); }
+      try { this.zustandSenden(); } catch (e) { this.fehlerMelden(new Error(`state not sent: ${e.message}`)); }
     }, ms);
     if (this.timerSenden.unref) this.timerSenden.unref();
   }
@@ -316,7 +317,7 @@ class CrealityAdapter extends EventEmitter {
     this.online = false;
     this.sync = false;
     this.veraltet = false;
-    const hinweis = 'Drucker nicht erreichbar – verbinde neu …';
+    const hinweis = t('Printer not reachable – reconnecting …');
     if (warOnline || !this.letzterZustand || hinweis !== this.hinweis) {
       this.hinweis = hinweis;
       this.zustandSenden();
@@ -347,17 +348,17 @@ class CrealityAdapter extends EventEmitter {
   }
 
   fehlerMelden(err) {
-    const t = (err && err.message) || String(err);
-    if (t === this.letzterFehler) return;
-    this.letzterFehler = t;
-    this.emit('fehler', new Error(`Creality ${this.id}: ${t}`));
+    const text = (err && err.message) || String(err);
+    if (text === this.letzterFehler) return;
+    this.letzterFehler = text;
+    this.emit('fehler', new Error(`Creality ${this.id}: ${text}`));
   }
 
   normalform() {
     try {
       return crealityNormalisieren(this.roh, { id: this.id, online: this.online, sync: this.sync, zeit: this.zeit });
     } catch (e) { // unbrauchbarer Stand: verwerfen statt immer wieder daran scheitern
-      this.fehlerMelden(new Error(`Stand nicht lesbar – verworfen (${e.message})`));
+      this.fehlerMelden(new Error(`state not readable – discarded (${e.message})`));
       this.roh = {};
       return crealityNormalisieren({}, { id: this.id, online: this.online, sync: false, zeit: this.zeit });
     }
@@ -371,7 +372,7 @@ class CrealityAdapter extends EventEmitter {
     if (this.hinweis) z.hinweis = this.hinweis;
     if (this.veraltet) {
       z.veraltet = true;
-      z.hinweis = z.hinweis || `Seit über ${Math.round(this.o.veraltetMs / 1000)} s keine Daten vom Drucker`;
+      z.hinweis = z.hinweis || t('No data from the printer for over {n} s', { n: Math.round(this.o.veraltetMs / 1000) });
     }
     this.gesendeterStatus = z.status;
     this.letzterZustand = z;

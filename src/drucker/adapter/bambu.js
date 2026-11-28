@@ -37,7 +37,8 @@ const crypto = require('crypto');
 const mqtt = require('mqtt');
 const { tiefMerge, umfangOk } = require('../tiefMerge');
 const { normalisieren } = require('../normalisieren');
-const { NICHT_EINGERICHTET } = require('../normalform');
+const { nichtEingerichtetText } = require('../normalform');
+const { t } = require('../../sprache');
 const { sendeNurLesen } = require('../nurLesen');
 const { gepinnterTlsStrom, CODE_ZERTIFIKAT, CODE_ZU_GROSS } = require('../tlsPin');
 
@@ -99,14 +100,14 @@ function fuerGesamtstand(nachricht) {
 
 // Fehler → kurzer Hinweis für die Kachel (ohne Zugangscode)
 function verbindungsHinweis(err) {
-  if (!err) return 'Keine Verbindung zum Drucker';
+  if (!err) return t('No connection to the printer');
   const code = err.code;
   if (code === CODE_ZERTIFIKAT || code === CODE_ZU_GROSS) return err.message;
-  if (code === 4 || code === 5) return 'Zugangscode abgelehnt – Code falsch oder Drucker aus/neu mit dem Konto verbunden';
-  if (code === 'ECONNREFUSED') return 'Drucker nicht erreichbar (Verbindung abgelehnt)';
-  if (code === 'EHOSTUNREACH' || code === 'ENETUNREACH') return 'Drucker nicht erreichbar (kein Netz)';
-  if (code === 'ETIMEDOUT' || /timeout/i.test(err.message || '')) return 'Drucker nicht erreichbar (Zeitüberschreitung)';
-  return 'Keine Verbindung zum Drucker';
+  if (code === 4 || code === 5) return t('Access code refused – wrong code, or the printer was off/newly linked to the account');
+  if (code === 'ECONNREFUSED') return t('Printer not reachable (connection refused)');
+  if (code === 'EHOSTUNREACH' || code === 'ENETUNREACH') return t('Printer not reachable (no network)');
+  if (code === 'ETIMEDOUT' || /timeout/i.test(err.message || '')) return t('Printer not reachable (timeout)');
+  return t('No connection to the printer');
 }
 
 const VORGABEN = {
@@ -166,12 +167,12 @@ class BambuAdapter extends EventEmitter {
 
   fehlendeAngaben() {
     const fehlt = [];
-    if (!this.host) fehlt.push('IP-Adresse fehlt');
-    if (!this.seriennummer) fehlt.push('Seriennummer fehlt');
-    else if (!/^[A-Za-z0-9_-]{1,64}$/.test(this.seriennummer)) fehlt.push('Seriennummer ungültig');
+    if (!this.host) fehlt.push(t('IP address missing'));
+    if (!this.seriennummer) fehlt.push(t('Serial number missing'));
+    else if (!/^[A-Za-z0-9_-]{1,64}$/.test(this.seriennummer)) fehlt.push(t('Serial number invalid'));
     if (!this.#code) {
       const env = typeof this.config.envName === 'function' ? ` (${this.config.envName(this.id, 'CODE')})` : '';
-      fehlt.push(`Zugangscode fehlt${env}`);
+      fehlt.push(`${t('Access code missing')}${env}`);
     }
     return fehlt;
   }
@@ -180,7 +181,7 @@ class BambuAdapter extends EventEmitter {
     this.gestoppt = false;
     const fehlt = this.fehlendeAngaben();
     if (fehlt.length) {
-      this.hinweis = `${NICHT_EINGERICHTET}${fehlt.join(', ')}`;
+      this.hinweis = nichtEingerichtetText(fehlt.join(', '));
       setImmediate(() => { if (!this.gestoppt) this.zustandSenden(); });
       return;
     }
@@ -272,7 +273,7 @@ class BambuAdapter extends EventEmitter {
       this.nachrichtVerarbeiten(client, topic, payload);
     } catch (e) {
       // S7: nie abstürzen – weder durch kaputtes JSON noch durch Fehler in Zuhörern
-      this.fehlerMelden(new Error(`Nachricht nicht verarbeitet: ${(e && e.message) || e}`));
+      this.fehlerMelden(new Error(`message not processed: ${(e && e.message) || e}`));
     }
   }
 
@@ -282,7 +283,7 @@ class BambuAdapter extends EventEmitter {
     try {
       nachricht = JSON.parse(payload.toString('utf8'));
     } catch (e) {
-      this.fehlerMelden(new Error('Unlesbare Nachricht vom Drucker (kein JSON)'));
+      this.fehlerMelden(new Error('unreadable message from the printer (not JSON)'));
       return;
     }
     if (!nachricht || typeof nachricht !== 'object' || Array.isArray(nachricht)) return;
@@ -306,7 +307,7 @@ class BambuAdapter extends EventEmitter {
     if (istVollstaendig(nachricht)) this.sync = true;
     const stand = tiefMerge(this.roh, fuerGesamtstand(nachricht));
     if (umfangOk(stand)) this.roh = stand;
-    else this.fehlerMelden(new Error('Gesamtstand würde zu groß – Nachricht nicht übernommen'));
+    else this.fehlerMelden(new Error('full state would get too large – message not taken over'));
     this.zustandSenden();
   }
 
@@ -342,9 +343,9 @@ class BambuAdapter extends EventEmitter {
     // TLS-Verbindungsfehler (ECONNREFUSED …) meldet mqtt.js bei rejectUnauthorized:false
     // nicht als 'error' – nur als 'close'. Darum hier Hinweis und Fehler setzen.
     let hinweis;
-    if (this.stilleNeu) hinweis = 'Längere Zeit keine Daten – verbinde neu …';
-    else if (warOnline) hinweis = this.trennGrund || 'Verbindung zum Drucker getrennt – verbinde neu …';
-    else hinweis = this.hinweis || 'Drucker nicht erreichbar – verbinde neu …';
+    if (this.stilleNeu) hinweis = t('No data for a while – reconnecting …');
+    else if (warOnline) hinweis = this.trennGrund || t('Connection to the printer lost – reconnecting …');
+    else hinweis = this.hinweis || t('Printer not reachable – reconnecting …');
     this.trennGrund = null;
     if (!warOnline) this.fehlerMelden(new Error(hinweis));
     if (warOnline || !this.letzterZustand || hinweis !== this.hinweis) {
@@ -406,7 +407,7 @@ class BambuAdapter extends EventEmitter {
     this.veraltet = true;
     this.nachgefragt = false;
     this.stilleFaktor = Math.min(this.stilleFaktor * 2, 64); // nächstes Mal länger warten
-    this.fehlerMelden(new Error(`Seit über ${sekunden} s keine Daten – verbinde neu`));
+    this.fehlerMelden(new Error(`no data for over ${sekunden} s – reconnecting`));
     c.end(true); // → 'close' → beiTrennung
   }
 
@@ -428,7 +429,7 @@ class BambuAdapter extends EventEmitter {
       z.veraltet = true;
       z.hinweis = this.stilleNeu && this.hinweis
         ? this.hinweis
-        : `Seit über ${Math.round(this.o.veraltetMs / 1000)} s keine Daten vom Drucker`;
+        : t('No data from the printer for over {n} s', { n: Math.round(this.o.veraltetMs / 1000) });
     } else if (this.hinweis) {
       z.hinweis = this.hinweis;
     }

@@ -14,17 +14,24 @@
 const crypto = require('crypto');
 const cbor = require('./cbor');
 const { einstellung, einstellungSetzen } = require('../db');
+const { t } = require('../sprache');
 
-class PasskeyFehler extends Error {}
-const fehler = (text) => new PasskeyFehler(text);
+// code: 'challenge' = Challenge unbekannt/abgelaufen (zählt nicht als Fehlversuch)
+class PasskeyFehler extends Error {
+  constructor(text, code = '') {
+    super(text);
+    this.code = code;
+  }
+}
+const fehler = (text, code) => new PasskeyFehler(text, code);
 
 const sha256 = (daten) => crypto.createHash('sha256').update(daten).digest();
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
 
 // base64url aus dem Browser → Buffer (mit Größengrenze in Bytes)
 function ausB64u(wert, maxBytes, name) {
-  if (typeof wert !== 'string' || !/^[A-Za-z0-9_-]*$/.test(wert) || !wert.length) throw fehler(`${name} fehlt oder ist ungültig`);
-  if (wert.length > Math.ceil((maxBytes * 4) / 3) + 2) throw fehler(`${name} ist zu groß`);
+  if (typeof wert !== 'string' || !/^[A-Za-z0-9_-]*$/.test(wert) || !wert.length) throw fehler(t('{name} missing or invalid', { name }));
+  if (wert.length > Math.ceil((maxBytes * 4) / 3) + 2) throw fehler(t('{name} is too large', { name }));
   return Buffer.from(wert, 'base64url');
 }
 
@@ -84,24 +91,24 @@ class Herausforderungen {
 // ---- Bausteine ----
 
 function clientDatenPruefen(cdj, typ, origin, challengeEinloesen) {
-  if (cdj.length > 4096) throw fehler('clientDataJSON zu groß');
+  if (cdj.length > 4096) throw fehler(t('clientDataJSON too large'));
   let cd;
-  try { cd = JSON.parse(cdj.toString('utf8')); } catch (e) { throw fehler('clientDataJSON ist kein JSON'); }
-  if (!cd || typeof cd !== 'object' || Array.isArray(cd)) throw fehler('clientDataJSON ungültig');
-  if (cd.type !== typ) throw fehler('falscher Vorgang (type)');
+  try { cd = JSON.parse(cdj.toString('utf8')); } catch (e) { throw fehler(t('clientDataJSON is not JSON')); }
+  if (!cd || typeof cd !== 'object' || Array.isArray(cd)) throw fehler(t('clientDataJSON invalid'));
+  if (cd.type !== typ) throw fehler(t('wrong operation (type)'));
   if (typeof cd.challenge !== 'string' || !challengeEinloesen(cd.challenge)) {
-    throw fehler('Challenge unbekannt, abgelaufen oder schon benutzt – bitte neu versuchen');
+    throw fehler(t('Challenge unknown, expired or already used – please try again'), 'challenge');
   }
-  if (cd.origin !== origin) throw fehler(`falsche Herkunft: Passkeys gelten nur für ${origin}`);
-  if (cd.crossOrigin === true) throw fehler('Anfrage aus einem fremden Rahmen (crossOrigin)');
-  if (cd.topOrigin !== undefined && cd.topOrigin !== origin) throw fehler('falsche Herkunft (topOrigin)');
+  if (cd.origin !== origin) throw fehler(t('wrong origin: passkeys only apply to {origin}', { origin }));
+  if (cd.crossOrigin === true) throw fehler(t('request from a foreign frame (crossOrigin)'));
+  if (cd.topOrigin !== undefined && cd.topOrigin !== origin) throw fehler(t('wrong origin (topOrigin)'));
   return cd;
 }
 
 // authenticatorData: rpIdHash(32) flags(1) signCount(4) [AT: aaguid(16) len(2) credId coseKey] [ED: extensions]
 function authDatenLesen(buf) {
-  if (!Buffer.isBuffer(buf) || buf.length < 37) throw fehler('authenticatorData zu kurz');
-  if (buf.length > 16384) throw fehler('authenticatorData zu groß');
+  if (!Buffer.isBuffer(buf) || buf.length < 37) throw fehler(t('authenticatorData too short'));
+  if (buf.length > 16384) throw fehler(t('authenticatorData too large'));
   const flags = buf[32];
   const a = {
     rpIdHash: buf.subarray(0, 32),
@@ -117,12 +124,12 @@ function authDatenLesen(buf) {
   let pos = 37;
   try {
     if (a.at) {
-      if (buf.length < pos + 18) throw fehler('attestedCredentialData zu kurz');
+      if (buf.length < pos + 18) throw fehler(t('attestedCredentialData too short'));
       a.aaguid = buf.subarray(pos, pos + 16);
       pos += 16;
       const len = buf.readUInt16BE(pos);
       pos += 2;
-      if (len < 1 || len > 1023 || buf.length < pos + len) throw fehler('Credential-ID ungültig');
+      if (len < 1 || len > 1023 || buf.length < pos + len) throw fehler(t('credential ID invalid'));
       a.credentialId = Buffer.from(buf.subarray(pos, pos + len));
       pos += len;
       const { wert, laenge } = cbor.dekodierenErstes(buf.subarray(pos));
@@ -137,32 +144,32 @@ function authDatenLesen(buf) {
     if (e instanceof PasskeyFehler) throw e;
     throw fehler(`authenticatorData: ${e.message}`);
   }
-  if (pos !== buf.length) throw fehler('authenticatorData: Daten nach dem Ende');
+  if (pos !== buf.length) throw fehler(t('authenticatorData: data after the end'));
   return a;
 }
 
 // COSE_Key (EC2, P-256, ES256) → JWK. Andere Algorithmen werden abgelehnt.
 function coseZuJwk(m) {
-  if (!(m instanceof Map)) throw fehler('Schlüssel ist kein COSE-Map');
-  if (m.get(3) !== -7) throw fehler('nur ES256 (alg -7) erlaubt');
-  if (m.get(1) !== 2) throw fehler('nur EC2-Schlüssel erlaubt');
-  if (m.get(-1) !== 1) throw fehler('nur Kurve P-256 erlaubt');
+  if (!(m instanceof Map)) throw fehler(t('key is not a COSE map'));
+  if (m.get(3) !== -7) throw fehler(t('only ES256 (alg -7) allowed'));
+  if (m.get(1) !== 2) throw fehler(t('only EC2 keys allowed'));
+  if (m.get(-1) !== 1) throw fehler(t('only curve P-256 allowed'));
   const x = m.get(-2);
   const y = m.get(-3);
-  if (!Buffer.isBuffer(x) || x.length !== 32 || !Buffer.isBuffer(y) || y.length !== 32) throw fehler('Schlüsselkoordinaten ungültig');
+  if (!Buffer.isBuffer(x) || x.length !== 32 || !Buffer.isBuffer(y) || y.length !== 32) throw fehler(t('key coordinates invalid'));
   const jwk = { kty: 'EC', crv: 'P-256', x: b64u(x), y: b64u(y) };
   try {
     crypto.createPublicKey({ key: jwk, format: 'jwk' }); // prüft, ob der Punkt auf der Kurve liegt
   } catch (e) {
-    throw fehler('Schlüssel liegt nicht auf P-256');
+    throw fehler(t('key is not on P-256'));
   }
   return jwk;
 }
 
 function flagsPruefen(a, rpId) {
-  if (!crypto.timingSafeEqual(a.rpIdHash, sha256(rpId))) throw fehler(`rpId passt nicht (erwartet ${rpId})`);
-  if (!a.up) throw fehler('Benutzeranwesenheit (UP) fehlt');
-  if (!a.uv) throw fehler('Benutzerprüfung (Touch ID/UV) fehlt');
+  if (!crypto.timingSafeEqual(a.rpIdHash, sha256(rpId))) throw fehler(t('rpId does not match (expected {rpId})', { rpId }));
+  if (!a.up) throw fehler(t('user presence (UP) missing'));
+  if (!a.uv) throw fehler(t('user verification (Touch ID/UV) missing'));
 }
 
 // ---- Registrierung ----
@@ -178,9 +185,9 @@ function benutzerId(db) {
   return id;
 }
 
-const transportsLesen = (t) => {
+const transportsLesen = (tl) => {
   try {
-    const a = JSON.parse(t || '[]');
+    const a = JSON.parse(tl || '[]');
     return Array.isArray(a) ? a : [];
   } catch (e) { return []; }
 };
@@ -201,28 +208,28 @@ function registrierungsOptionen(db, { rpId, challenge }) {
 
 // antwort = PublicKeyCredential als JSON (base64url) → { credentialId, jwk, signCount, transports, backup }
 function registrierungPruefen(antwort, { origin, rpId, challengeEinloesen }) {
-  if (!antwort || typeof antwort !== 'object') throw fehler('Antwort fehlt');
+  if (!antwort || typeof antwort !== 'object') throw fehler(t('response missing'));
   const r = antwort.response && typeof antwort.response === 'object' ? antwort.response : {};
-  if (antwort.type !== undefined && antwort.type !== 'public-key') throw fehler('falscher Credential-Typ');
+  if (antwort.type !== undefined && antwort.type !== 'public-key') throw fehler(t('wrong credential type'));
   const cdj = ausB64u(r.clientDataJSON, 4096, 'clientDataJSON');
   const att = ausB64u(r.attestationObject, 32768, 'attestationObject');
   clientDatenPruefen(cdj, 'webauthn.create', origin, challengeEinloesen);
   let ao;
   try { ao = cbor.dekodieren(att); } catch (e) { throw fehler(`attestationObject: ${e.message}`); }
-  if (!(ao instanceof Map)) throw fehler('attestationObject ungültig');
+  if (!(ao instanceof Map)) throw fehler(t('attestationObject invalid'));
   const fmt = ao.get('fmt');
   const authData = ao.get('authData');
   const attStmt = ao.get('attStmt');
-  if (typeof fmt !== 'string' || !Buffer.isBuffer(authData) || !(attStmt instanceof Map)) throw fehler('attestationObject unvollständig');
-  if (fmt === 'none' && attStmt.size) throw fehler('Attestation „none" mit Inhalt');
+  if (typeof fmt !== 'string' || !Buffer.isBuffer(authData) || !(attStmt instanceof Map)) throw fehler(t('attestationObject incomplete'));
+  if (fmt === 'none' && attStmt.size) throw fehler(t('attestation “none” with content'));
   const a = authDatenLesen(authData);
   flagsPruefen(a, rpId);
-  if (!a.at || !a.credentialId) throw fehler('Schlüsseldaten (AT) fehlen');
+  if (!a.at || !a.credentialId) throw fehler(t('key data (AT) missing'));
   const jwk = coseZuJwk(a.coseKey);
   const credentialId = b64u(a.credentialId);
-  if (antwort.id !== credentialId) throw fehler('Credential-ID passt nicht zu den Schlüsseldaten');
+  if (antwort.id !== credentialId) throw fehler(t('credential ID does not match the key data'));
   const transports = (Array.isArray(r.transports) ? r.transports : [])
-    .filter((t) => typeof t === 'string' && /^[a-z-]{1,20}$/.test(t)).slice(0, 8);
+    .filter((tl) => typeof tl === 'string' && /^[a-z-]{1,20}$/.test(tl)).slice(0, 8);
   return { credentialId, jwk, signCount: a.signCount, transports, backup: a.be };
 }
 
@@ -241,20 +248,20 @@ function bestaetigungsOptionen(db, { rpId, challenge }) {
 
 // → { passkey (DB-Zeile), signCount }
 function anmeldungPruefen(antwort, { db, origin, rpId, challengeEinloesen }) {
-  if (!antwort || typeof antwort !== 'object') throw fehler('Antwort fehlt');
+  if (!antwort || typeof antwort !== 'object') throw fehler(t('response missing'));
   const r = antwort.response && typeof antwort.response === 'object' ? antwort.response : {};
-  if (antwort.type !== undefined && antwort.type !== 'public-key') throw fehler('falscher Credential-Typ');
+  if (antwort.type !== undefined && antwort.type !== 'public-key') throw fehler(t('wrong credential type'));
   const cdj = ausB64u(r.clientDataJSON, 4096, 'clientDataJSON');
   const authData = ausB64u(r.authenticatorData, 16384, 'authenticatorData');
   const sig = ausB64u(r.signature, 512, 'signature');
   clientDatenPruefen(cdj, 'webauthn.get', origin, challengeEinloesen);
-  if (typeof antwort.id !== 'string' || !/^[A-Za-z0-9_-]{1,1400}$/.test(antwort.id)) throw fehler('Credential-ID fehlt');
+  if (typeof antwort.id !== 'string' || !/^[A-Za-z0-9_-]{1,1400}$/.test(antwort.id)) throw fehler(t('credential ID missing'));
   const pk = finden(db, antwort.id);
-  if (!pk) throw fehler('Dieser Passkey ist bei HEX-FARM nicht (mehr) registriert');
+  if (!pk) throw fehler(t('This passkey is not (or no longer) registered with HEX-FARM'));
   const a = authDatenLesen(authData);
   flagsPruefen(a, rpId);
   if (r.userHandle !== undefined && r.userHandle !== null && r.userHandle !== '') {
-    if (r.userHandle !== benutzerId(db)) throw fehler('Benutzer-Handle passt nicht');
+    if (r.userHandle !== benutzerId(db)) throw fehler(t('user handle does not match'));
   }
   let ok = false;
   try {
@@ -263,10 +270,10 @@ function anmeldungPruefen(antwort, { db, origin, rpId, challengeEinloesen }) {
   } catch (e) {
     ok = false;
   }
-  if (!ok) throw fehler('Signatur ungültig');
+  if (!ok) throw fehler(t('signature invalid'));
   const alt = Number(pk.sign_count) || 0;
   const neu = a.signCount;
-  if ((neu !== 0 || alt !== 0) && neu <= alt) throw fehler('Zähler läuft rückwärts – der Passkey wurde evtl. kopiert');
+  if ((neu !== 0 || alt !== 0) && neu <= alt) throw fehler(t('counter runs backwards – the passkey may have been copied'));
   return { passkey: pk, signCount: neu };
 }
 
@@ -283,7 +290,7 @@ const nameSaeubern = (name, vorgabe = 'Passkey') => String(name ?? '')
   .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40) || vorgabe;
 
 function speichern(db, { credentialId, jwk, signCount = 0, transports = [], name }, jetzt = Date.now()) {
-  if (finden(db, credentialId)) throw fehler('Dieser Passkey ist schon registriert');
+  if (finden(db, credentialId)) throw fehler(t('This passkey is already registered'));
   return Number(db.prepare(`INSERT INTO passkey (credential_id, public_key_jwk, sign_count, name, created, last_used, transports, sitzung_nonce)
     VALUES (?, ?, ?, ?, ?, NULL, ?, ?)`).run(credentialId, JSON.stringify(jwk), signCount, nameSaeubern(name), jetzt,
     JSON.stringify(transports), crypto.randomBytes(16).toString('hex')).lastInsertRowid);

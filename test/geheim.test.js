@@ -22,7 +22,7 @@ test('geheim.einrichten: erzeugt fehlende Schlüssel einmal (0700/0600), liest s
     assert.match(a.SESSION_SECRET, /^[0-9a-f]{64}$/);
     assert.match(a.VAPID_PRIVAT, /^[A-Za-z0-9_-]{43}$/);
     assert.deepStrictEqual(a.quellen, { sitzung: 'datenordner', vapid: 'datenordner' });
-    assert.deepStrictEqual(a.neu, ['Sitzungsschlüssel', 'Push-Schlüssel']);
+    assert.deepStrictEqual(a.neu, ['Session key', 'Push key'], 'englisch – fürs Log');
     assert.deepStrictEqual(a.fehler, []);
     assert.strictEqual(rechte(path.join(ordner, 'geheim')), '700');
     assert.strictEqual(rechte(path.join(ordner, 'geheim', 'sitzung.schluessel')), '600');
@@ -227,7 +227,7 @@ test('Lauschadresse: Vorgabe 127.0.0.1 (ohne HOST in der Umgebung), HOST=0.0.0.0
     await new Promise((ok) => (app.server.listening ? ok() : app.server.once('listening', ok)));
     await new Promise((ok) => setImmediate(ok));
     assert.strictEqual(app.server.address().address, '127.0.0.1');
-    assert.ok(zeilen.some((z) => /HEX-FARM läuft auf Port \d+ \(nur 127\.0\.0\.1\)/.test(z)), zeilen.join(' | '));
+    assert.ok(zeilen.some((z) => /HEX-FARM is running on port \d+ \(only 127\.0\.0\.1\)/.test(z)), zeilen.join(' | '));
   } finally {
     await app.stoppen();
   }

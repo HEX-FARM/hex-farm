@@ -20,6 +20,7 @@
 const { EventEmitter } = require('events');
 const net = require('net');
 const tls = require('tls');
+const { t } = require('../sprache');
 
 const TLS_OPTIONEN = Object.freeze({
   minVersion: 'TLSv1.2',
@@ -49,9 +50,9 @@ class TlsProxy extends EventEmitter {
   // → Promise<lokaler Port>
   starten() {
     if (this.server) return Promise.resolve(this.port);
-    if (!this.host) return Promise.reject(new Error('Adresse fehlt'));
+    if (!this.host) return Promise.reject(new Error(t('Address missing')));
     if (!Number.isInteger(this.zielPort) || this.zielPort < 1 || this.zielPort > 65535) {
-      return Promise.reject(new Error('Port ungültig'));
+      return Promise.reject(new Error(t('Port invalid')));
     }
     this.gestoppt = false;
     const server = net.createServer((client) => this.annehmen(client));
@@ -115,12 +116,12 @@ class TlsProxy extends EventEmitter {
       client.resume();
     });
     ziel.on('timeout', () => {
-      this.emit('fehler', new Error('Kamera nicht erreichbar (Zeitüberschreitung beim TLS-Aufbau)'));
+      this.emit('fehler', new Error(t('Camera not reachable (timeout during the TLS handshake)')));
       schliessen();
     });
     // Node-Fehlertexte enthalten nur Host/Port, nie den Zugangscode
     ziel.on('error', (e) => {
-      this.emit('fehler', new Error(`Kamera nicht erreichbar (${e.code || e.message})`));
+      this.emit('fehler', new Error(t('Camera not reachable ({grund})', { grund: e.code || e.message })));
       schliessen();
     });
     client.on('error', schliessen);

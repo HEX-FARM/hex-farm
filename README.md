@@ -14,19 +14,20 @@ your own network.
   <img src="docs/bilder/uebersicht-handy.webp" alt="The same overview on a phone" width="24%">
 </p>
 
-> The user interface is currently in **German**. All screenshots show a simulation with made-up printers and products.
+> The interface is English; German can be chosen under *Settings → Appearance*. All screenshots show a simulation with
+> made-up printers and products.
 
 ## What it does
 
 - **One overview for the whole farm.** Status, progress, remaining time, temperatures, filament and camera for every
-  printer – sorted by what needs you: a plate to clear, a pause, an error.
-- **Push messages** on iPhone, Mac and other browsers: plate ready, error, pause or filament run-out, printer offline,
+  printer – sorted by what needs you: a plate to clear, a pause, a fault.
+- **Push notifications** on iPhone, Mac and other browsers: plate ready, fault, pause or filament run-out, printer offline,
   filament running low, time to reorder.
 - **Print plan and queue.** What should be printed next, based on demand you enter (by hand or as CSV) or read from your
   own system, plus a queue and an optional bestseller stock.
 - **Catalog.** Parts, articles with bill of materials and print files. Finished prints are matched by file name and
   booked into stock and filament use automatically.
-- **Filament.** Rolls per printer, use per print, how long your stock lasts, open orders.
+- **Filament.** Spools per printer, use per print, how long your stock lasts, open orders.
 - **Maintenance** by print hours (belts, nozzle, axes …) with a logbook per printer.
 - **Log and statistics.** Every print with result and the messages during the print; utilisation, success rate, print
   time compared with the catalog.
@@ -41,8 +42,8 @@ your own network.
 |---|---|
 | ![Printer page with camera, live values and recent prints](docs/bilder/drucker-desktop.webp) | ![Print plan: free printers, queue, suggestions and demand](docs/bilder/druckplan-desktop.webp) |
 | **Printer page** – camera, live values, recent prints, status history | **Print plan** – free printers, queue, suggestions by demand |
-| ![Filament: stock, range, orders and rolls in the printers](docs/bilder/filament-desktop.webp) | ![Maintenance by print hours for every printer](docs/bilder/wartung-desktop.webp) |
-| **Filament** – stock, how long it lasts, orders, rolls per printer | **Maintenance** – what is due, per printer, with logbook |
+| ![Filament: stock, range, orders and spools in the printers](docs/bilder/filament-desktop.webp) | ![Maintenance by print hours for every printer](docs/bilder/wartung-desktop.webp) |
+| **Filament** – stock, how long it lasts, orders, spools per printer | **Maintenance** – what is due, per printer, with logbook |
 
 <details>
 <summary>More screenshots: log, statistics, catalog, settings, phone</summary>
@@ -84,12 +85,12 @@ On a Raspberry Pi 4 or 5 (or another Linux computer with systemd) with Node.js 2
 
 ```bash
 curl -fsSLO https://github.com/HEX-FARM/hex-farm/releases/latest/download/install.sh
-bash install.sh --probe       # shows what would happen, changes nothing
+bash install.sh --dry-run     # shows what would happen, changes nothing
 bash install.sh --tailscale   # installs, sets up HTTPS in your tailnet, prints a setup code
 ```
 
 Open the HTTPS address on your phone, enter the setup code and create a passkey. Then add your printers under
-*Einstellungen → Drucker* (Settings → Printers).
+*Settings → Printers*.
 
 > **Before you start:** for every Bambu printer you need its IP address, its serial number and the **LAN access code**
 > from the printer's display. The installer checks the release signature before it installs anything.
@@ -102,7 +103,7 @@ New to all this? The [Getting started guide](docs/getting-started.md) walks you 
 |---|---|
 | set up HEX-FARM for the first time, step by step | [Getting started](docs/getting-started.md) |
 | know every installer option, update, roll back or uninstall | [Installation](docs/installation.md) |
-| understand the pages, colours and push messages | [Using HEX-FARM](docs/using.md) |
+| understand the pages, colours and push notifications | [Using HEX-FARM](docs/using.md) |
 | change settings in `.env`, understand the data folder | [Configuration](docs/configuration.md) |
 | feed demand from my own shop or warehouse system | [Demand source](docs/demand-source.md) |
 | run it from source, simulate printers, run the tests | [Development](docs/development.md) |

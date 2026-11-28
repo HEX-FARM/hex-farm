@@ -23,22 +23,27 @@ const { symbol } = require('../symbole');
 const { leiste } = require('../abzeichen');
 const verkaufModul = require('../../plan/verkauf');
 const { standLesen } = require('../../packstation');
-const { NAME: QUELLE, AUSWAHL: QUELLE_AUSWAHL } = require('../../packstation/name');
+const { name: QUELLE, auswahl: QUELLE_AUSWAHL } = require('../../packstation/name');
 const { tabelleQuelle } = require('../../drucker/hms');
+const sprache = require('../../sprache');
+
+const { t, tx, th, tn, T } = sprache;
 
 const ADAPTER = ['bambu', 'moonraker', 'creality', 'manuell'];
 const KAMERA = ['rtsps', 'bambu6000', 'url', 'keine'];
 const MODELLE = ['P2S', 'A1', 'A2L', 'ENDER5MAX', 'X1C', 'P1S', 'H2D', 'ANDERE'];
+// Anzeige der Werte, die nicht für sich stehen (deutsch die Werte selbst)
+const WERT_TEXT = { manuell: T('manual'), keine: T('none'), ANDERE: T('OTHER') };
 
 // Unternavigation: [Sprungmarke, Symbol, Text] in der Reihenfolge der Karten
 const UNTERBEREICHE = [
-  ['drucker', 'drucker', 'Drucker'], ['betrieb', 'regler', 'Betrieb'], ['abnehmen', 'thermometer', 'Platte abnehmen'],
-  ['darstellung', 'thema', 'Darstellung'],
-  ['zugang', 'schluessel', 'Zugang & Geräte'], ['push', 'glocke', 'Push-Meldungen'], ['kameras', 'kamera', 'Kameras'],
-  ['nurlesen', 'auge', 'Nur-Lese-Nachweis'], ['system', 'system', 'System'],
+  ['drucker', 'drucker', T('Printers')], ['betrieb', 'regler', T('Operation')], ['abnehmen', 'thermometer', T('Clear plate')],
+  ['darstellung', 'thema', T('Appearance')],
+  ['zugang', 'schluessel', T('Access & devices')], ['push', 'glocke', T('Push notifications')], ['kameras', 'kamera', T('Cameras')],
+  ['nurlesen', 'auge', T('Read-only record')], ['system', 'system', T('System')],
 ];
-const unterNavigation = () => `<nav class="einst-nav" aria-label="Einstellungen" data-sprungmarken>${UNTERBEREICHE.map(([id, sym, text], i) =>
-  `<a href="#${id}"${i ? '' : ' aria-current="location"'}>${symbol(sym)}<span>${esc(text)}</span></a>`).join('')}</nav>`;
+const unterNavigation = () => `<nav class="einst-nav" aria-label="${esc(t('Settings'))}" data-sprungmarken>${UNTERBEREICHE.map(([id, sym, text], i) =>
+  `<a href="#${id}"${i ? '' : ' aria-current="location"'}>${symbol(sym)}<span>${esc(t(text))}</span></a>`).join('')}</nav>`;
 
 const STIL = `<style>
   .formular { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:10px 14px; padding:12px 0; align-items:end; }
@@ -87,8 +92,12 @@ const STIL = `<style>
   }
 </style>`;
 
-const auswahl = (name, werte, aktuell) =>
-  `<select name="${name}">${werte.map((w) => `<option${w === aktuell ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select>`;
+// Text der Option = Wert; wo die Anzeige anders lautet (WERT_TEXT), steht der Wert im value-Attribut
+const auswahl = (name, werte, aktuell) => `<select name="${name}">${werte.map((w) => {
+  const text = WERT_TEXT[w] ? t(WERT_TEXT[w]) : w;
+  return `<option${text === w ? '' : ` value="${esc(w)}"`}${w === aktuell ? ' selected' : ''}>${esc(text)}</option>`;
+}).join('')}</select>`;
+const wertText = (w) => (WERT_TEXT[w] ? t(WERT_TEXT[w]) : w);
 
 // Eingaben prüfen – nie ungeprüft in Adapter/URLs übernehmen
 function druckerAusFormular(b) {
@@ -107,13 +116,13 @@ function druckerAusFormular(b) {
     aktiv: b.aktiv ? 1 : 0,
     sortierung: parseInt(b.sortierung, 10) || 0,
   };
-  if (!/^[a-z0-9-]{1,30}$/.test(d.id)) fehler.push('ID: nur a–z, 0–9 und Bindestrich (max. 30)');
-  if (!d.name) fehler.push('Name fehlt');
-  if (d.host && !/^[A-Za-z0-9.-]{1,253}$/.test(d.host)) fehler.push('Adresse: nur IP oder Hostname');
-  if (d.seriennummer && !/^[A-Z0-9]{4,40}$/.test(d.seriennummer)) fehler.push('Seriennummer: nur Buchstaben/Ziffern');
-  if (d.kamera === 'url' && !/^(https?|rtsps?):\/\/[^\s"'<>]+$/.test(d.kamera_url)) fehler.push('Kamera-URL muss mit http(s):// oder rtsp(s):// beginnen');
+  if (!/^[a-z0-9-]{1,30}$/.test(d.id)) fehler.push(t('ID: only a–z, 0–9 and hyphen (max. 30)'));
+  if (!d.name) fehler.push(t('Name missing'));
+  if (d.host && !/^[A-Za-z0-9.-]{1,253}$/.test(d.host)) fehler.push(t('Address: only an IP or host name'));
+  if (d.seriennummer && !/^[A-Z0-9]{4,40}$/.test(d.seriennummer)) fehler.push(t('Serial number: only letters/digits'));
+  if (d.kamera === 'url' && !/^(https?|rtsps?):\/\/[^\s"'<>]+$/.test(d.kamera_url)) fehler.push(t('The camera URL must start with http(s):// or rtsp(s)://'));
   if ((d.kamera === 'rtsps' || d.kamera === 'bambu6000') && d.adapter !== 'bambu') {
-    fehler.push(`Kamera „${d.kamera}“ gibt es nur bei Bambu-Druckern – „keine“ oder „url“ wählen`);
+    fehler.push(t('Camera “{kamera}” only exists on Bambu printers – choose “{keine}” or “url”', { kamera: d.kamera, keine: wertText('keine') }));
   }
   if (d.kamera !== 'url') d.kamera_url = null;
   if (!d.host) d.host = null;
@@ -136,46 +145,48 @@ function ausgehendZusammenfassung(liste) {
 function vorText(ms, jetzt) {
   if (!Number.isFinite(ms) || ms <= 0) return '–';
   const s = Math.max(0, Math.round((jetzt - ms) / 1000));
-  return s < 60 ? `vor ${s} s` : `vor ${dauerKurz(Math.floor(s / 60))}`; // abrunden wie im Druckplan: 90 s = vor 1 min
+  return s < 60 ? t('{dauer} ago', { dauer: `${s} s` }) : t('{dauer} ago', { dauer: dauerKurz(Math.floor(s / 60)) }); // abrunden wie im Druckplan: 90 s = vor 1 min
 }
 
 // Kamera-Status als Tabelle: alle Drucker mit Kamera, dazu – falls schon angefragt – ihr Relay
 function kameraHtml(drucker, kamera, jetzt = Date.now()) {
-  if (!kamera) return '<p class="leer">Kameradienst nicht aktiv.</p>';
+  if (!kamera) return `<p class="leer">${tx('Camera service not active.')}</p>`;
   const relays = new Map((kamera.relays || []).map((r) => [r.id, r]));
   const mitKamera = drucker.filter((d) => d.aktiv && d.kamera && d.kamera !== 'keine');
-  if (!mitKamera.length) return '<p class="leer">Kein Drucker mit Kamera eingerichtet.</p>';
+  if (!mitKamera.length) return `<p class="leer">${tx('No printer with a camera set up.')}</p>`;
   const zustand = (r) => {
-    if (!r) return 'noch nicht angefragt';
-    if (r.gesperrt) return `freigegeben (noch ${r.sperreRestS} s)`;
+    if (!r) return t('not requested yet');
+    if (r.gesperrt) return t('released ({n} s left)', { n: r.sperreRestS });
     if (r.laeuft) {
-      const art = r.modus === 'live' ? 'Live-Bilder' : 'Standbilder';
-      return `läuft · ${art}${r.abonnenten ? ` · ${r.abonnenten} Live-Ansicht${r.abonnenten > 1 ? 'en' : ''}` : ''}`;
+      const art = r.modus === 'live' ? t('live images') : t('still images');
+      return `${t('running')} · ${art}${r.abonnenten ? ` · ${tn(r.abonnenten, '{n} live view', '{n} live views')}` : ''}`;
     }
-    if (r.neustartGeplant) return 'verbindet neu …';
-    return 'aus (kein Bedarf)';
+    if (r.neustartGeplant) return t('reconnecting …');
+    return t('off (not needed)');
   };
   const toepfe = kamera.max6000 == null
-    ? `${esc(kamera.aktiv)} von höchstens ${esc(kamera.max)} Kamera-Verbindungen aktiv.`
-    : `Kameras über ffmpeg (z. B. P2S): ${esc(kamera.aktiv)} von höchstens ${esc(kamera.max)} aktiv · `
-      + `Port-6000-Kameras (z. B. A1, A2L): ${esc(kamera.aktiv6000)} von höchstens ${esc(kamera.max6000)} aktiv.`;
-  return `<p class="klein">${toepfe} Eine Verbindung startet erst, wenn jemand ein Bild ansieht; an der Grenze abgewiesene Anfragen stehen unter „Fehler“.</p>
-  <div class="breit"><table class="tabelle zeilen-handy"><thead><tr><th>Drucker</th><th class="l">Art</th><th class="l">Zustand</th>
-    <th class="l">letztes Bild</th><th>Bilder</th><th>Starts</th><th class="l">Fehler</th></tr></thead><tbody>
+    ? tx('{n} of at most {max} camera connections active.', { n: kamera.aktiv, max: kamera.max })
+    : `${tx('Cameras via ffmpeg (e.g. P2S): {n} of at most {max} active', { n: kamera.aktiv, max: kamera.max })} · `
+      + `${tx('Port 6000 cameras (e.g. A1, A2L): {n} of at most {max} active.', { n: kamera.aktiv6000, max: kamera.max6000 })}`;
+  return `<p class="klein">${toepfe} ${tx('A connection only starts when someone looks at an image; requests refused at the limit are listed under “Error”.')}</p>
+  <div class="breit"><table class="tabelle zeilen-handy"><thead><tr><th>${tx('Printer')}</th><th class="l">${tx('Type')}</th><th class="l">${tx('State')}</th>
+    <th class="l">${tx('last image')}</th><th>${tx('Images')}</th><th>${tx('Starts')}</th><th class="l">${tx('Error')}</th></tr></thead><tbody>
   ${mitKamera.map((d) => {
     const r = relays.get(d.id);
     const fehler = r && r.fehler ? `${esc(r.fehler)}${r.fehlerZeit ? ` (${esc(vorText(r.fehlerZeit, jetzt))})` : ''}`
       : r && r.abweisung ? `${esc(r.abweisung)}${r.abweisungZeit ? ` (${esc(vorText(r.abweisungZeit, jetzt))})` : ''}` : '';
-    return `<tr class="${r && r.fehler && !r.laeuft ? 'fehler' : ''}"><td><b>${esc(d.name)}</b></td><td class="l" data-label="Art">${esc(d.kamera)}</td>
-      <td class="l" data-label="Zustand">${esc(zustand(r))}</td><td class="l" data-label="letztes Bild">${esc(r ? vorText(r.bildZeit, jetzt) : '–')}</td>
-      <td data-label="Bilder">${esc(r ? r.bilderSeitStart : '–')}</td><td data-label="Starts">${esc(r ? r.starts : '–')}</td>
-      <td class="l klein${fehler ? '' : ' leer-zelle'}" data-label="Fehler">${fehler}</td></tr>`;
+    return `<tr class="${r && r.fehler && !r.laeuft ? 'fehler' : ''}"><td><b>${esc(d.name)}</b></td><td class="l" data-label="${esc(t('Type'))}">${esc(d.kamera)}</td>
+      <td class="l" data-label="${esc(t('State'))}">${esc(zustand(r))}</td><td class="l" data-label="${esc(t('last image'))}">${esc(r ? vorText(r.bildZeit, jetzt) : '–')}</td>
+      <td data-label="${esc(t('Images'))}">${esc(r ? r.bilderSeitStart : '–')}</td><td data-label="${esc(t('Starts'))}">${esc(r ? r.starts : '–')}</td>
+      <td class="l klein${fehler ? '' : ' leer-zelle'}" data-label="${esc(t('Error'))}">${fehler}</td></tr>`;
   }).join('')}
   </tbody></table></div>`;
 }
 
 // Bedarfsquelle: von Hand (inkl. CSV) oder über HTTP (Wert „packstation“, Name aus BEDARFSQUELLE_NAME)
-const QUELLE_TEXT = { manuell: 'von Hand / CSV', packstation: QUELLE_AUSWAHL };
+// Name der Quelle: manuell übersetzt, packstation = Name der Bedarfsquelle (QUELLE_AUSWAHL)
+const QUELLE_TEXT = { manuell: T('by hand / CSV'), packstation: null };
+const quelleText = (w) => (w === 'packstation' ? QUELLE_AUSWAHL() : t(QUELLE_TEXT[w]));
 // Bedarfsquelle nur anbieten, wenn eine eingetragen ist oder die Quelle schon darauf steht
 // (PACKSTATION_URL leer → taucht nicht auf)
 const packstationZeigen = (ctx, quelle) => Boolean((ctx.config && ctx.config.PACKSTATION_URL)
@@ -184,7 +195,7 @@ const packstationZeigen = (ctx, quelle) => Boolean((ctx.config && ctx.config.PAC
 function quelleAuswahl(aktuell, { mitPackstation = true } = {}) {
   const wert = aktuell === 'csv' ? 'manuell' : aktuell;
   const quellen = Object.entries(QUELLE_TEXT).filter(([w]) => mitPackstation || w !== 'packstation');
-  return `<select name="bedarfsquelle">${quellen.map(([w, t]) => `<option value="${w}"${w === wert ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  return `<select name="bedarfsquelle">${quellen.map(([w]) => `<option value="${w}"${w === wert ? ' selected' : ''}>${esc(quelleText(w))}</option>`).join('')}</select>`;
 }
 
 // Zeile der Bedarfsquelle unter Betrieb: Adresse, letzter Abruf, Fehler
@@ -194,13 +205,13 @@ function packstationHtml(ctx, jetzt = Date.now()) {
   const vor = (ms) => (ms ? vorText(ms, jetzt) : '–');
   let text;
   if (!p || !p.aktiv) {
-    text = `aus – ${esc((p && p.grund) || 'Dienst nicht geladen')} <span class="klein">(PACKSTATION_URL in der .env, z. B. http://127.0.0.1:3000)</span>`;
+    text = `${tx('off – {grund}', { grund: p && p.grund ? t(p.grund) : t('service not loaded') })} <span class="klein">(${tx('DEMAND_SOURCE_URL in the .env, e.g. http://127.0.0.1:3000')})</span>`;
   } else {
-    text = `<span class="mono">${esc(st.url)}</span> · letzter Abruf ${esc(vor(st.letzterErfolg))} · alle ${esc(st.minuten)} min`
+    text = `<span class="mono">${esc(st.url)}</span> · ${tx('last fetch {vor}', { vor: vor(st.letzterErfolg) })} · ${tx('every {n} min', { n: st.minuten })}`
       + `${st.fehler ? `<div class="fehlerbox" style="margin:6px 0 0;">${esc(st.fehler)}</div>` : ''}`
-      + `${st.ohneTeile && st.ohneTeile.length ? `<div class="warn" style="margin:6px 0 0;">Eingelagert, aber ohne Stückliste – nicht abgebucht: ${esc(st.ohneTeile.join(', '))} → <a href="/katalog#artikel">Katalog</a></div>` : ''}`;
+      + `${st.ohneTeile && st.ohneTeile.length ? `<div class="warn" style="margin:6px 0 0;">${th('Put into stock but without a bill of materials – not booked off: {liste}', { liste: esc(st.ohneTeile.join(', ')) })} → <a href="/katalog#artikel">${tx('Catalog')}</a></div>` : ''}`;
   }
-  return `<div class="zeile"><span>${esc(QUELLE)}</span><span>${text}</span></div>`;
+  return `<div class="zeile"><span>${esc(QUELLE())}</span><span>${text}</span></div>`;
 }
 
 // Einlagerungen buchen nur ab, wenn die Bedarfsquelle ihren Zähler mitschickt (ältere Quellen ohne)
@@ -211,7 +222,7 @@ function scansBuchenAb(ctx) {
 }
 
 // Herkunft der Schlüssel (src/geheim.js) – nie die Werte selbst
-const GEHEIM_QUELLE = { env: '.env', datenordner: 'Datenordner (geheim/)', fluechtig: 'nur im Speicher', aus: 'keiner' };
+const GEHEIM_QUELLE = { env: '.env', datenordner: T('data folder (geheim/)'), fluechtig: T('in memory only'), aus: T('not set') };
 
 // Passwort in einer Kamera-URL nie zurück in die Seite (wie die LAN-Codes): rtsp://nutzer:***@host/…
 const URL_MASKE = '***';
@@ -239,15 +250,26 @@ function zertifikatFeld(ctx, d) {
   const pins = ctx.tlsPins;
   if (!pins || !d || !d.id) return '';
   const stand = pins.stand(d.id);
-  if (!stand.length) return '<p class="klein">Zertifikat: wird beim ersten Verbinden gemerkt und danach vor jeder Anmeldung geprüft.</p>';
+  if (!stand.length) return `<p class="klein">${tx('Certificate: remembered on the first connection and checked before every sign-in after that.')}</p>`;
   // je Dienst ein Häkchen mit dem vollen Fingerabdruck: angenommen wird nur genau das hier gezeigte Zertifikat
   const zeilen = stand.map((z) => (z.abweichung
-    ? `<li><b>${esc(z.name)}: anderes Zertifikat</b> seit ${esc(datumZeit(z.abweichungZeit))} – neu <span class="mono">${esc(z.abweichungKurz)}</span>,
-        ${z.kurz ? `gemerkt <span class="mono">${esc(z.kurz)}</span>` : 'passt zu keinem gemerkten Zertifikat dieses Druckers'}. Der Zugangscode wird so lange nicht gesendet.
-        <label class="haken"><input type="checkbox" name="zertifikat_annehmen" value="${esc(`${z.dienst}:${z.abweichungVoll}`)}"> dieses neue
-        Zertifikat annehmen (nur, wenn du weißt, warum es sich geändert hat – z. B. Drucker zurückgesetzt oder getauscht)</label></li>`
-    : `<li>${esc(z.name)}: <span class="mono">${esc(z.kurz)}</span> (gemerkt ${esc(datumZeit(z.erstmals))})</li>`)).join('');
-  return `<div class="klein">Zertifikat des Druckers:<ul>${zeilen}</ul></div>`;
+    ? `<li><b>${th('{dienst}: different certificate', { dienst: esc(z.name) })}</b> ${tx('since {zeit}', { zeit: datumZeit(z.abweichungZeit) })} – ${th('new {neu}', { neu: `<span class="mono">${esc(z.abweichungKurz)}</span>` })},
+        ${z.kurz ? th('remembered {alt}', { alt: `<span class="mono">${esc(z.kurz)}</span>` }) : tx('matches no remembered certificate of this printer')}. ${tx('The access code is not sent until then.')}
+        <label class="haken"><input type="checkbox" name="zertifikat_annehmen" value="${esc(`${z.dienst}:${z.abweichungVoll}`)}"> ${tx('accept this new certificate (only if you know why it changed – e.g. printer reset or replaced)')}</label></li>`
+    : `<li>${esc(z.name)}: <span class="mono">${esc(z.kurz)}</span> (${tx('remembered {zeit}', { zeit: datumZeit(z.erstmals) })})</li>`)).join('');
+  return `<div class="klein">${tx('Certificate of the printer:')}<ul>${zeilen}</ul></div>`;
+}
+
+// Sprache der Oberfläche (Settings → Appearance): eine je Installation; UI_LANGUAGE in der .env hat Vorrang
+function spracheHtml(ctx) {
+  const fest = sprache.lesen(ctx.config && ctx.config.UI_LANGUAGE);
+  const optionen = sprache.SPRACHEN.map((s) => `<option value="${s}"${s === sprache.aktuell() ? ' selected' : ''}>${esc(sprache.NAMEN[s])}</option>`).join('');
+  return `<form method="post" action="/einstellungen/sprache" class="formular">
+    <label>${tx('Language')}<select name="sprache"${fest ? ' disabled' : ''}>${optionen}</select></label>
+    ${fest ? '' : `<div><button class="klein haupt" type="submit">${tx('Save')}</button></div>`}
+  </form>
+  <p class="klein">${fest ? tx('Set by UI_LANGUAGE in the .env – change it there.')
+    : tx('Applies to the whole installation and to push notifications. Your own names and texts (printers, catalog, maintenance tasks) stay as you entered them.')}</p>`;
 }
 
 function seiteEinstellungen(ctx, { meldung = '', fehler = '' } = {}) {
@@ -275,164 +297,156 @@ function seiteEinstellungen(ctx, { meldung = '', fehler = '' } = {}) {
   const codeFeld = (d, neu) => {
     const quelle = neu ? '' : codeQuelle(d.id);
     if (quelle === 'env') {
-      return `<p class="klein">Zugangscode: ✓ steht in der .env (<span class="mono">${esc(config.envName(d.id, 'CODE'))}</span>) – hat Vorrang vor diesem Formular.</p>`;
+      return `<p class="klein">${th('Access code: ✓ is in the .env ({name}) – takes precedence over this form.', { name: `<span class="mono">${esc(config.envName(d.id, 'CODE'))}</span>` })}</p>`;
     }
     if (!codeSpeicherbar) {
-      return `<p class="klein">Zugangscode: ${quelle ? '✓ gespeichert' : '✗ fehlt'} – speichern geht gerade nicht${config.druckerCodes && config.druckerCodes.fehler
-        ? ` (${esc(config.druckerCodes.fehler)})` : ''}; in der .env <span class="mono">${esc(config.envName(d.id || 'id', 'CODE'))}=…</span> eintragen.</p>`;
+      return `<p class="klein">${tx('Access code:')} ${quelle ? tx('✓ saved') : tx('✗ missing')} – ${tx('saving does not work right now')}${config.druckerCodes && config.druckerCodes.fehler
+        ? ` (${esc(config.druckerCodes.fehler)})` : ''}; ${th('enter {name} in the .env.', { name: `<span class="mono">${esc(config.envName(d.id || 'id', 'CODE'))}=…</span>` })}</p>`;
     }
-    return `<label>Zugangscode (LAN-Code vom Drucker-Display, nur Bambu)<input name="zugangscode" type="password" autocomplete="off"
-        spellcheck="false" maxlength="32" class="mono" placeholder="${quelle ? 'gespeichert – leer lassen = bleibt' : 'z. B. 8 Zeichen vom Display'}"></label>
-      ${quelle ? '<label class="haken"><input type="checkbox" name="zugangscode_entfernen" value="1"> gespeicherten Zugangscode entfernen</label>' : ''}`;
+    return `<label>${tx('Access code (LAN code from the printer display, Bambu only)')}<input name="zugangscode" type="password" autocomplete="off"
+        spellcheck="false" maxlength="32" class="mono" placeholder="${esc(quelle ? t('saved – leave empty = keep') : t('e.g. 8 characters from the display'))}"></label>
+      ${quelle ? `<label class="haken"><input type="checkbox" name="zugangscode_entfernen" value="1"> ${tx('remove the saved access code')}</label>` : ''}`;
   };
   const formular = (d, neu) => {
     // Drucker ändern verlangt eine frische Passkey-Bestätigung (public/passkey.js)
     return `<form method="post" action="/einstellungen/drucker" class="formular"${config.LOGIN_AUS ? '' : ' data-stufe="1"'}>
       ${neu ? '<input type="hidden" name="neu" value="1">' : `<input type="hidden" name="id" value="${esc(d.id)}">`}
       ${neu ? '<label>ID<input name="id" placeholder="p2s-7" required pattern="[a-z0-9\\-]{1,30}"></label>' : ''}
-      <label>Name<input name="name" value="${esc(d.name || '')}" required></label>
-      <label>Modell${auswahl('modell', MODELLE, d.modell || 'P2S')}</label>
-      <label>Anbindung${auswahl('adapter', ADAPTER, d.adapter || 'bambu')}</label>
-      <label>Adresse (feste IP im LAN)<input name="host" value="${esc(d.host || '')}" class="mono" placeholder="192.168.x.x"></label>
-      <label>Seriennummer<input name="seriennummer" value="${esc(d.seriennummer || '')}" class="mono"></label>
-      <label>Kamera${auswahl('kamera', KAMERA, d.kamera || 'keine')}<span class="klein">P2S: rtsps · A1, A2L, P1S: bambu6000 · ohne eingebaute Kamera: keine</span></label>
-      <label>Kamera-URL (nur bei „url“)<input name="kamera_url" value="${esc(urlMaskiert(d.kamera_url))}"></label>
-      <label>Bekannter Hinweis (grau statt rot)<input name="bekannt_hinweis" value="${esc(d.bekannt_hinweis || '')}"></label>
-      <label>Reihenfolge<input name="sortierung" value="${esc(d.sortierung ?? 0)}" inputmode="numeric"></label>
-      <label class="haken"><input type="checkbox" name="printflow" ${d.printflow ? 'checked' : ''}> PrintFlow3D-Plattenwechsler</label>
-      <label class="haken"><input type="checkbox" name="aktiv" ${neu || d.aktiv ? 'checked' : ''}> aktiv</label>
+      <label>${tx('Name')}<input name="name" value="${esc(d.name || '')}" required></label>
+      <label>${tx('Model')}${auswahl('modell', MODELLE, d.modell || 'P2S')}</label>
+      <label>${tx('Connection type')}${auswahl('adapter', ADAPTER, d.adapter || 'bambu')}</label>
+      <label>${tx('Address (fixed IP in the LAN)')}<input name="host" value="${esc(d.host || '')}" class="mono" placeholder="192.168.x.x"></label>
+      <label>${tx('Serial number')}<input name="seriennummer" value="${esc(d.seriennummer || '')}" class="mono"></label>
+      <label>${tx('Camera')}${auswahl('kamera', KAMERA, d.kamera || 'keine')}<span class="klein">${tx('P2S: rtsps · A1, A2L, P1S: bambu6000 · without a built-in camera: {keine}', { keine: wertText('keine') })}</span></label>
+      <label>${tx('Camera URL (only with “url”)')}<input name="kamera_url" value="${esc(urlMaskiert(d.kamera_url))}"></label>
+      <label>${tx('Known note (grey instead of red)')}<input name="bekannt_hinweis" value="${esc(d.bekannt_hinweis || '')}"></label>
+      <label>${tx('Order')}<input name="sortierung" value="${esc(d.sortierung ?? 0)}" inputmode="numeric"></label>
+      <label class="haken"><input type="checkbox" name="printflow" ${d.printflow ? 'checked' : ''}> ${tx('PrintFlow3D plate changer')}</label>
+      <label class="haken"><input type="checkbox" name="aktiv" ${neu || d.aktiv ? 'checked' : ''}> ${tx('active')}</label>
       ${neu || d.adapter === 'bambu' ? codeFeld(d, neu) : ''}
       ${!neu && d.adapter === 'bambu' ? zertifikatFeld(ctx, d) : ''}
-      <div><button class="klein ${neu ? 'gold' : 'haupt'}" type="submit">${neu ? 'Anlegen' : 'Speichern'}</button></div>
+      <div><button class="klein ${neu ? 'gold' : 'haupt'}" type="submit">${neu ? tx('Create') : tx('Save')}</button></div>
     </form>`;
   };
   // Zugangscode (nur Bambu): .env, gespeichert oder fehlt? Kapsel mit Wort – Farbe nie allein
   const codeZelle = (d) => {
     if (d.adapter !== 'bambu') return '<span class="klein">–</span>';
     const quelle = codeQuelle(d.id);
-    if (quelle === 'env') return pill({ ton: 'ok', symbol: 'haken', text: 'in der .env' });
-    if (quelle === 'gespeichert') return pill({ ton: 'ok', symbol: 'haken', text: 'gespeichert' });
-    return pill({ ton: 'fehler', symbol: 'kreuz', text: 'fehlt', titel: 'Im Formular „bearbeiten“ eintragen' });
+    if (quelle === 'env') return pill({ ton: 'ok', symbol: 'haken', text: t('in the .env') });
+    if (quelle === 'gespeichert') return pill({ ton: 'ok', symbol: 'haken', text: t('saved') });
+    return pill({ ton: 'fehler', symbol: 'kreuz', text: t('missing'), titel: t('Enter it in the “edit” form') });
   };
   const druckerTabelle = `<div class="breit"><table class="tabelle zeilen-handy einst-drucker"><thead><tr>
-      <th>Drucker</th><th class="l">Modell</th><th class="l">Anbindung</th><th class="l">Adresse</th><th class="l">Seriennummer</th><th class="l">Kamera</th><th class="l">Code</th></tr></thead>
-    <tbody>${drucker.map((d) => `<tr class="${d.aktiv ? '' : 'pruefen'}"><td><b>${esc(d.name)}</b>${d.aktiv ? '' : ' <span class="klein">(inaktiv)</span>'}</td>
-      <td class="l" data-label="Modell">${esc(modellText(d))}</td><td class="l" data-label="Anbindung">${esc(d.adapter)}</td>
-      <td class="l mono" data-label="Adresse">${esc(d.host || '–')}</td><td class="l mono" data-label="Seriennummer">${esc(d.seriennummer || '–')}</td>
-      <td class="l" data-label="Kamera">${esc(d.kamera)}</td><td class="l" data-label="Code">${codeZelle(d)}</td></tr>`).join('')}</tbody></table></div>
-    ${drucker.map((d) => `<details class="bearbeiten"><summary>${esc(d.name)} bearbeiten</summary>${formular(d, false)}</details>`).join('')}`;
+      <th>${tx('Printer')}</th><th class="l">${tx('Model')}</th><th class="l">${tx('Connection type')}</th><th class="l">${tx('Address')}</th><th class="l">${tx('Serial number')}</th><th class="l">${tx('Camera')}</th><th class="l">${tx('Code')}</th></tr></thead>
+    <tbody>${drucker.map((d) => `<tr class="${d.aktiv ? '' : 'pruefen'}"><td><b>${esc(d.name)}</b>${d.aktiv ? '' : ` <span class="klein">(${tx('inactive')})</span>`}</td>
+      <td class="l" data-label="${esc(t('Model'))}">${esc(modellText(d))}</td><td class="l" data-label="${esc(t('Connection type'))}">${esc(wertText(d.adapter))}</td>
+      <td class="l mono" data-label="${esc(t('Address'))}">${esc(d.host || '–')}</td><td class="l mono" data-label="${esc(t('Serial number'))}">${esc(d.seriennummer || '–')}</td>
+      <td class="l" data-label="${esc(t('Camera'))}">${esc(wertText(d.kamera))}</td><td class="l" data-label="${esc(t('Code'))}">${codeZelle(d)}</td></tr>`).join('')}</tbody></table></div>
+    ${drucker.map((d) => `<details class="bearbeiten"><summary>${tx('edit {name}', { name: d.name })}</summary>${formular(d, false)}</details>`).join('')}`;
 
   const betriebHtml = `<form method="post" action="/einstellungen/betrieb" class="formular">
-    <label>Soll-Druckstunden je Drucker und Tag<input name="betriebsstunden" value="${esc(betriebsstunden)}" inputmode="numeric"></label>
-    <label>Filament-Lieferzeit (Tage)<input name="lieferzeit_tage" value="${esc(vorgaben.lieferzeitTage(db))}" inputmode="numeric"></label>
-    <label>Puffer (Tage)<input name="puffer_tage" value="${esc(einstellung(db, 'puffer_tage', '14'))}" inputmode="numeric"></label>
-    <label>Bedarfsquelle${quelleAuswahl(quelle, { mitPackstation: packstationZeigen(ctx, quelle) })}</label>
-    <label>Bestseller-Vorrat (Tage)<input name="bestseller_vorrat_tage" value="${esc(verkaufModul.vorratTage(db))}" inputmode="numeric"></label>
-    <label>Standard-Material<input name="filament_material" value="${esc(vorgaben.material(db))}" maxlength="20" autocapitalize="characters" spellcheck="false"></label>
-    <label>Standard-Marke<input name="filament_marke" value="${esc(vorgaben.marke(db))}" maxlength="40" placeholder="leer = keine"></label>
-    <label>Standard-Farbe<input name="filament_farbe" value="${esc(vorgaben.farbe(db))}" maxlength="40" placeholder="leer = keine"></label>
-    <label>Netto je Rolle (g)<input name="filament_netto_g" value="${esc(vorgaben.nettoG(db))}" inputmode="numeric"></label>
-    <div><button class="klein haupt" type="submit">Speichern</button></div>
+    <label>${tx('Target print hours per printer and day')}<input name="betriebsstunden" value="${esc(betriebsstunden)}" inputmode="numeric"></label>
+    <label>${tx('Filament delivery time (days)')}<input name="lieferzeit_tage" value="${esc(vorgaben.lieferzeitTage(db))}" inputmode="numeric"></label>
+    <label>${tx('Buffer (days)')}<input name="puffer_tage" value="${esc(einstellung(db, 'puffer_tage', '14'))}" inputmode="numeric"></label>
+    <label>${tx('Demand source')}${quelleAuswahl(quelle, { mitPackstation: packstationZeigen(ctx, quelle) })}</label>
+    <label>${tx('Best-seller stock (days)')}<input name="bestseller_vorrat_tage" value="${esc(verkaufModul.vorratTage(db))}" inputmode="numeric"></label>
+    <label>${tx('Default material')}<input name="filament_material" value="${esc(vorgaben.material(db))}" maxlength="20" autocapitalize="characters" spellcheck="false"></label>
+    <label>${tx('Default brand')}<input name="filament_marke" value="${esc(vorgaben.marke(db))}" maxlength="40" placeholder="${esc(t('empty = not set'))}"></label>
+    <label>${tx('Default colour')}<input name="filament_farbe" value="${esc(vorgaben.farbe(db))}" maxlength="40" placeholder="${esc(t('empty = not set'))}"></label>
+    <label>${tx('Net per spool (g)')}<input name="filament_netto_g" value="${esc(vorgaben.nettoG(db))}" inputmode="numeric"></label>
+    <div><button class="klein haupt" type="submit">${tx('Save')}</button></div>
   </form>
-  <p class="klein">Nachbestell-Warnung beim Filament, sobald die Reichweite unter Lieferzeit + Puffer fällt. Lieferzeit = vom Bestellen
-  bis die Rollen da sind.</p>
-  <p class="klein">Standard-Material, -Marke, -Farbe und Netto: Vorschlag im Wareneingang; das Material gilt außerdem für Druckdateien
-  ohne Angabe und im Druckplan für Drucker ohne zugeordnete Rolle.</p>
-  <p class="klein">Bestseller-Vorrat: Hat der Druckplan sonst nichts zu tun, schlägt er Teile der meistverkauften Artikel vor –
-  so viel, dass der Bestand für so viele Tage Verkauf reicht (Verkäufe der letzten 7 bzw. 30 Tage von der ${esc(QUELLE)}). 0 = aus.</p>
+  <p class="klein">${tx('Reorder warning for filament as soon as how long it lasts drops below delivery time + buffer. Delivery time = from ordering until the spools are there.')}</p>
+  <p class="klein">${tx('Default material, brand, colour and net weight: suggestion in goods in; the material also applies to print files without one and in the print plan to printers without an assigned spool.')}</p>
+  <p class="klein">${tx('Best-seller stock: if the print plan has nothing else to do, it suggests parts of the best-selling products – as much as makes the stock last for that many days of sales (sales of the last 7 or 30 days from the {quelle}). 0 = off.', { quelle: QUELLE() })}</p>
   ${packstationZeigen(ctx, quelle) ? packstationHtml(ctx) : ''}
-  <div class="zeile"><span>Lagerquelle</span><span>${esc(einstellung(db, 'lagerquelle', 'lokal'))} <span class="klein">(Teile-Lager = gedruckt, noch nicht versandfertig: fertige Drucke buchen dazu${scansBuchenAb(ctx) ? `, Einlagerungen der ${esc(QUELLE)} buchen ab` : ''})</span></span></div>
-  <div class="zeile"><span>Katalog (Teile, Artikel, Druckdateien, Bestand)</span><a class="knopf klein zweit" href="/katalog">${symbol('katalog')}Katalog öffnen</a></div>`;
+  <div class="zeile"><span>${tx('Stock source')}</span><span>${esc(einstellung(db, 'lagerquelle', 'lokal') === 'lokal' ? t('local') : einstellung(db, 'lagerquelle', 'lokal'))} <span class="klein">(${tx('parts stock = printed, not ready to ship yet: finished prints add to it')}${scansBuchenAb(ctx) ? `, ${tx('goods put into stock at the {quelle} book off', { quelle: QUELLE() })}` : ''})</span></span></div>
+  <div class="zeile"><span>${tx('Catalog (parts, products, print files, stock)')}</span><a class="knopf klein zweit" href="/katalog">${symbol('katalog')}${tx('Open catalog')}</a></div>`;
 
   // Platte abnehmen: Abkühlen vor dem Abnehmen (Dienst abkuehlen) – Grenze, Höchstwartezeit, gemessene Dauer je Drucker
   const abk = ctx.dienste && ctx.dienste.abkuehlen;
-  let abnehmenHtml = '<p class="klein">Abkühlen ist nicht aktiv.</p>';
+  let abnehmenHtml = `<p class="klein">${tx('Cool-down is not active.')}</p>`;
   if (abk) {
     const { grenze, maxMin } = abk.einstellungen();
     const mitPlatte = drucker.filter((d) => !d.printflow && d.aktiv !== 0);
     const meist = abk.meistJeDrucker(mitPlatte.map((d) => d.id));
     abnehmenHtml = `<form method="post" action="/einstellungen/abnehmen" class="formular">
-    <label>Abnehmen ab Bett-Temperatur (°C)<input name="abnehmen_bett_c" value="${esc(grenze)}" inputmode="numeric"></label>
-    <label>Höchstens warten (min)<input name="abnehmen_max_min" value="${esc(maxMin)}" inputmode="numeric"></label>
-    <div><button class="klein haupt" type="submit">Speichern</button></div>
+    <label>${tx('Clear from bed temperature (°C)')}<input name="abnehmen_bett_c" value="${esc(grenze)}" inputmode="numeric"></label>
+    <label>${tx('Wait at most (min)')}<input name="abnehmen_max_min" value="${esc(maxMin)}" inputmode="numeric"></label>
+    <div><button class="klein haupt" type="submit">${tx('Save')}</button></div>
   </form>
-  <p class="klein">PETG löst sich von texturiertem PEI am besten kalt – Bett höchstens 35 °C (Bambu: Raumtemperatur), heiß abgezogen
-  kann die Beschichtung ausreißen. Die Karte zeigt „Kühlt ab · kalt ab ca. …“, die Meldung „Platte abnehmen“ kommt einmal, wenn das Bett
-  kalt ist – spätestens nach der Höchstwartezeit. Braucht ein geschlossener Drucker länger, die Höchstwartezeit hochsetzen. Platte biegen
-  statt hebeln, kein Werkzeug aus Metall. PrintFlow wechselt die Platten selbst.</p>
+  <p class="klein">${tx('PETG comes off textured PEI best when cold – bed at most 35 °C (Bambu: room temperature); pulled off hot, the coating can tear. The card shows “Cooling down · cold at about …”, the notification “Clear plate” comes once when the bed is cold – at the latest after the maximum wait. If an enclosed printer needs longer, raise the maximum wait. Bend the plate instead of levering it, no metal tools. PrintFlow changes the plates itself.')}</p>
   ${mitPlatte.map((d) => {
     const m = meist[d.id] || {};
     return `<div class="zeile"><span>${esc(d.name)}</span><span class="klein">${m.meistMin != null
-      ? `meist ${esc(m.meistMin)} min bis kalt (${esc(m.anzahl)}× gemessen)` : 'noch nicht gemessen'}</span></div>`;
+      ? tx('usually {min} min until cold (measured {n}×)', { min: m.meistMin, n: m.anzahl }) : tx('not measured yet')}</span></div>`;
   }).join('')}`;
   }
 
-  const zugangHtml = `<div class="zeile"><span>Adresse (PUBLIC_URL)</span><span class="mono">${esc(zugangInfo.origin)}</span></div>
-  <div class="zeile"><span>Passkeys</span><span>${passkeyAnzahl} <a class="knopf klein zweit" href="/geraete">${symbol('schluessel')}Geräte &amp; Passkeys</a></span></div>
-  <div class="zeile"><span>Hinter tailscale serve (HINTER_PROXY)</span><span>${config.HINTER_PROXY ? 'ja' : 'nein'}${zugangInfo.secure ? ' · Cookies nur über https' : ''}</span></div>
+  const zugangHtml = `<div class="zeile"><span>${tx('Address (PUBLIC_URL)')}</span><span class="mono">${esc(zugangInfo.origin)}</span></div>
+  <div class="zeile"><span>${tx('Passkeys')}</span><span>${passkeyAnzahl} <a class="knopf klein zweit" href="/geraete">${symbol('schluessel')}${tx('Devices & passkeys')}</a></span></div>
+  <div class="zeile"><span>${tx('Behind tailscale serve (BEHIND_PROXY)')}</span><span>${config.HINTER_PROXY ? tx('yes') : tx('no')}${zugangInfo.secure ? ` · ${tx('cookies only over https')}` : ''}</span></div>
   ${zugangInfo.fehler ? `<div class="warn">${esc(zugangInfo.fehler)}</div>` : ''}
   ${!config.LOGIN_AUS && !zugangInfo.secure && !['localhost', '127.0.0.1'].includes(zugangInfo.rpId)
-    ? '<div class="warn">PUBLIC_URL ist kein https – Passkeys und Push gehen so nur am Mac über localhost. Auf dem HEX-FARM-Rechner: tailscale serve und PUBLIC_URL=https://&lt;rechner&gt;.…ts.net (docs/de/installation.md).</div>' : ''}
-  ${config.LOGIN_AUS ? '' : '<p class="klein">Drucker ändern und Passkeys verwalten verlangen eine frische Bestätigung mit Touch ID (gilt 5 Minuten).</p>'}`;
+    ? `<div class="warn">${tx('PUBLIC_URL is not https – this way passkeys and push only work on the Mac via localhost. On the HEX-FARM computer: tailscale serve and PUBLIC_URL=https://<computer>.…ts.net ({anleitung}).', { anleitung: sprache.aktuell() === 'de' ? 'docs/de/installation.md' : 'docs/installation.md' })}</div>` : ''}
+  ${config.LOGIN_AUS ? '' : `<p class="klein">${tx('Changing printers and managing passkeys need a fresh confirmation with Touch ID (valid for 5 minutes).')}</p>`}`;
 
-  const nurLesenHtml = `<p class="klein">Nachrichten an Drucker: HEX-FARM darf an Drucker nur Statusabfragen senden. Alles, was hinausgeht, steht hier (seit dem letzten Start).</p>
-  ${arten.length ? `<table class="tabelle"><thead><tr><th>Art</th><th>Anzahl</th></tr></thead><tbody>
+  const nurLesenHtml = `<p class="klein">${tx('Messages to printers: HEX-FARM may only send status requests to printers. Everything that goes out is listed here (since the last start).')}</p>
+  ${arten.length ? `<table class="tabelle"><thead><tr><th>${tx('Type')}</th><th>${tx('Count')}</th></tr></thead><tbody>
     ${arten.map(([a, n]) => `<tr><td class="mono">${esc(a)}</td><td>${n}</td></tr>`).join('')}</tbody></table>`
-    : leer({ symbol: 'auge', text: 'Noch nichts gesendet.' })}
-  ${ausgehend.length ? `<details><summary>Letzte ${ausgehend.length} Nachrichten</summary><div class="breit"><table class="tabelle"><tbody>
+    : leer({ symbol: 'auge', text: t('Nothing sent yet.') })}
+  ${ausgehend.length ? `<details><summary>${tx('Last {n} messages', { n: ausgehend.length })}</summary><div class="breit"><table class="tabelle"><tbody>
     ${ausgehend.map((e) => `<tr><td>${esc(datumZeit(e.zeit))}</td><td class="l">${esc(e.drucker)}</td><td class="l mono">${esc(e.ziel || '')}</td>
       <td class="l mono">${esc(JSON.stringify(e.inhalt).slice(0, 160))}</td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
 
   const texte = tabelleQuelle();
   const TEXTE_ART = {
-    HMS_TEXTE: 'HMS_TEXTE', Datenordner: 'Datenordner',
-    keine: 'keine – nur eigene Texte, Codes verlinken das Bambu-Wiki',
+    HMS_TEXTE: 'HMS_TEXTS', Datenordner: t('Data folder'),
+    keine: t('none – only own texts, codes link to the Bambu wiki'),
   };
-  const systemHtml = `<div class="zeile"><span>Version</span><span>${esc(require('../../../package.json').version)}</span></div>
-  <div class="zeile"><span>Modus</span><span>${config.SIM_ALLE ? 'Simulation' : 'Live'}${config.LOGIN_AUS ? ' · Login AUS' : ''}</span></div>
-  <div class="zeile"><span>Datenordner</span><span class="mono">${esc(config.DATEN_DIR)}</span></div>
-  <div class="zeile"><span>Lauschadresse</span><span class="mono">${esc(!config.HOST || ['0.0.0.0', '::'].includes(config.HOST) ? 'alle Adressen' : config.HOST)}</span></div>
-  ${config.geheimQuellen ? `<div class="zeile"><span>Schlüssel (Anmeldung · Push)</span><span>${esc(GEHEIM_QUELLE[config.geheimQuellen.sitzung] || config.geheimQuellen.sitzung)}
-    · ${esc(GEHEIM_QUELLE[config.geheimQuellen.vapid] || config.geheimQuellen.vapid)}</span></div>` : ''}
-  <div class="zeile" id="meldungstexte"><span>Meldungstexte (Bambu-Tabelle)</span><span>${esc(TEXTE_ART[texte.art] || texte.art)}${texte.stand ? ` · Stand ${esc(texte.stand)}` : ''}${texte.codes ? ` · ${texte.codes} Codes` : ''}</span></div>
-  ${texte.fehler.map((f) => `<div class="warn">Meldungstexte: ${esc(f)}</div>`).join('')}
-  <div class="zeile"><span>Backups (täglich, 14 Stände)</span><span class="klein">${backups.length ? esc(backups.slice(0, 3).join(', ')) : 'noch keins'}</span></div>
-  ${config.LOGIN_AUS ? '' : '<form method="post" action="/logout" style="margin-top:12px;"><button class="aus" type="submit">Abmelden</button></form>'}`;
+  const geheimText = (q) => (GEHEIM_QUELLE[q] ? t(GEHEIM_QUELLE[q]) : q);
+  const systemHtml = `<div class="zeile"><span>${tx('Version')}</span><span>${esc(require('../../../package.json').version)}</span></div>
+  <div class="zeile"><span>${tx('Mode')}</span><span>${config.SIM_ALLE ? tx('Simulation') : 'Live'}${config.LOGIN_AUS ? ` · ${tx('Login OFF')}` : ''}</span></div>
+  <div class="zeile"><span>${tx('Data folder')}</span><span class="mono">${esc(config.DATEN_DIR)}</span></div>
+  <div class="zeile"><span>${tx('Listening address')}</span><span class="mono">${esc(!config.HOST || ['0.0.0.0', '::'].includes(config.HOST) ? t('all addresses') : config.HOST)}</span></div>
+  ${config.geheimQuellen ? `<div class="zeile"><span>${tx('Keys (sign-in · push)')}</span><span>${esc(geheimText(config.geheimQuellen.sitzung))}
+    · ${esc(geheimText(config.geheimQuellen.vapid))}</span></div>` : ''}
+  <div class="zeile" id="meldungstexte"><span>${tx('Message texts (Bambu table)')}</span><span>${esc(TEXTE_ART[texte.art] || texte.art)}${texte.stand ? ` · ${tx('as of {stand}', { stand: texte.stand })}` : ''}${texte.codes ? ` · ${tx('{n} codes', { n: texte.codes })}` : ''}</span></div>
+  ${texte.fehler.map((f) => `<div class="warn">${tx('Message texts:')} ${esc(f)}</div>`).join('')}
+  <div class="zeile"><span>${tx('Backups (daily, 14 kept)')}</span><span class="klein">${backups.length ? esc(backups.slice(0, 3).join(', ')) : tx('none yet')}</span></div>
+  ${config.LOGIN_AUS ? '' : `<form method="post" action="/logout" style="margin-top:12px;"><button class="aus" type="submit">${tx('Sign out')}</button></form>`}`;
 
   const inhalt = `${STIL}
 <div class="einst">
 ${unterNavigation()}
 <div class="einst-inhalt">
 ${abschnitt({
-    titel: 'Drucker', anzahl: drucker.length, id: 'drucker',
-    inhalt: `${config.SIM_ALLE ? '<div class="info">SIM_ALLE=1: Änderungen werden gespeichert, aber alle Drucker bleiben simuliert.</div>' : ''}
-  <p class="klein">Zugangscodes (LAN-Code vom Drucker-Display) trägst du im Formular „bearbeiten“ ein. HEX-FARM verwahrt sie auf dem
-  HEX-FARM-Rechner im Datenordner (<span class="mono">geheim/</span>, nur für HEX-FARM lesbar) und zeigt sie nie wieder an; ein Code in der
-  <span class="mono">.env</span> hat Vorrang. Für Bambu-Drucker reicht der normale LAN-Code – kein Entwicklermodus, kein „LAN only“.
-  Beim P2S für die Kamera „LAN Mode Liveview“ einschalten.</p>
+    titel: t('Printers'), anzahl: drucker.length, id: 'drucker',
+    inhalt: `${config.SIM_ALLE ? `<div class="info">${tx('SIM_ALL=1: changes are saved, but all printers stay simulated.')}</div>` : ''}
+  <p class="klein">${th('You enter access codes (LAN code from the printer display) in the “edit” form. HEX-FARM keeps them on the HEX-FARM computer in the data folder ({geheim}, readable only by HEX-FARM) and never shows them again; a code in the {env} takes precedence. For Bambu printers the normal LAN code is enough – no developer mode, no “LAN only”. On the P2S switch on “LAN Mode Liveview” for the camera.', { geheim: '<span class="mono">geheim/</span>', env: '<span class="mono">.env</span>' })}</p>
   ${druckerTabelle}
-  <details class="bearbeiten"><summary><b>+ Drucker hinzufügen</b></summary>${formular({}, true)}</details>`,
+  <details class="bearbeiten"><summary><b>${tx('+ Add printer')}</b></summary>${formular({}, true)}</details>`,
   })}
-${abschnitt({ titel: 'Betrieb', id: 'betrieb', inhalt: betriebHtml })}
-${abschnitt({ titel: 'Platte abnehmen', id: 'abnehmen', inhalt: abnehmenHtml })}
+${abschnitt({ titel: t('Operation'), id: 'betrieb', inhalt: betriebHtml })}
+${abschnitt({ titel: t('Clear plate'), id: 'abnehmen', inhalt: abnehmenHtml })}
 ${abschnitt({
-    titel: 'Darstellung', id: 'darstellung',
-    inhalt: `<p class="klein">Hell, dunkel oder wie das Gerät eingestellt ist. Die Wahl merkt sich dieser Browser – der Knopf in der Seitenleiste
-  (am Handy oben neben dem Farmstatus) schaltet ebenso um.</p>
-  ${themaWahl()}`,
+    titel: t('Appearance'), id: 'darstellung',
+    inhalt: `<p class="klein">${tx('Light, dark or as the device is set. This browser remembers the choice – the button in the sidebar (on the phone at the top next to the farm status) switches it as well.')}</p>
+  ${themaWahl()}
+  ${spracheHtml(ctx)}`,
   })}
-${abschnitt({ titel: 'Zugang & Geräte', id: 'zugang', inhalt: zugangHtml })}
+${abschnitt({ titel: t('Access & devices'), id: 'zugang', inhalt: zugangHtml })}
 ${push.abschnitt(ctx)}
-${abschnitt({ titel: 'Kameras', id: 'kameras', inhalt: kameraHtml(drucker, kamera) })}
-${abschnitt({ titel: 'Nur-Lese-Nachweis', id: 'nurlesen', inhalt: nurLesenHtml })}
-${abschnitt({ titel: 'System', id: 'system', inhalt: systemHtml })}
+${abschnitt({ titel: t('Cameras'), id: 'kameras', inhalt: kameraHtml(drucker, kamera) })}
+${abschnitt({ titel: t('Read-only record'), id: 'nurlesen', inhalt: nurLesenHtml })}
+${abschnitt({ titel: t('System'), id: 'system', inhalt: systemHtml })}
 </div>
 </div>`;
   return rahmen('einstellungen', inhalt, {
-    titel: 'HEX-FARM · Einstellungen', meldung, fehler, skripte: ['passkey.js', 'push.js'], ...leiste(ctx),
+    titel: `HEX-FARM · ${t('Settings')}`, meldung, fehler, skripte: ['passkey.js', 'push.js'], ...leiste(ctx),
     kopf: seitenKopf({
-      symbol: 'einstellungen', titel: 'Einstellungen',
-      unterzeile: 'Drucker, Betrieb, Zugang und Meldungen – und was HEX-FARM an die Drucker sendet',
+      symbol: 'einstellungen', titel: t('Settings'),
+      unterzeile: t('Printers, operation, access and notifications – and what HEX-FARM sends to the printers'),
     }),
   });
 }
@@ -445,7 +459,7 @@ function routen(app, ctx) {
   app.post('/einstellungen/drucker', (req, res) => {
     // Schutz gegen gestohlene Sitzungen: Drucker ändern nur mit frischer Touch-ID-Bestätigung
     if (!auth.stufeGueltig(req, ctx.config)) {
-      return zurueck(res, null, 'Drucker ändern braucht eine frische Bestätigung mit Touch ID (Passkey) – bitte erneut speichern.');
+      return zurueck(res, null, t('Changing printers needs a fresh confirmation with Touch ID (passkey) – please save again.'));
     }
     const { d, fehler } = druckerAusFormular(req.body);
     if (fehler.length) return zurueck(res, null, fehler.join(' · '));
@@ -453,10 +467,10 @@ function routen(app, ctx) {
     // maskierte Kamera-URL unverändert zurück → gespeichertes Passwort bleibt
     if (d.kamera_url && (d.kamera_url.includes(`:${URL_MASKE}@`) || d.kamera_url.includes(`=${encodeURIComponent(URL_MASKE)}`) || d.kamera_url.includes(`=${URL_MASKE}`))) {
       if (vorhanden && vorhanden.kamera_url && urlMaskiert(vorhanden.kamera_url) === d.kamera_url) d.kamera_url = vorhanden.kamera_url;
-      else return zurueck(res, null, 'Kamera-URL: Passwort bitte neu eingeben (*** ist nur die Anzeige des gespeicherten).');
+      else return zurueck(res, null, t('Camera URL: please enter the password again (*** only shows the saved one).'));
     }
-    if (req.body.neu && vorhanden) return zurueck(res, null, `Die ID ${d.id} gibt es schon.`);
-    if (!req.body.neu && !vorhanden) return zurueck(res, null, 'Unbekannter Drucker.');
+    if (req.body.neu && vorhanden) return zurueck(res, null, t('The ID {id} already exists.', { id: d.id }));
+    if (!req.body.neu && !vorhanden) return zurueck(res, null, t('Unknown printer.'));
     // Zugangscode aus dem Formular: erst prüfen, dann (nach dem Drucker) speichern – nie loggen, nie anzeigen
     const codes = ctx.config.druckerCodes;
     const neuerCode = String(req.body.zugangscode ?? '').trim();
@@ -464,13 +478,13 @@ function routen(app, ctx) {
     const imEnv = typeof ctx.config.envCodeFuer === 'function' && Boolean(ctx.config.envCodeFuer(d.id));
     let codeText = '';
     if ((neuerCode || codeEntfernen) && !imEnv) {
-      if (!codes) return zurueck(res, null, 'Zugangscodes können hier nicht gespeichert werden – in die .env eintragen.');
+      if (!codes) return zurueck(res, null, t('Access codes cannot be saved here – enter them in the .env.'));
       if (codes.fehler) return zurueck(res, null, codes.fehler);
       if (neuerCode && !geheim.CODE_MUSTER.test(neuerCode)) {
-        return zurueck(res, null, 'Zugangscode: 4 bis 32 Buchstaben oder Ziffern (LAN-Code vom Drucker-Display).');
+        return zurueck(res, null, t('Access code: 4 to 32 letters or digits (LAN code from the printer display).'));
       }
     } else if (neuerCode && imEnv) {
-      codeText = ' Der Zugangscode aus der .env hat Vorrang – der eingegebene wurde nicht gespeichert.';
+      codeText = ` ${t('The access code from the .env takes precedence – the one entered was not saved.')}`;
     }
     if (vorhanden) {
       ctx.db.prepare(`UPDATE drucker SET name=@name, modell=@modell, adapter=@adapter, host=@host, seriennummer=@seriennummer,
@@ -482,10 +496,10 @@ function routen(app, ctx) {
     }
     if (!imEnv && (neuerCode || codeEntfernen)) {
       try {
-        if (neuerCode) { codes.setzen(d.id, neuerCode); codeText = ' Zugangscode gespeichert.'; }
-        else if (codes.entfernen(d.id)) codeText = ' Zugangscode entfernt.';
+        if (neuerCode) { codes.setzen(d.id, neuerCode); codeText = ` ${t('Access code saved.')}`; }
+        else if (codes.entfernen(d.id)) codeText = ` ${t('Access code removed.')}`;
       } catch (e) {
-        codeText = ` Zugangscode NICHT gespeichert: ${e.message}`;
+        codeText = ` ${t('Access code NOT saved: {fehler}', { fehler: e.message })}`;
       }
     }
     if (ctx.tlsPins && vorhanden && req.body.zertifikat_annehmen != null) {
@@ -497,28 +511,28 @@ function routen(app, ctx) {
         if (!m) continue;
         if (ctx.tlsPins.annehmen(d.id, m[1], m[2])) {
           angenommen += 1;
-          (ctx.log || console).warn(`[${d.id}] Neues Zertifikat für ${m[1]} angenommen (Einstellungen).`);
+          (ctx.log || console).warn(`[${d.id}] New certificate for ${m[1]} accepted (settings).`);
         } else {
           veraltet += 1;
         }
       }
-      if (angenommen) codeText += ` Neues Zertifikat angenommen (${angenommen}).`;
-      if (veraltet) codeText += ' Ein Zertifikat hat sich inzwischen erneut geändert – NICHT angenommen, bitte neu prüfen.';
+      if (angenommen) codeText += ` ${t('New certificate accepted ({n}).', { n: angenommen })}`;
+      if (veraltet) codeText += ` ${t('A certificate has changed again in the meantime – NOT accepted, please check again.')}`;
     }
     ctx.manager.neuLaden();
     // alte Kameraverbindung beenden (schlägt fehl, wenn keine Kamera/kein Code – egal)
     try {
       if (ctx.dienste.kamera && typeof ctx.dienste.kamera.freigeben === 'function') ctx.dienste.kamera.freigeben(d.id);
     } catch (e) { /* nichts zu beenden */ }
-    return zurueck(res, `${d.name} gespeichert – Verbindung wird neu aufgebaut.${codeText}`);
+    return zurueck(res, `${t('{name} saved – reconnecting.', { name: d.name })}${codeText}`);
   });
 
   app.post('/einstellungen/abnehmen', (req, res) => {
     const abk = ctx.dienste && ctx.dienste.abkuehlen;
-    if (!abk) return zurueck(res, null, 'Abkühlen ist nicht aktiv.');
+    if (!abk) return zurueck(res, null, t('Cool-down is not active.'));
     try {
       const e = abk.einstellungenSpeichern(req.body || {});
-      return zurueck(res, `Gespeichert: abnehmen ab ${e.grenze} °C, höchstens ${e.maxMin} min warten.`);
+      return zurueck(res, t('Saved: clear from {grenze} °C, wait at most {min} min.', { grenze: e.grenze, min: e.maxMin }));
     } catch (e) {
       return zurueck(res, null, e.message);
     }
@@ -526,22 +540,22 @@ function routen(app, ctx) {
 
   app.post('/einstellungen/betrieb', (req, res) => {
     const h = Number(String(req.body.betriebsstunden || '').replace(',', '.'));
-    if (!(h > 0 && h <= 24)) return zurueck(res, null, 'Soll-Druckstunden: Zahl zwischen 1 und 24.');
+    if (!(h > 0 && h <= 24)) return zurueck(res, null, t('Target print hours: a number between 1 and 24.'));
     const liefer = parseInt(req.body.lieferzeit_tage ?? String(vorgaben.lieferzeitTage(ctx.db)), 10);
     const puffer = parseInt(req.body.puffer_tage ?? '14', 10);
-    if (!(liefer >= 0 && liefer <= 365)) return zurueck(res, null, 'Lieferzeit: 0 bis 365 Tage.');
-    if (!(puffer >= 0 && puffer <= 365)) return zurueck(res, null, 'Puffer: 0 bis 365 Tage.');
+    if (!(liefer >= 0 && liefer <= 365)) return zurueck(res, null, t('Delivery time: 0 to 365 days.'));
+    if (!(puffer >= 0 && puffer <= 365)) return zurueck(res, null, t('Buffer: 0 to 365 days.'));
     // ohne Feld (älteres Formular): bleibt, wie es ist
     const vorratText = String(req.body.bestseller_vorrat_tage ?? '').trim();
     const vorrat = vorratText === '' ? null : /^\d{1,2}$/.test(vorratText) ? Number(vorratText) : NaN;
     if (vorrat !== null && !(vorrat >= 0 && vorrat <= verkaufModul.MAX_TAGE)) {
-      return zurueck(res, null, `Bestseller-Vorrat: 0 bis ${verkaufModul.MAX_TAGE} Tage (0 = aus).`);
+      return zurueck(res, null, t('Best-seller stock: 0 to {max} days (0 = off).', { max: verkaufModul.MAX_TAGE }));
     }
     const filament = vorgaben.ausFormular(req.body); // fehlende Felder (älteres Formular) bleiben
     if (filament.fehler) return zurueck(res, null, filament.fehler);
     const quelle = req.body.bedarfsquelle;
     if (quelle !== undefined && !Object.keys(QUELLE_TEXT).includes(quelle)) {
-      return zurueck(res, null, `Bedarfsquelle: nur „von Hand“ oder „${QUELLE_AUSWAHL}“ .`);
+      return zurueck(res, null, t('Demand source: only “{hand}” or “{quelle}”.', { hand: t('by hand'), quelle: QUELLE_AUSWAHL() }));
     }
     if (quelle !== undefined) einstellungSetzen(ctx.db, 'bedarfsquelle', quelle);
     einstellungSetzen(ctx.db, 'betriebsstunden', h);
@@ -549,7 +563,18 @@ function routen(app, ctx) {
     einstellungSetzen(ctx.db, 'puffer_tage', puffer);
     if (vorrat !== null) einstellungSetzen(ctx.db, 'bestseller_vorrat_tage', vorrat);
     for (const [schluessel, wert] of Object.entries(filament.werte)) einstellungSetzen(ctx.db, schluessel, wert);
-    return zurueck(res, 'Gespeichert.');
+    return zurueck(res, t('Saved.'));
+  });
+
+  // Sprache: Einstellung speichern; ohne UI_LANGUAGE in der .env gilt sie sofort (die Antwort kommt schon in der neuen Sprache)
+  app.post('/einstellungen/sprache', (req, res) => {
+    const s = sprache.lesen(req.body && req.body.sprache);
+    if (!s) return zurueck(res, null, t('Language: only English or German.'));
+    einstellungSetzen(ctx.db, 'sprache', s);
+    const fest = sprache.lesen(ctx.config && ctx.config.UI_LANGUAGE);
+    if (!fest) sprache.setzen(s);
+    if (ctx.sse && typeof ctx.sse.aktualisieren === 'function') ctx.sse.aktualisieren();
+    return res.redirect(`/einstellungen?m=${encodeURIComponent(fest ? t('Saved – UI_LANGUAGE in the .env still applies.') : t('Language saved.'))}#darstellung`);
   });
 }
 

@@ -82,7 +82,7 @@ test('anreichern: drei Teile auf einer Platte → „A + 2 weitere"; Datenbankfe
   db.exec('DROP TABLE druckdatei_teil'); // beschädigte Datenbank
   const kaputt = daten.anreichern(manager.eintrag('p2s-1'), JETZT + kachelDaten.TEIL_MS + 1);
   assert.strictEqual(kaputt.teil, null, 'Kachel bleibt, nur ohne Teil');
-  assert.ok(warnungen.some((w) => w.startsWith('[übersicht] ') && w.includes('druckdatei_teil')), warnungen.join(' | '));
+  assert.ok(warnungen.some((w) => w.startsWith('[overview] ') && w.includes('druckdatei_teil')), warnungen.join(' | '));
 });
 
 test('anreichern: kein Teil ohne Job, unbekannte Datei → null', () => {

@@ -33,6 +33,7 @@ const { einstellung } = require('../db');
 const zuordnung = require('../katalog/zuordnung');
 const { eintragAusCode, kommtInFrage } = require('../drucker/hms');
 const { istAbbruchCode, abbruchCodeIn, NACHTRAG_RUECKNAHME_MS } = require('./erkennung');
+const { t, T } = require('../sprache');
 
 const ERGEBNISSE = ['fertig', 'fehlgeschlagen', 'abgebrochen', 'unbekannt'];
 const FEHLSCHLAG = new Set(['fehlgeschlagen', 'abgebrochen']);
@@ -48,14 +49,15 @@ const SPUREN = Object.freeze({
   wiedergeoeffnet: Object.freeze(['ruecknahme', 'nachtrag', 'unbekannt']),
   fortgesetzt: Object.freeze(['strom', 'fortschritt']),
 });
-// Spur: Gründe (ereignis.code) → Text für die Drucker-Seite
+// Spur: Gründe (ereignis.code) → Text für die Drucker-Seite (mit t() anzeigen)
 const SPUR_TEXT = {
-  ruecknahme: 'läuft gleich wieder',
-  nachtrag: 'Nachtrag läuft an',
-  unbekannt: '„unbekannt" läuft weiter',
-  strom: 'Stromausfall',
-  fortschritt: 'gleicher Stand – bitte prüfen',
+  ruecknahme: T('running again right away'),
+  nachtrag: T('added print starts running'),
+  unbekannt: T('“unknown” keeps running'),
+  strom: T('power loss'),
+  fortschritt: T('same progress – please check'),
 };
+const spurText = (g) => (SPUR_TEXT[g] ? t(SPUR_TEXT[g]) : g);
 
 const runden1 = (x) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10) / 10);
 const anteil = (prozent) => Math.max(0, Math.min(100, Number(prozent) || 0)) / 100;
@@ -257,19 +259,19 @@ class Protokoll {
 
   // darf die Erkennung für diesen Drucker jetzt noch einen Job anlegen?
   neuErlaubt(druckerId, jetzt) {
-    const t = Number.isFinite(jetzt) ? jetzt : Date.now();
-    const liste = (this.neueJobs.get(druckerId) || []).filter((x) => t - x < STUNDE && x <= t);
+    const tl = Number.isFinite(jetzt) ? jetzt : Date.now();
+    const liste = (this.neueJobs.get(druckerId) || []).filter((x) => tl - x < STUNDE && x <= tl);
     this.neueJobs.set(druckerId, liste);
     if (liste.length >= MAX_NEUE_JOBS_STUNDE) {
       const zuletzt = this.gebremst.get(druckerId);
-      if (zuletzt == null || t - zuletzt >= STUNDE) {
-        this.gebremst.set(druckerId, t);
-        this.log.warn(`[jobs ${druckerId}] mehr als ${MAX_NEUE_JOBS_STUNDE} neue Drucke in einer Stunde – weitere kommen nicht ins `
-          + 'Protokoll (Drucker bzw. das Gerät unter seiner Adresse prüfen).');
+      if (zuletzt == null || tl - zuletzt >= STUNDE) {
+        this.gebremst.set(druckerId, tl);
+        this.log.warn(`[jobs ${druckerId}] more than ${MAX_NEUE_JOBS_STUNDE} new prints in one hour – further ones are not logged `
+          + '(check the printer or the device at its address).');
       }
       return false;
     }
-    liste.push(t);
+    liste.push(tl);
     return true;
   }
 
@@ -309,7 +311,7 @@ class Protokoll {
           if (job) ereignisse.push({ art: 'fortgesetzt', job });
         }
       } catch (e) {
-        this.log.error(`[jobs ${drucker.id}] ${a.art} fehlgeschlagen: ${e.message}`);
+        this.log.error(`[jobs ${drucker.id}] ${a.art} failed: ${e.message}`);
       }
     }
     return ereignisse;
@@ -465,7 +467,7 @@ class Protokoll {
       if (a.fingerabdruck) this.st.jobAufwerten.run(a.fingerabdruck, a.fingerabdruck_art, a.jobId);
       const grund = a.grund || (vorher && vorher.ende_quelle === 'nachgetragen' ? 'nachtrag' : 'ruecknahme');
       this.st.spur.run(drucker.id, jetzt, 'wiedergeoeffnet', grund,
-        `Job #${a.jobId} wieder geöffnet (${SPUR_TEXT[grund] || grund}${a.fingerabdruck ? ', neue Kennung' : ''})`, a.jobId);
+        t('Print #{id} reopened ({grund}{kennung})', { id: a.jobId, grund: spurText(grund), kennung: a.fingerabdruck ? t(', new identification') : '' }), a.jobId);
       const job = this.st.job.get(a.jobId);
       this.auftragAktualisieren(job);
       return job;
@@ -475,7 +477,7 @@ class Protokoll {
         zuletztGesehen: jetzt, gespeichertUm: jetzt, abbruchAltCode: a.abbruchAltCode ?? null,
       }));
       this.abschluesse.delete(drucker.id);
-      if (nachtrag) this.log.log(`[jobs ${drucker.id}] Nachtrag #${zeile.id} läuft an – wieder geöffnet, Start neu (${zeile.start_quelle})`);
+      if (nachtrag) this.log.log(`[jobs ${drucker.id}] added print #${zeile.id} starts running – reopened, new start (${zeile.start_quelle})`);
     }
     return zeile;
   }
@@ -492,15 +494,15 @@ class Protokoll {
         geprueft: a.geprueft === 0 ? 0 : 1,
       });
       if (r.changes !== 1) return null;
-      const wie = kennung ? 'mit neuer Kennung' : 'nach Lücke';
       this.st.spur.run(drucker.id, jetzt, 'fortgesetzt', a.grund,
-        `Job #${a.jobId} ${wie} fortgesetzt (${SPUR_TEXT[a.grund] || a.grund}, ${a.prozent} %)`, a.jobId);
+        kennung ? t('Print #{id} resumed with a new identification ({grund}, {prozent} %)', { id: a.jobId, grund: spurText(a.grund), prozent: a.prozent })
+          : t('Print #{id} resumed after a gap ({grund}, {prozent} %)', { id: a.jobId, grund: spurText(a.grund), prozent: a.prozent }), a.jobId);
       return this.st.job.get(a.jobId);
     })();
     if (!zeile) return null;
     job.fingerabdruck = zeile.fingerabdruck;
     job.fingerabdruck_art = zeile.fingerabdruck_art;
-    this.log.log(`[jobs ${drucker.id}] Job #${zeile.id} nach Lücke fortgesetzt (${a.grund}${kennung ? ', neue Kennung' : ''})`);
+    this.log.log(`[jobs ${drucker.id}] print #${zeile.id} resumed after a gap (${a.grund}${kennung ? ', new identification' : ''})`);
     return zeile;
   }
 
@@ -620,10 +622,10 @@ class Protokoll {
     if (job.ergebnis !== 'fertig' || !datei || !(job.platten_ist > 0)) return 0;
     if (einstellung(this.db, 'lagerquelle', 'lokal') !== 'lokal') return 0; // nie beide Quellen addieren
     let n = 0;
-    for (const t of this.st.teileDerDatei.all(datei.id)) {
-      if (eingefroren(t.teil_id)) continue;
-      const menge = t.stueck_platte * job.platten_ist;
-      if (menge > 0) n += this.st.lagerBuchen.run(t.teil_id, zeitpunkt, menge, job.id, null).changes;
+    for (const tl of this.st.teileDerDatei.all(datei.id)) {
+      if (eingefroren(tl.teil_id)) continue;
+      const menge = tl.stueck_platte * job.platten_ist;
+      if (menge > 0) n += this.st.lagerBuchen.run(tl.teil_id, zeitpunkt, menge, job.id, null).changes;
     }
     return n;
   }
@@ -678,27 +680,27 @@ class Protokoll {
   // Druck von Hand nachtragen (z. B. Ender ohne Live-Daten)
   nachtragenManuell(e, jetzt = Date.now()) {
     const drucker = this.st.drucker.get(String(e.druckerId || ''));
-    if (!drucker) throw new Error('Drucker unbekannt.');
+    if (!drucker) throw new Error(t('Printer unknown.'));
     const ergebnis = e.ergebnis || 'fertig';
-    if (!ERGEBNISSE.includes(ergebnis)) throw new Error('Ergebnis ungültig.');
+    if (!ERGEBNISSE.includes(ergebnis)) throw new Error(t('Result invalid.'));
     const dd = e.druckdateiId ? this.st.datei.get(Number(e.druckdateiId)) : null;
-    if (e.druckdateiId && !dd) throw new Error('Druckdatei nicht gefunden.');
+    if (e.druckdateiId && !dd) throw new Error(t('Print file not found.'));
     const datei = String(e.datei || '').trim() || (dd ? dd.name : '');
-    if (!datei) throw new Error('Bitte Datei oder Druckdatei angeben.');
+    if (!datei) throw new Error(t('Please enter a file or print file.'));
     const start = Number(e.start);
-    if (!Number.isFinite(start) || start <= 0) throw new Error('Bitte den Start angeben.');
-    if (start > jetzt + ZUKUNFT_MS) throw new Error('Der Start liegt in der Zukunft.');
+    if (!Number.isFinite(start) || start <= 0) throw new Error(t('Please enter the start.'));
+    if (start > jetzt + ZUKUNFT_MS) throw new Error(t('The start is in the future.'));
     const datei2 = dd || zuordnung.finden(this.db, datei, { modell: drucker.modell });
     const plattenDatei = datei2 ? Math.max(1, Number(datei2.platten) || 1) : 1;
     let platten = e.platten == null || e.platten === '' ? null : Number(e.platten);
-    if (platten != null && (!Number.isInteger(platten) || platten < 0 || platten > 999)) throw new Error('Platten ungültig.');
+    if (platten != null && (!Number.isInteger(platten) || platten < 0 || platten > 999)) throw new Error(t('Plates invalid.'));
     let ende = e.ende == null || e.ende === '' ? null : Number(e.ende);
     if (ende == null && datei2 && datei2.minuten_platte) ende = start + datei2.minuten_platte * (platten || plattenDatei) * 60000;
-    if (ende == null || !Number.isFinite(ende)) throw new Error('Bitte das Ende angeben.');
-    if (ende < start) throw new Error('Das Ende liegt vor dem Start.');
+    if (ende == null || !Number.isFinite(ende)) throw new Error(t('Please enter the end.'));
+    if (ende < start) throw new Error(t('The end is before the start.'));
     if (platten == null) platten = ergebnis === 'fertig' ? null : 0;
     const gramm = e.gramm == null || e.gramm === '' ? null : Number(e.gramm);
-    if (gramm != null && (!Number.isFinite(gramm) || gramm < 0)) throw new Error('Gramm ungültig.');
+    if (gramm != null && (!Number.isFinite(gramm) || gramm < 0)) throw new Error(t('Grams invalid.'));
 
     return this.db.transaction(() => {
       const info = this.st.jobNeu.run({
@@ -726,14 +728,14 @@ class Protokoll {
   korrigieren(id, { ergebnis, platten, gramm, notiz, start, ende } = {}, jetzt = Date.now()) {
     return this.db.transaction(() => {
       const job = this.st.job.get(Number(id));
-      if (!job) throw new Error('Job nicht gefunden.');
-      if (job.ergebnis === 'laeuft') throw new Error('Laufende Drucke können nicht korrigiert werden.');
+      if (!job) throw new Error(t('Print not found.'));
+      if (job.ergebnis === 'laeuft') throw new Error(t('Running prints cannot be corrected.'));
       const neuErgebnis = ergebnis == null || ergebnis === '' ? job.ergebnis : ergebnis;
-      if (!ERGEBNISSE.includes(neuErgebnis)) throw new Error('Ergebnis ungültig.');
+      if (!ERGEBNISSE.includes(neuErgebnis)) throw new Error(t('Result invalid.'));
       const p = platten == null || platten === '' ? null : Number(platten);
-      if (p != null && (!Number.isInteger(p) || p < 0 || p > 999)) throw new Error('Platten ungültig.');
+      if (p != null && (!Number.isInteger(p) || p < 0 || p > 999)) throw new Error(t('Plates invalid.'));
       const g = gramm == null || gramm === '' ? null : Number(gramm);
-      if (g != null && (!Number.isFinite(g) || g < 0)) throw new Error('Gramm ungültig.');
+      if (g != null && (!Number.isFinite(g) || g < 0)) throw new Error(t('Grams invalid.'));
       const zeiten = this.zeitenPruefen(job, { start, ende }, jetzt);
       // frischer Nachtrag mit gesperrtem Ende (endeGesperrt): die Korrektur bestätigt ihn nicht
       const geprueft = endeGesperrt(job, jetzt) ? (job.geprueft ? 1 : 0) : 1;
@@ -762,16 +764,16 @@ class Protokoll {
     const ms = (wert, name) => {
       if (wert == null || wert === '') return null;
       const n = Number(wert);
-      if (!Number.isFinite(n) || n <= 0) throw new Error(`${name} ungültig.`);
+      if (!Number.isFinite(n) || n <= 0) throw new Error(t('{name} invalid.', { name }));
       return Math.round(n);
     };
-    const s = ms(start, 'Start');
-    const e = ms(ende, 'Ende');
+    const s = ms(start, t('Start'));
+    const e = ms(ende, t('End'));
     const startNeu = s != null && s !== job.start;
     const endeNeu = e != null && e !== job.ende;
     if (!startNeu && !endeNeu) return null;
-    if (startNeu && s > jetzt + ZUKUNFT_MS) throw new Error('Der Start liegt in der Zukunft.');
-    if (endeNeu && e > jetzt + ZUKUNFT_MS) throw new Error('Das Ende liegt in der Zukunft.');
+    if (startNeu && s > jetzt + ZUKUNFT_MS) throw new Error(t('The start is in the future.'));
+    if (endeNeu && e > jetzt + ZUKUNFT_MS) throw new Error(t('The end is in the future.'));
     // Tippfehler (z. B. falsches Jahr): höchstens 7 Tage vom bisherigen Wert des Feldes
     // (ohne ihn: vom anderen Feld) – sonst verschwände der Druck aus jedem Zeitfenster
     const weitWeg = (neu, bisher, anderes) => {
@@ -779,15 +781,15 @@ class Protokoll {
       return bezug != null && Math.abs(neu - bezug) > ABWEICHUNG_MS;
     };
     if ((startNeu && weitWeg(s, job.start, job.ende)) || (endeNeu && weitWeg(e, job.ende, job.start))) {
-      throw new Error('Die Zeit weicht mehr als 7 Tage ab – bitte prüfen.');
+      throw new Error(t('The time is more than 7 days off – please check.'));
     }
     const neuStart = startNeu ? s : job.start;
     const neuEnde = endeNeu ? e : job.ende;
-    if (neuStart != null && neuEnde != null && neuEnde < neuStart) throw new Error('Das Ende liegt vor dem Start.');
+    if (neuStart != null && neuEnde != null && neuEnde < neuStart) throw new Error(t('The end is before the start.'));
     // Nachtrag (App war aus) in seiner ersten Stunde: druckt der Drucker ihn doch noch, öffnet
     // die Erkennung ihn wieder – nur solange sein Ende als nachgetragen gilt (endeGesperrt)
     if (endeNeu && endeGesperrt(job, jetzt)) {
-      throw new Error('Nachgetragener Druck ist noch keine Stunde alt – läuft er doch noch, öffnet HEX-FARM ihn wieder. Das Ende bitte später korrigieren.');
+      throw new Error(t('The added print is less than an hour old – if it is still running, HEX-FARM reopens it. Please correct the end later.'));
     }
     const punkt = (a, b) => (a != null ? a : b); // ohne Start: das Ende als Zeitpunkt
     const k = this.st.ueberschneidung.get({
@@ -797,8 +799,8 @@ class Protokoll {
     });
     if (k) {
       throw new Error(k.ergebnis === 'laeuft'
-        ? `Die Zeiten reichen in den laufenden Druck #${k.id} auf demselben Drucker.`
-        : `Die Zeiten überschneiden sich mit Druck #${k.id} auf demselben Drucker – bitte zuerst dessen Zeiten prüfen.`);
+        ? t('The times reach into the running print #{id} on the same printer.', { id: k.id })
+        : t('The times overlap with print #{id} on the same printer – please check its times first.', { id: k.id }));
     }
     return {
       start: neuStart, start_quelle: startNeu ? 'manuell' : job.start_quelle,
@@ -831,9 +833,9 @@ class Protokoll {
   zuordnen(jobId, druckdateiId, { lernen = true, alleGleichen = false } = {}, jetzt = Date.now()) {
     return this.db.transaction(() => {
       const job = this.st.job.get(Number(jobId));
-      if (!job) throw new Error('Job nicht gefunden.');
+      if (!job) throw new Error(t('Print not found.'));
       const dd = this.st.datei.get(Number(druckdateiId));
-      if (!dd) throw new Error('Druckdatei nicht gefunden.');
+      if (!dd) throw new Error(t('Print file not found.'));
       const drucker = this.st.drucker.get(job.drucker_id);
       const bisher = job.druckdatei_id != null ? this.st.datei.get(job.druckdatei_id) : null;
       const alt = job.druckdatei_id != null ? { id: job.druckdatei_id, name: bisher ? bisher.name : `#${job.druckdatei_id}` } : null;
@@ -872,8 +874,8 @@ class Protokoll {
       const liefertZiel = (j) => {
         const modell = modellVon.get(j.drucker_id) || null;
         if (!zuordnung.passtModell(dd, modell)) return false;
-        const t = zuordnung.findenIn(katalog, j.datei, { modell });
-        return Boolean(t && t.id === dd.id);
+        const tl = zuordnung.findenIn(katalog, j.datei, { modell });
+        return Boolean(tl && tl.id === dd.id);
       };
       const erledigt = new Set([job.id]);
       const weitere = [];

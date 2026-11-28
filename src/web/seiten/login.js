@@ -3,7 +3,7 @@
 //  • Gibt es einen Passkey: „Mit Passkey anmelden" (Touch ID). Ohne Passkey am
 //    Gerät nur mit Notfall-Code (node tools/zugang-notfall.js auf dem HEX-FARM-Rechner),
 //    mit LOGIN_HASH zusätzlich mit dem Passwort.
-//  • Noch kein Passkey: einmal mit dem Einrichtungscode (von hex-farm zugang bzw. tools/zugang-notfall.js) –
+//  • Noch kein Passkey: einmal mit dem Einrichtungscode (von hex-farm access bzw. tools/zugang-notfall.js) –
 //    oder, wenn LOGIN_HASH gesetzt ist, mit dem Passwort – anmelden → Einrichtungs-
 //    Sitzung (15 min), in der nur ein Passkey angelegt werden kann (/geraete).
 //    Mit Notfall-Code: Sitzungsart „notfall", sonst gleich.
@@ -12,13 +12,20 @@
 //  Wortmarke wie in der Seitenleiste; folgt der gewählten Darstellung (thema.js), Symbol-Links im
 //  <head> (sonst fragt der Browser /favicon.ico ab).
 // ============================================================
-const { esc, CSS, STAND, LOGO } = require('../rahmen');
+const { esc, CSS, STAND, LOGO, jsonFuerScript } = require('../rahmen');
 const auth = require('../auth');
 const passkey = require('../passkey');
 const { zugang } = require('../../config');
+const { t, tx, th, aktuell, clientTexte } = require('../../sprache');
 
 // Befehl für einen neuen Code (Notfall- oder Einrichtungscode, je nachdem ob es Passkeys gibt)
-const CODE_BEFEHL = '<span class="mono">hex-farm zugang</span> (bzw. im HEX-FARM-Ordner <span class="mono">node tools/zugang-notfall.js</span>)';
+const CODE_BEFEHL = () => th('{befehl} (or in the HEX-FARM folder {werkzeug})', { befehl: `<span class="mono">${esc(auth.ZUGANG_BEFEHL)}</span>`, werkzeug: '<span class="mono">node tools/zugang-notfall.js</span>' });
+
+// Deutsch: Texte für passkey.js (wie rahmen.js)
+const texteSkript = () => {
+  const texte = clientTexte();
+  return texte && Object.keys(texte).length ? `\n<script type="application/json" id="texte">${jsonFuerScript(texte)}</script>` : '';
+};
 
 function seiteLogin({
   weiter = '/', fehler = '', meldung = '', nichtEingerichtet = false, passkeys = 0, origin = '', loginAus = false, mitPasswort = false,
@@ -27,13 +34,13 @@ function seiteLogin({
   const formular = (art) => {
     const mitCode = art !== 'passwort';
     const pw = art === 'passwort' || (art === 'notfall' && mitPasswort);
-    const knopf = { passwort: 'Weiter – Passkey einrichten', einrichtung: 'Weiter – Passkey einrichten', notfall: 'Mit Notfall-Code anmelden' }[art];
+    const knopf = { passwort: tx('Continue – set up a passkey'), einrichtung: tx('Continue – set up a passkey'), notfall: tx('Sign in with an emergency code') }[art];
     return `
     <form method="post" action="/login" class="${art === 'notfall' ? 'notfall' : ''}">
       <input type="hidden" name="weiter" value="${esc(weiter)}">
-      ${mitCode ? `<label for="code">${art === 'notfall' ? 'Notfall-Code' : 'Einrichtungscode'}</label>
+      ${mitCode ? `<label for="code">${art === 'notfall' ? tx('Emergency code') : tx('Setup code')}</label>
       <input id="code" name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" required${art === 'einrichtung' ? ' autofocus' : ''}>` : ''}
-      ${pw ? `<label for="pw">Passwort</label>
+      ${pw ? `<label for="pw">${tx('Password')}</label>
       <input id="pw" name="passwort" type="password" autocomplete="current-password" ${art === 'passwort' ? 'autofocus' : ''} required>` : ''}
       <button class="${art === 'notfall' ? 'haupt' : 'gold'}" type="submit">${knopf}</button>
     </form>`;
@@ -41,33 +48,29 @@ function seiteLogin({
 
   let inhalt;
   if (nichtEingerichtet) {
-    inhalt = `<div class="warn">Die Anmeldung ist nicht bereit: HEX-FARM konnte keinen Sitzungsschlüssel anlegen (Datenordner nicht
-       beschreibbar?). Bitte das Log von HEX-FARM ansehen – oder <span class="mono">SESSION_SECRET</span> in der <span class="mono">.env</span>
-       setzen – und HEX-FARM neu starten.</div>`;
+    inhalt = `<div class="warn">${th('Sign-in is not ready: HEX-FARM could not create a session key (data folder not writable?). Please look at the HEX-FARM log – or set {secret} in the {env} – and restart HEX-FARM.', { secret: '<span class="mono">SESSION_SECRET</span>', env: '<span class="mono">.env</span>' })}</div>`;
   } else if (passkeys > 0) {
     inhalt = `
-    <button id="passkey-anmelden" class="gold gross" type="button" data-weiter="${esc(weiter)}">Mit Passkey anmelden (Touch ID)</button>
+    <button id="passkey-anmelden" class="gold gross" type="button" data-weiter="${esc(weiter)}">${tx('Sign in with a passkey (Touch ID)')}</button>
     <p id="passkey-meldung" class="klein" role="status" aria-live="polite"></p>
     <details class="notfall-box"${fehler ? ' open' : ''}>
-      <summary>Kein Passkey auf diesem Gerät? Notfall-Anmeldung</summary>
-      <p class="klein">Auf dem HEX-FARM-Rechner ausführen: ${CODE_BEFEHL}.
-      Der Code gilt 15 Minuten und nur einmal. Danach legst du auf diesem Gerät einen neuen Passkey an.</p>
+      <summary>${tx('No passkey on this device? Emergency sign-in')}</summary>
+      <p class="klein">${th('Run on the HEX-FARM computer: {befehl}.', { befehl: CODE_BEFEHL() })}
+      ${tx('The code is valid for 15 minutes and only once. Then you create a new passkey on this device.')}</p>
       ${formular('notfall')}
     </details>`;
   } else if (mitPasswort) {
     inhalt = `
-    <div class="info">Noch kein Passkey angelegt. Melde dich <b>einmal</b> mit dem Passwort an und lege dann sofort
-      einen Passkey (Touch ID) an. Danach ist die Anmeldung mit Passwort aus.</div>
+    <div class="info">${th('No passkey created yet. Sign in {b}once{b_end} with the password and then create a passkey (Touch ID) right away. After that, signing in with the password is off.', { b: '<b>', b_end: '</b>' })}</div>
     ${formular('passwort')}`;
   } else {
     inhalt = `
-    <div class="info">Willkommen! Noch kein Passkey angelegt. Gib den <b>Einrichtungscode</b> ein und lege dann sofort einen
-      Passkey (Touch ID) an. Den Code erzeugst du auf dem HEX-FARM-Rechner mit ${CODE_BEFEHL}; er gilt 60 Minuten und nur einmal.</div>
+    <div class="info">${th('Welcome! No passkey created yet. Enter the {b}setup code{b_end} and then create a passkey (Touch ID) right away. You create the code on the HEX-FARM computer with {befehl}; it is valid for 60 minutes and only once.', { b: '<b>', b_end: '</b>', befehl: CODE_BEFEHL() })}</div>
     ${formular('einrichtung')}`;
   }
 
   return `<!doctype html>
-<html lang="de"><head>
+<html lang="${aktuell()}"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
@@ -75,7 +78,7 @@ function seiteLogin({
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
-<title>HEX-FARM · Anmelden</title>
+<title>HEX-FARM · ${tx('Sign in')}</title>
 <script src="/static/thema.js?v=${STAND}"></script>
 <style>${CSS}
   .login { max-width:432px; margin:0 auto; padding:max(9vh, 24px) 16px 32px; }
@@ -102,16 +105,15 @@ function seiteLogin({
   <section class="login-karte" aria-labelledby="login-titel">
     <div class="login-kopf">${LOGO}<span class="login-wort">HEX-FARM</span></div>
     <div class="login-inhalt">
-    <h1 id="login-titel">Anmelden</h1>
-    ${loginAus ? '<div class="info">LOGIN_AUS=1 (Entwicklung): Die Anmeldung ist abgeschaltet.</div>' : ''}
+    <h1 id="login-titel">${tx('Sign in')}</h1>
+    ${loginAus ? `<div class="info">${tx('LOGIN_OFF=1 (development): sign-in is switched off.')}</div>` : ''}
     ${meldung ? `<div class="meldung">${esc(meldung)}</div>` : ''}
     ${fehler ? `<div class="fehlerbox">${esc(fehler)}</div>` : ''}
-    <div class="warn" id="passkey-unsicher" hidden>Passkeys brauchen eine sichere Verbindung. Öffne HEX-FARM über
-      <a class="mono" href="${esc(origin)}/login">${esc(origin)}</a> (https über Tailscale oder http://localhost am Mac).</div>
+    <div class="warn" id="passkey-unsicher" hidden>${th('Passkeys need a secure connection. Open HEX-FARM via {adresse} (https over Tailscale or http://localhost on the Mac).', { adresse: `<a class="mono" href="${esc(origin)}/login">${esc(origin)}</a>` })}</div>
     ${inhalt}
     </div>
   </section>
-</main>
+</main>${texteSkript()}
 <script src="/static/passkey.js" defer></script>
 </body></html>`;
 }
@@ -136,7 +138,7 @@ function anmeldeRouten(app, ctx) {
     const ip = req.ip;
     if (!auth.eingerichtet(config)) return res.redirect('/login');
     if (auth.gebremstGeheim(ip)) {
-      return res.status(429).send(seite(req, { fehler: 'Zu viele Fehlversuche. Bitte 10 Minuten warten.' }));
+      return res.status(429).send(seite(req, { fehler: t('Too many failed attempts. Please wait 10 minutes.') }));
     }
     const mitPasswort = auth.mitPasswort(config);
     // ohne LOGIN_HASH gibt es kein Passwort – ein mitgeschicktes zählt nicht
@@ -145,26 +147,26 @@ function anmeldeRouten(app, ctx) {
     if (passkey.anzahl(db) > 0) {
       // Passwort-Anmeldung ist aus – nur mit gültigem Notfall-Code (mit LOGIN_HASH: Code und Passwort müssen stimmen)
       if (!code) {
-        return res.status(403).send(seite(req, { fehler: 'Seit es einen Passkey gibt, geht die Anmeldung nur mit Passkey – oder mit einem Notfall-Code.' }));
+        return res.status(403).send(seite(req, { fehler: t('Since there is a passkey, signing in only works with a passkey – or with an emergency code.') }));
       }
       const codeOk = passkey.notfallCodeGueltig(db, code);
       if ((mitPasswort && !passwortOk) || !codeOk || !passkey.notfallCodeEinloesen(db, code)) {
         auth.fehlversuchGeheim(ip);
         return res.status(401).send(seite(req, { fehler: mitPasswort
-          ? 'Notfall-Code oder Passwort falsch (oder der Code ist abgelaufen/benutzt).'
-          : 'Notfall-Code falsch, abgelaufen oder schon benutzt.' }));
+          ? t('Emergency code or password wrong (or the code has expired/been used).')
+          : t('Emergency code wrong, expired or already used.') }));
       }
-      ctx.log.warn(`[zugang] Notfall-Anmeldung von ${ip} – jetzt einen neuen Passkey anlegen.`);
+      ctx.log.warn(`[access] Emergency sign-in from ${ip} – create a new passkey now.`);
     } else if (mitPasswort) {
       if (!passwortOk) {
         auth.fehlversuchGeheim(ip);
-        return res.status(401).send(seite(req, { fehler: 'Passwort falsch.' }));
+        return res.status(401).send(seite(req, { fehler: t('Password wrong.') }));
       }
     } else if (!passkey.zugangsCodeGueltig(db, code, 'einrichtung') || !passkey.zugangsCodeEinloesen(db, code, 'einrichtung')) {
       auth.fehlversuchGeheim(ip);
-      return res.status(401).send(seite(req, { fehler: 'Einrichtungscode falsch, abgelaufen oder schon benutzt. Einen neuen gibt es auf dem HEX-FARM-Rechner mit: hex-farm zugang' }));
+      return res.status(401).send(seite(req, { fehler: t('Setup code wrong, expired or already used. You get a new one on the HEX-FARM computer with: {befehl}', { befehl: auth.ZUGANG_BEFEHL }) }));
     } else {
-      ctx.log.log(`[zugang] Einrichtungscode eingelöst von ${ip} – jetzt den ersten Passkey anlegen.`);
+      ctx.log.log(`[access] Setup code redeemed from ${ip} – now create the first passkey.`);
     }
     // neuer Zufallswert: nur diese Einrichtungs-/Notfall-Sitzung gilt, bis damit ein Passkey angelegt ist
     auth.sitzungSetzen(res, config, { art: passkey.anzahl(db) > 0 ? 'notfall' : 'einrichtung', nonce: auth.zugangSitzungNeu(db) });

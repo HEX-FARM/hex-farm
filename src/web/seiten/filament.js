@@ -17,6 +17,11 @@ const { seitenKopf, kopfLink, abschnitt, kpiKachel, leer } = require('../muster'
 const { leiste } = require('../abzeichen');
 const { symbol, modellSymbol } = require('../symbole');
 const { modellText } = require('../kachel');
+const { t, txn, tx, th, tn } = require('../../sprache');
+
+const gross = (s) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
+// Der Drucker meldet selbst „Rolle leer" (Text aus der Meldungstabelle, deutsch oder englisch)
+const ROLLE_LEER = /rolle leer|spool (is )?empty|filament run ?out/i;
 
 const STIL = `<style>
   /* rund statt eckig: ein schwarzes Quadrat sah im Dark Mode wie eine leere Checkbox aus */
@@ -98,7 +103,7 @@ function warnungenHtml(warnungen) {
   const rollen = warnungen.filter((w) => w.art === 'spule');
   const andere = warnungen.filter((w) => w.art !== 'spule');
   if (rollen.length <= 2) return warnungen.map(box).join('');
-  return `${andere.map(box).join('')}<div class="warn"><b>${esc(rollen.length)} Rollen fast leer</b> – neue Rollen bereitlegen:
+  return `${andere.map(box).join('')}<div class="warn"><b>${tx('{n} spools almost empty', { n: rollen.length })}</b> – ${tx('get new spools ready:')}
     <ul class="klein" style="margin:6px 0 0; padding-left:18px;">${rollen.map((w) => `<li>${esc(w.text)}</li>`).join('')}</ul></div>`;
 }
 
@@ -112,27 +117,29 @@ const spuleText = (s) => [s.material, s.marke, s.farbe].filter(Boolean).join(' '
 function wechselFrage(e, s, neu, laeuft = false) {
   const name = e.drucker.name;
   const z = e.zustand || {};
-  const rolleLeer = /rolle leer/i.test(String(z.hinweis || ''));
+  const rolleLeer = ROLLE_LEER.test(String(z.hinweis || ''));
   const druckt = ['druckt', 'vorbereiten'].includes(z.status) && !rolleLeer;
-  const vorweg = druckt ? `${name} druckt gerade${Number.isFinite(z.prozent) ? ` (${Math.round(z.prozent)} %)` : ''} und meldet keine leere Rolle. ` : '';
+  const vorweg = druckt ? `${t('{name} is printing right now{prozent} and reports no empty spool.', { name, prozent: Number.isFinite(z.prozent) ? ` (${Math.round(z.prozent)} %)` : '' })} ` : '';
   const voll = neu.rest_g >= neu.netto_g;
   // leerer Platz: Sorte immer nennen
   const andereSorte = !s || neu.marke !== s.marke || neu.farbe !== s.farbe || neu.netto_g !== s.netto_g;
   const angaben = [
     andereSorte ? `${spuleText(neu)}, ${gramm(neu.netto_g)}` : '',
-    voll ? '' : `angebrochen, laut Buchung ${gramm(Math.max(0, neu.rest_g))}`,
+    voll ? '' : t('opened, {rest} according to bookings', { rest: gramm(Math.max(0, neu.rest_g)) }),
   ].filter(Boolean).join(' – ');
-  const rein = `${voll ? 'volle ' : ''}Rolle #${neu.id}${angaben ? ` (${angaben})` : ''}`;
-  if (!s) return `${vorweg}${rein.charAt(0).toUpperCase()}${rein.slice(1)} aus dem Lager in ${name} einsetzen?`;
+  const rein = `${voll ? t('full spool #{id}', { id: neu.id }) : t('spool #{id}', { id: neu.id })}${angaben ? ` (${angaben})` : ''}`;
+  if (!s) return `${vorweg}${gross(t('Put {rolle} from storage into {name}?', { rolle: rein, name }))}`;
   const rest = Math.max(0, s.rest_g);
   const anteil = s.netto_g > 0 ? rest / s.netto_g : 0;
   if (anteil > 0.2) {
     const wieviel = `${gramm(rest)} (${Math.round(anteil * 100)} %)`;
-    if (rolleLeer) return `${name} meldet „Rolle leer“ – laut Buchung hätte Rolle #${s.id} noch ${wieviel}. Als leer buchen und ${rein} einsetzen?`;
-    return `${vorweg}Achtung: Rolle #${s.id} in ${name} hat laut Buchung noch ${wieviel}. Falscher Drucker?`
-      + `${s.tara_g != null && !laeuft ? ' Sonst erst wiegen.' : ''} Trotzdem als leer buchen und ${rein} einsetzen?`;
+    if (rolleLeer) {
+      return t('{name} reports “spool empty” – according to bookings spool #{id} would still have {wieviel}. Book it as empty and put in {rolle}?', { name, id: s.id, wieviel, rolle: rein });
+    }
+    return `${vorweg}${t('Attention: spool #{id} in {name} still has {wieviel} according to bookings. Wrong printer?', { id: s.id, name, wieviel })}`
+      + `${s.tara_g != null && !laeuft ? ` ${t('Otherwise weigh it first.')}` : ''} ${t('Book it as empty anyway and put in {rolle}?', { rolle: rein })}`;
   }
-  return `${vorweg}Rolle #${s.id} in ${name} (laut Buchung noch ${gramm(rest)}) als leer buchen und ${rein} einsetzen?`;
+  return `${vorweg}${gross(t('Book spool #{id} in {name} ({rest} left according to bookings) as empty and put in {rolle}?', { id: s.id, name, rest: gramm(rest), rolle: rein }))}`;
 }
 
 // Volle, unberührte Lager-Rollen gleicher Sorte → eine Zeile (71 gleiche Zeilen machten
@@ -168,10 +175,10 @@ function idBereiche(ids) {
   return teile.join(', ');
 }
 
-const sorteText = (t) => `${[t.material, t.marke].filter(Boolean).join(' ')} ${gramm(t.netto_g)}`;
+const sorteText = (tl) => `${[tl.material, tl.marke].filter(Boolean).join(' ')} ${gramm(tl.netto_g)}`;
 // „5.000 g netto · Tara 1.150 g" in ganzen Gramm – in kg (1,15 kg) sähen Gruppen gleich aus,
 // deren Tara sich um ein paar Gramm unterscheidet
-const nettoTara = (s) => `${zahl(s.netto_g)} g netto${s.tara_g != null ? ` · Tara ${zahl(s.tara_g)} g` : ''}`;
+const nettoTara = (s) => `${t('{g} g net', { g: zahl(s.netto_g) })}${s.tara_g != null ? ` · ${t('tare {g} g', { g: zahl(s.tara_g) })}` : ''}`;
 
 function seiteFilament(ctx, { meldung = '', fehler = '' } = {}) {
   const db = ctx.db;
@@ -185,26 +192,26 @@ function seiteFilament(ctx, { meldung = '', fehler = '' } = {}) {
   const aufPlatz = new Map(aktive.filter((s) => s.drucker_id).map((s) => [`${s.drucker_id}|${s.slot}`, s]));
 
   const { lieferzeit, puffer, grenze } = spulen.nachbestellTage(db);
-  const kgText = (g) => (g == null ? '–' : `${(g / 1000).toFixed(1).replace('.', ',')} kg`);
+  const kgText = (g) => (g == null ? '–' : `${zahl(g / 1000, 1)} kg`);
   const materialZeilen = summen.filter((m) => m.spulen || m.mindest_kg || m.bestellt_g);
   // Reichweite: der Bestand; mit offener Bestellung darunter „mit Bestellung …"
-  const reichweiteZelle = (m) => (m.reichweite_tage == null ? '–' : `<b>${esc(Math.floor(m.reichweite_tage))} Tage</b>${m.bestellt_g
-    ? `<br><span class="klein">mit Bestellung ${esc(Math.floor(m.reichweite_mit_tage))} Tage</span>` : ''}`);
-  const materialHtml = materialZeilen.length ? `<div class="breit material-liste"><table class="tabelle karten-handy"><thead><tr><th>Material</th><th>Rest gesamt</th><th>Rollen im Drucker</th>
-      <th>Rollen im Lager</th><th>Verbrauch/Tag</th><th>Reichweite</th><th>Bestellt</th><th>Mindestmenge</th></tr></thead><tbody>
+  const reichweiteZelle = (m) => (m.reichweite_tage == null ? '–' : `<b>${tx('{n} days', { n: Math.floor(m.reichweite_tage) })}</b>${m.bestellt_g
+    ? `<br><span class="klein">${tx('with order {n} days', { n: Math.floor(m.reichweite_mit_tage) })}</span>` : ''}`);
+  const materialHtml = materialZeilen.length ? `<div class="breit material-liste"><table class="tabelle karten-handy"><thead><tr><th>${tx('Material')}</th><th>${tx('Total left')}</th><th>${tx('Spools in a printer')}</th>
+      <th>${tx('Spools in storage')}</th><th>${tx('Use/day')}</th><th>${tx('Lasts')}</th><th>${tx('Ordered')}</th><th>${tx('Minimum amount')}</th></tr></thead><tbody>
     ${materialZeilen.map((m) => `<tr><td><span class="punkt ${esc(m.ampel)}"></span> <b>${esc(m.code)}</b></td>
-      <td data-label="Rest gesamt">${esc(gramm(m.rest_g))}</td><td data-label="Rollen im Drucker">${esc(m.im_drucker)}</td>
-      <td data-label="Rollen im Lager">${esc(m.im_lager)}</td>
-      <td data-label="Verbrauch/Tag">${esc(kgText(m.verbrauch_tag_g))}</td>
-      <td data-label="Reichweite">${reichweiteZelle(m)}</td>
-      <td data-label="Bestellt"${m.bestellt_g ? '' : ' class="leer-zelle"'}>${m.bestellt_g
-    ? `${esc(kgText(m.bestellt_g))}<br><span class="klein">kommt ca. ${esc(datumJahr(m.lieferung))}</span>` : '–'}</td>
-      <td data-label="Mindestmenge"${m.mindest_kg ? '' : ' class="leer-zelle"'}>${m.mindest_kg ? `${esc(m.mindest_kg)} kg` : '–'}</td></tr>`).join('')}
+      <td data-label="${esc(t('Total left'))}">${esc(gramm(m.rest_g))}</td><td data-label="${esc(t('Spools in a printer'))}">${esc(m.im_drucker)}</td>
+      <td data-label="${esc(t('Spools in storage'))}">${esc(m.im_lager)}</td>
+      <td data-label="${esc(t('Use/day'))}">${esc(kgText(m.verbrauch_tag_g))}</td>
+      <td data-label="${esc(t('Lasts'))}">${reichweiteZelle(m)}</td>
+      <td data-label="${esc(t('Ordered'))}"${m.bestellt_g ? '' : ' class="leer-zelle"'}>${m.bestellt_g
+    ? `${esc(kgText(m.bestellt_g))}<br><span class="klein">${tx('arrives about {datum}', { datum: datumJahr(m.lieferung) })}</span>` : '–'}</td>
+      <td data-label="${esc(t('Minimum amount'))}"${m.mindest_kg ? '' : ' class="leer-zelle"'}>${m.mindest_kg ? `${esc(m.mindest_kg)} kg` : '–'}</td></tr>`).join('')}
   </tbody></table></div>
-  <p class="klein">Verbrauch/Tag = Schnitt der letzten 14 Tage aus dem Protokoll (Katalog-Gramm je Druck).
-  Rot, wenn Bestand und offene Bestellungen nicht für Lieferzeit ${esc(lieferzeit)} + Puffer ${esc(puffer)} Tage reichen (einstellbar unter <a href="/einstellungen#betrieb">Einstellungen › Betrieb</a>).</p>`
+  <p class="klein">${tx('Use/day = average of the last 14 days from the log (catalog grams per print).')}
+  ${th('Red if stock and open orders do not last for delivery time {liefer} + buffer {puffer} days (adjustable under {link}).', { liefer: esc(lieferzeit), puffer: esc(puffer), link: `<a href="/einstellungen#betrieb">${tx('Settings › Operation')}</a>` })}</p>`
     // leer nur ohne aktive Rolle und ohne Mindestmenge (materialSummen zählt jede aktive Rolle)
-    : leer({ symbol: 'filament', text: 'Keine Rolle im Bestand – neue Rollen kommen über den Wareneingang dazu.' });
+    : leer({ symbol: 'filament', text: t('No spool in stock – new spools come in through goods in.') });
 
   const imLager = aktive.filter((x) => !x.drucker_id).length;
   // Rolle am Platz wie auf der Drucker-Karte: Farbe aus der Datenbank (sonst wie der Drucker sie meldet),
@@ -218,11 +225,11 @@ function seiteFilament(ctx, { meldung = '', fehler = '' } = {}) {
     const material = (s && s.material) || sl.material || '';
     if (!s) {
       return `<div class="rolle-zeile">${farbPunkt(null, { farbe: null })}<span class="rz-name">${platz}`
-        + `${material ? `<b>${esc(material)}</b> · ` : ''}keine Rolle zugeordnet</span></div>`;
+        + `${material ? `<b>${esc(material)}</b> · ` : ''}${tx('no spool assigned')}</span></div>`;
     }
     const p = s.prozent == null ? 0 : Math.max(0, Math.min(100, s.prozent));
     const zusatz = [s.marke, s.farbe].filter(Boolean).join(' · ');
-    return `<div class="rolle-zeile">${farbPunkt(s, sl)}<span class="rz-name">${platz}<b>${esc(material || 'Rolle')}</b>`
+    return `<div class="rolle-zeile">${farbPunkt(s, sl)}<span class="rz-name">${platz}<b>${esc(material || t('Spool'))}</b>`
       + `${zusatz ? ` ${esc(zusatz)}` : ''} <span class="rz-id">#${esc(s.id)}</span></span>`
       + `<span class="rz-rest"><b>${esc(gewichtKurz(s.rest_g))}</b> · ${p} %</span>`
       + `<span class="rz-balken"><i style="width:${p}%"></i></span></div>`;
@@ -239,19 +246,19 @@ function seiteFilament(ctx, { meldung = '', fehler = '' } = {}) {
     const s = aufPlatz.get(`${d.id}|${sl.slot}`);
     // dieselbe Rolle, die wechseln() nehmen wird; gold, wenn der Wechsel fällig ist (Schwelle wie warnungen())
     const neu = spulen.naechsteLagerRolle(db, s || {}); // leerer Platz: Standardmaterial (Einstellungen › Betrieb)
-    const faellig = !s || /rolle leer/i.test(String(e.zustand.hinweis || '')) || s.rest_g < Math.max(spulen.KLEIN_G, (s.netto_g || 0) * 0.05);
+    const faellig = !s || ROLLE_LEER.test(String(e.zustand.hinweis || '')) || s.rest_g < Math.max(spulen.KLEIN_G, (s.netto_g || 0) * 0.05);
     return `${rollenZeile(s, sl)}
         <form method="post" action="/filament/drucker/${encodeURIComponent(d.id)}/wechseln" class="wechsel"
           data-bestaetigen="${esc(neu ? wechselFrage(e, s, neu, laeuft) : '')}">
           <input type="hidden" name="slot" value="${esc(sl.slot)}">
           <input type="hidden" name="alt_id" value="${s ? esc(s.id) : ''}">
-          <button class="klein ${faellig ? 'gold' : 'aus'}" type="submit"${neu ? '' : ' disabled title="keine Rolle im Lager"'}>${s ? 'Rolle leer → neue einsetzen' : 'Rolle aus dem Lager einsetzen'}</button>
+          <button class="klein ${faellig ? 'gold' : 'aus'}" type="submit"${neu ? '' : ` disabled title="${esc(t('no spool in storage'))}"`}>${esc(s ? t('Spool empty → put in a new one') : t('Put in a spool from storage'))}</button>
         </form>`;
   }).join('')}
     </article>`;
   };
   const druckerHtml = druckerListe.length ? `<div class="rollen-raster">${druckerListe.map(druckerKarte).join('')}</div>`
-    : leer({ symbol: 'drucker', text: 'Noch keine Drucker angelegt.', aktion: { href: '/einstellungen#drucker', text: 'Drucker anlegen' } });
+    : leer({ symbol: 'drucker', text: t('No printers added yet.'), aktion: { href: '/einstellungen#drucker', text: t('Add printers') } });
 
   // Aus dem Lager einsetzen (Gruppenzeile und einzelne Lager-Rolle): nur auf einen FREIEN Platz
   // (aus_lager=1, der Server prüft nach). Sonst ginge die leere Rolle des Platzes still als aktiv ins
@@ -260,7 +267,7 @@ function seiteFilament(ctx, { meldung = '', fehler = '' } = {}) {
   const freiePlaetze = druckerListe.some((e) => slotsVon(e).some((slot) => frei(e.drucker.id, slot)));
   const einsetzenForm = (spuleId, knopf) => `<form method="post" action="/filament/spule/${encodeURIComponent(spuleId)}/zuordnen">
           <input type="hidden" name="aus_lager" value="1">
-          <select name="platz" aria-label="Freier Drucker und Slot"><option value="">freier Drucker …</option>${platzOptionen(druckerListe, '', frei)}</select>
+          <select name="platz" aria-label="${esc(t('Idle printer and slot'))}"><option value="">${tx('idle printer …')}</option>${platzOptionen(druckerListe, '', frei)}</select>
           <button class="klein haupt" type="submit">${esc(knopf)}</button></form>`;
 
   // Einzelne Rolle: eingesetzte dürfen weiter zwischen Druckern umstecken, Lager-Rollen nur auf freie Plätze.
@@ -271,21 +278,21 @@ function seiteFilament(ctx, { meldung = '', fehler = '' } = {}) {
     return `<tr class="${s.rest_g < spulen.KLEIN_G ? 'pruefen' : ''}">
       <td>${farbFeld(s.farbe_hex)}<b>#${esc(s.id)}</b> ${esc(spuleText(s))}
         <div class="klein">${esc(nettoTara(s))}${s.rfid ? ' · RFID' : ''}</div></td>
-      <td data-label="Rest"><b>${esc(gramm(Math.max(0, s.rest_g)))}</b><div><span class="balken"><i style="width:${prozent}%"></i></span> <span class="klein">${esc(s.prozent ?? '–')} %</span></div></td>
-      <td class="l" data-label="Drucker / Slot">${s.drucker_id ? `${esc(druckerName.get(s.drucker_id) || s.drucker_id)} · ${esc(s.slot)}` : '<span class="klein">im Lager</span>'}</td>
-      <td class="l klein" data-label="Eingang">${esc(datum(s.eingang))}</td>
+      <td data-label="${esc(t('Left'))}"><b>${esc(gramm(Math.max(0, s.rest_g)))}</b><div><span class="balken"><i style="width:${prozent}%"></i></span> <span class="klein">${esc(s.prozent ?? '–')} %</span></div></td>
+      <td class="l" data-label="${esc(t('Printer / slot'))}">${s.drucker_id ? `${esc(druckerName.get(s.drucker_id) || s.drucker_id)} · ${esc(s.slot)}` : `<span class="klein">${tx('in storage')}</span>`}</td>
+      <td class="l klein" data-label="${esc(t('Received'))}">${esc(datum(s.eingang))}</td>
       <td class="aktionen-zelle"><div class="aktionen">
         ${s.drucker_id ? `<form method="post" action="/filament/spule/${encodeURIComponent(s.id)}/zuordnen">
-          <select name="platz" aria-label="Drucker und Slot">${platzOptionen(druckerListe, platz)}</select>
-          <button class="klein zweit" type="submit">zuordnen</button></form>`
-    : (freiePlaetze ? einsetzenForm(s.id, 'einsetzen') : '<span class="klein">kein freier Drucker</span>')}
+          <select name="platz" aria-label="${esc(t('Printer and slot'))}">${platzOptionen(druckerListe, platz)}</select>
+          <button class="klein zweit" type="submit">${tx('assign')}</button></form>`
+    : (freiePlaetze ? einsetzenForm(s.id, t('put in')) : `<span class="klein">${tx('no idle printer')}</span>`)}
         ${s.drucker_id ? `<form method="post" action="/filament/spule/${encodeURIComponent(s.id)}/freigeben">
-          <button class="klein zweit" type="submit">raus</button></form>` : ''}
+          <button class="klein zweit" type="submit">${tx('take out')}</button></form>` : ''}
         ${s.tara_g != null ? `<form method="post" action="/filament/spule/${encodeURIComponent(s.id)}/wiegen">
-          <input class="brutto" name="brutto" type="number" min="0" step="1" placeholder="brutto g" aria-label="Bruttogewicht" required>
-          <button class="klein zweit" type="submit">wiegen</button></form>` : ''}
-        <form method="post" action="/filament/spule/${encodeURIComponent(s.id)}/leer" data-bestaetigen="Spule #${esc(s.id)} als leer markieren?">
-          <button class="klein aus" type="submit">leer</button></form>
+          <input class="brutto" name="brutto" type="number" min="0" step="1" placeholder="${esc(t('gross g'))}" aria-label="${esc(t('Gross weight'))}" required>
+          <button class="klein zweit" type="submit">${tx('weigh')}</button></form>` : ''}
+        <form method="post" action="/filament/spule/${encodeURIComponent(s.id)}/leer" data-bestaetigen="${esc(t('Mark spool #{id} as empty?', { id: s.id }))}">
+          <button class="klein aus" type="submit">${tx('empty')}</button></form>
       </div></td></tr>`;
   };
 
@@ -295,13 +302,13 @@ function seiteFilament(ctx, { meldung = '', fehler = '' } = {}) {
     const eingaenge = [...new Set(g.map((s) => datum(s.eingang)))];
     return `<tr class="gruppe">
       <td>${farbFeld(erste.farbe_hex)}<b>${esc(g.length)}×</b> ${esc(spuleText(erste))}
-        <div class="klein">je ${esc(nettoTara(erste))} · ${esc(idBereiche(g.map((s) => s.id)))}</div></td>
-      <td data-label="Rest"><b>${esc(gramm(g.reduce((n, s) => n + s.rest_g, 0)))}</b><div class="klein">alle voll</div></td>
-      <td class="l" data-label="Drucker / Slot"><span class="klein">im Lager</span></td>
-      <td class="l klein" data-label="Eingang">${esc(eingaenge.length > 1 ? `${eingaenge[0]}–${eingaenge[eingaenge.length - 1]}` : eingaenge[0])}</td>
+        <div class="klein">${tx('each {angaben}', { angaben: nettoTara(erste) })} · ${esc(idBereiche(g.map((s) => s.id)))}</div></td>
+      <td data-label="${esc(t('Left'))}"><b>${esc(gramm(g.reduce((n, s) => n + s.rest_g, 0)))}</b><div class="klein">${tx('all full')}</div></td>
+      <td class="l" data-label="${esc(t('Printer / slot'))}"><span class="klein">${tx('in storage')}</span></td>
+      <td class="l klein" data-label="${esc(t('Received'))}">${esc(eingaenge.length > 1 ? `${eingaenge[0]}–${eingaenge[eingaenge.length - 1]}` : eingaenge[0])}</td>
       <td class="aktionen-zelle"><div class="aktionen">
-        ${freiePlaetze ? einsetzenForm(erste.id, `#${erste.id} einsetzen`)
-    : '<span class="klein">Alle Drucker haben eine Rolle – zum Wechseln „Rolle leer → neue einsetzen" an der Druckerkarte tippen.</span>'}
+        ${freiePlaetze ? einsetzenForm(erste.id, t('put in #{id}', { id: erste.id }))
+    : `<span class="klein">${tx('All printers have a spool – to change one, tap “Spool empty → put in a new one” on the printer card.')}</span>`}
       </div></td></tr>`;
   };
 
@@ -312,49 +319,50 @@ function seiteFilament(ctx, { meldung = '', fehler = '' } = {}) {
     return g[0].id === s.id ? gruppenZeile(g) : '';
   }).join('');
   const gruppiert = aktive.filter((s) => gruppen.has(s.id));
-  const kopf = `<thead><tr><th>Spule</th><th>Rest</th><th class="l">Drucker / Slot</th><th class="l">Eingang</th><th></th></tr></thead>`;
-  const einzelnHtml = gruppiert.length ? `<details class="einzeln"><summary class="klein">Volle Lager-Rollen einzeln anzeigen (${esc(gruppiert.length)})</summary>
+  const kopf = `<thead><tr><th>${tx('Reel')}</th><th>${tx('Left')}</th><th class="l">${tx('Printer / slot')}</th><th class="l">${tx('Received')}</th><th></th></tr></thead>`;
+  const einzelnHtml = gruppiert.length ? `<details class="einzeln"><summary class="klein">${tx('Show full spools in storage one by one ({n})', { n: gruppiert.length })}</summary>
     <div class="breit"><table class="tabelle karten-handy">${kopf}<tbody>${gruppiert.map(spuleZeile).join('')}</tbody></table></div></details>` : '';
 
   // Leergewicht einmal je Sorte statt „Tara fehlt" in jeder Zeile. Ohne leere Spule geht auch
   // eine volle Rolle ausgepackt: Tara = brutto − netto (der Server rechnet und prüft 50–3.000 g)
   const ohneTara = spulen.taraFehlt(db);
-  const ohneTaraAnzahl = ohneTara.reduce((n, t) => n + t.anzahl, 0);
-  const taraFelder = `<input name="tara_g" type="number" min="${spulen.TARA_MIN_G}" max="${spulen.TARA_MAX_G}" step="1" placeholder="Leerspule g" aria-label="Leere Spule in Gramm">
-    <span class="klein">oder</span>
-    <input name="voll_brutto_g" type="number" min="1" step="1" placeholder="volle Rolle g" aria-label="Volle Rolle ausgepackt in Gramm">`;
-  const sorteOption = (t) => `<option value="${esc(JSON.stringify([t.material, t.marke, t.netto_g]))}">${esc(sorteText(t))} (${esc(t.anzahl)} Rolle${t.anzahl === 1 ? '' : 'n'})</option>`;
+  const ohneTaraAnzahl = ohneTara.reduce((n, tl) => n + tl.anzahl, 0);
+  const taraFelder = `<input name="tara_g" type="number" min="${spulen.TARA_MIN_G}" max="${spulen.TARA_MAX_G}" step="1" placeholder="${esc(t('empty spool g'))}" aria-label="${esc(t('Empty spool in grams'))}">
+    <span class="klein">${tx('or')}</span>
+    <input name="voll_brutto_g" type="number" min="1" step="1" placeholder="${esc(t('full spool g'))}" aria-label="${esc(t('Full spool unpacked in grams'))}">`;
+  const sorteOption = (tl) => `<option value="${esc(JSON.stringify([tl.material, tl.marke, tl.netto_g]))}">${esc(sorteText(tl))} (${txn(tl.anzahl, '{n} spool', '{n} spools')})</option>`;
   const taraHtml = ohneTara.length ? `<form method="post" action="/filament/tara" class="tara"
-      data-bestaetigen="Leergewicht für alle Rollen dieser Sorte ohne Tara eintragen?">
-    <span class="klein">Leergewicht (Tara) fehlt bei <b>${esc(ohneTaraAnzahl)}</b> Rolle${ohneTaraAnzahl === 1 ? '' : 'n'} – ohne Tara kein Nachwiegen.
-      Eine leere Spule wiegen – oder eine volle Rolle ausgepackt (ohne Karton und Beutel), dann gilt Tara = brutto − netto:</span>
-    <select name="sorte" aria-label="Rollen-Sorte">${ohneTara.map(sorteOption).join('')}</select>
+      data-bestaetigen="${esc(t('Enter the empty weight for all spools of this kind without tare?'))}">
+    <span class="klein">${ohneTaraAnzahl === 1 ? th('Empty weight (tare) is missing for {n} spool – without tare no re-weighing.', { n: `<b>${esc(ohneTaraAnzahl)}</b>` })
+      : th('Empty weight (tare) is missing for {n} spools – without tare no re-weighing.', { n: `<b>${esc(ohneTaraAnzahl)}</b>` })}
+      ${tx('Weigh an empty spool – or a full spool unpacked (without box and bag), then tare = gross − net:')}</span>
+    <select name="sorte" aria-label="${esc(t('Kind of spool'))}">${ohneTara.map(sorteOption).join('')}</select>
     ${taraFelder}
-    <button class="klein haupt" type="submit">für alle eintragen</button>
+    <button class="klein haupt" type="submit">${tx('enter for all')}</button>
   </form>` : '';
   // Tippfehler korrigieren / mit der ersten leeren Spule verfeinern (überschreibt die Tara der Sorte)
   const mitTara = spulen.sortenMitTara(db);
-  const taraSpanne = (t) => (t.tara_min === t.tara_max ? `${zahl(t.tara_min)} g` : `${zahl(t.tara_min)}–${zahl(t.tara_max)} g`);
-  const taraAendernHtml = mitTara.length ? `<details class="einzeln"><summary class="klein">Leergewicht ändern (${esc(mitTara.map((t) => `${sorteText(t)}: ${taraSpanne(t)}`).join(' · '))})</summary>
+  const taraSpanne = (tl) => (tl.tara_min === tl.tara_max ? `${zahl(tl.tara_min)} g` : `${zahl(tl.tara_min)}–${zahl(tl.tara_max)} g`);
+  const taraAendernHtml = mitTara.length ? `<details class="einzeln"><summary class="klein">${tx('Change empty weight ({liste})', { liste: mitTara.map((tl) => `${sorteText(tl)}: ${taraSpanne(tl)}`).join(' · ') })}</summary>
     <form method="post" action="/filament/tara" class="tara"
-      data-bestaetigen="Leergewicht für alle aktiven Rollen dieser Sorte ändern? Der Rest ändert sich nicht – schon gewogene Rollen danach neu wiegen.">
+      data-bestaetigen="${esc(t('Change the empty weight for all active spools of this kind? The amount left does not change – weigh spools again that were already weighed.'))}">
       <input type="hidden" name="ueberschreiben" value="1">
-      <select name="sorte" aria-label="Rollen-Sorte">${mitTara.map(sorteOption).join('')}</select>
+      <select name="sorte" aria-label="${esc(t('Kind of spool'))}">${mitTara.map(sorteOption).join('')}</select>
       ${taraFelder}
-      <button class="klein haupt" type="submit">für alle ändern</button>
+      <button class="klein haupt" type="submit">${tx('change for all')}</button>
     </form></details>` : '';
   // Wareneingang: Tara der Standard-Sorte vorschlagen, wenn alle aktiven Rollen dieser Sorte dieselbe
   // haben – sonst entstünde wegen ein paar Gramm eine zweite, gleich aussehende Gruppe. Der Vorschlag
   // gilt nur für diese Sorte: Hinweis am Feld, und der Server lehnt ihn für eine andere ab (tara_vorschlag)
   const standardSorte = vorgaben.sorte(db); // Vorgaben im Wareneingang (Einstellungen › Betrieb)
-  const gleicheSorte = (t) => t.material === standardSorte.material && (t.marke || '') === standardSorte.marke && t.netto_g === standardSorte.netto_g;
+  const gleicheSorte = (tl) => tl.material === standardSorte.material && (tl.marke || '') === standardSorte.marke && tl.netto_g === standardSorte.netto_g;
   const stdTara = mitTara.find(gleicheSorte);
   const taraVorschlag = stdTara && stdTara.tara_min === stdTara.tara_max && !ohneTara.some(gleicheSorte) ? stdTara.tara_min : null;
 
   const spulenHtml = aktive.length ? `${taraHtml}<div class="breit"><table class="tabelle karten-handy">${kopf}<tbody>
     ${zeilen}
   </tbody></table></div>${einzelnHtml}${taraAendernHtml}`
-    : leer({ symbol: 'filament', text: 'Noch keine Spulen erfasst.' });
+    : leer({ symbol: 'filament', text: t('No spools recorded yet.') });
 
   // Bestellungen: offene zählen zur Reichweite (spulen.summenAus); der Wareneingang bucht sie ab, die älteste zuerst
   const offene = bestellungen.liste(db, { offen: true });
@@ -363,64 +371,61 @@ function seiteFilament(ctx, { meldung = '', fehler = '' } = {}) {
   const bestellZeile = (b) => {
     const ueber = b.erwartet < jetzt;
     return `<li class="bestellung${ueber ? ' ueber' : ''}"><div class="b-text"><b>${esc(b.material)} · ${esc(kgText(b.menge_g))}</b>`
-      + `<span class="klein">bestellt am ${esc(datumJahr(b.bestellt))} · ${ueber ? `sollte am ${esc(datumJahr(b.erwartet))} da sein – überfällig`
-        : `kommt ca. ${esc(datumJahr(b.erwartet))}`}${b.offen_g < b.menge_g ? ` · noch offen ${esc(kgText(b.offen_g))}` : ''}`
+      + `<span class="klein">${tx('ordered on {datum}', { datum: datumJahr(b.bestellt) })} · ${esc(ueber ? t('should have arrived on {datum} – overdue', { datum: datumJahr(b.erwartet) })
+        : t('arrives about {datum}', { datum: datumJahr(b.erwartet) }))}${b.offen_g < b.menge_g ? ` · ${tx('still open {menge}', { menge: kgText(b.offen_g) })}` : ''}`
       + `${b.notiz ? ` · ${esc(b.notiz)}` : ''}</span></div><div class="aktionen">`
-      + `<form method="post" action="/filament/bestellung/${esc(b.id)}/abschliessen" data-bestaetigen="Bestellung abschließen? Was noch offen ist, zählt dann nicht mehr zur Reichweite.">`
-      + `<button class="klein zweit" type="submit" aria-label="${esc(`Bestellung ${b.material} vom ${datumJahr(b.bestellt)} abschließen`)}">Abschließen</button></form>`
-      + `<form method="post" action="/filament/bestellung/${esc(b.id)}/loeschen" data-bestaetigen="Bestellung löschen?">`
-      + `<button class="klein zweit" type="submit" aria-label="${esc(`Bestellung ${b.material} vom ${datumJahr(b.bestellt)} löschen`)}">Löschen</button></form>`
+      + `<form method="post" action="/filament/bestellung/${esc(b.id)}/abschliessen" data-bestaetigen="${esc(t('Close the order? What is still open then no longer counts towards how long it lasts.'))}">`
+      + `<button class="klein zweit" type="submit" aria-label="${esc(t('Close order {material} from {datum}', { material: b.material, datum: datumJahr(b.bestellt) }))}">${tx('Close')}</button></form>`
+      + `<form method="post" action="/filament/bestellung/${esc(b.id)}/loeschen" data-bestaetigen="${esc(t('Delete the order?'))}">`
+      + `<button class="klein zweit" type="submit" aria-label="${esc(t('Delete order {material} from {datum}', { material: b.material, datum: datumJahr(b.bestellt) }))}">${tx('Delete')}</button></form>`
       + '</div></li>';
   };
   const bestellForm = `<form method="post" action="/filament/bestellung" class="anlegen">
-    <label>Material<input name="material" list="materialien" required value="${esc(standardSorte.material)}"></label>
-    <label>Menge (kg)<input name="kg" inputmode="decimal" required placeholder="z. B. 250"></label>
-    <label>Bestellt am<input name="bestellt" type="date" value="${esc(heute)}" max="${esc(heute)}" required></label>
-    <label>Lieferung erwartet<input name="erwartet" type="date"><span class="klein">leer = bestellt + ${esc(lieferzeit)} Tage</span></label>
-    <label>Notiz<input name="notiz" maxlength="200" placeholder="z. B. Händler, Anzahl Rollen"></label>
-    <button class="gold" type="submit">Bestellung eintragen</button>
+    <label>${tx('Material')}<input name="material" list="materialien" required value="${esc(standardSorte.material)}"></label>
+    <label>${tx('Amount (kg)')}<input name="kg" inputmode="decimal" required placeholder="${esc(t('e.g. 250'))}"></label>
+    <label>${tx('Ordered on')}<input name="bestellt" type="date" value="${esc(heute)}" max="${esc(heute)}" required></label>
+    <label>${tx('Delivery expected')}<input name="erwartet" type="date"><span class="klein">${tx('empty = ordered + {n} days', { n: lieferzeit })}</span></label>
+    <label>${tx('Note')}<input name="notiz" maxlength="200" placeholder="${esc(t('e.g. dealer, number of spools'))}"></label>
+    <button class="gold" type="submit">${tx('Enter order')}</button>
   </form>`;
-  const bestellHtml = `${offene.length ? `<ul class="bestell-liste">${offene.map(bestellZeile).join('')}</ul>` : '<p class="klein">Keine offene Bestellung.</p>'}`
-    + `<details class="einzeln"${offene.length ? '' : ' open'}><summary class="klein">Bestellung eintragen</summary>${bestellForm}</details>`
-    + '<p class="klein">Offene Bestellungen zählen zur Reichweite: „nachbestellen“ meldet sich erst wieder, wenn Bestand und Bestellungen nicht'
-    + ' für Lieferzeit + Puffer reichen. Kommen die Rollen, über den Wareneingang einlagern – HEX-FARM bucht sie von der ältesten offenen'
-    + ' Bestellung dieses Materials ab.</p>';
+  const bestellHtml = `${offene.length ? `<ul class="bestell-liste">${offene.map(bestellZeile).join('')}</ul>` : `<p class="klein">${tx('No open order.')}</p>`}`
+    + `<details class="einzeln"${offene.length ? '' : ' open'}><summary class="klein">${tx('Enter order')}</summary>${bestellForm}</details>`
+    + `<p class="klein">${tx('Open orders count towards how long it lasts: “reorder” only shows up again when stock and orders do not last for delivery time + buffer. When the spools arrive, put them into storage through goods in – HEX-FARM books them off the oldest open order of this material.')}</p>`;
 
-  const anlegenHtml = `<form method="post" action="/filament/spule" class="anlegen" data-bestaetigen="Rollen jetzt einlagern? Bitte die Anzahl prüfen.">
-    <label>Anzahl Rollen<input name="anzahl" type="number" min="1" max="100" step="1" value="1" required></label>
-    <label>Material<input name="material" list="materialien" required value="${esc(standardSorte.material)}"></label>
+  const anlegenHtml = `<form method="post" action="/filament/spule" class="anlegen" data-bestaetigen="${esc(t('Put the spools into storage now? Please check the number.'))}">
+    <label>${tx('Number of spools')}<input name="anzahl" type="number" min="1" max="100" step="1" value="1" required></label>
+    <label>${tx('Material')}<input name="material" list="materialien" required value="${esc(standardSorte.material)}"></label>
     <datalist id="materialien">${materialien.map((m) => `<option value="${esc(m)}">`).join('')}</datalist>
-    <label>Marke<input name="marke" value="${esc(standardSorte.marke)}"></label>
-    <label>Farbe<input name="farbe" value="${esc(vorgaben.farbe(db))}"></label>
-    <label>Farbe (Hex)<input name="farbe_hex" type="color" value="#1c1c1c"></label>
-    <label>Netto je Rolle (g)<input name="netto_g" type="number" min="1" step="1" value="${esc(standardSorte.netto_g)}"></label>
-    <label>Leerspule/Tara (g)${taraVorschlag != null ? `<span class="klein">Vorschlag für ${esc(sorteText(standardSorte))}</span>` : ''}<input name="tara_g" type="number" min="${spulen.TARA_MIN_G}" max="${spulen.TARA_MAX_G}" step="1" placeholder="für Nachwiegen"${taraVorschlag != null ? ` value="${esc(taraVorschlag)}"` : ''}></label>
+    <label>${tx('Brand')}<input name="marke" value="${esc(standardSorte.marke)}"></label>
+    <label>${tx('Colour')}<input name="farbe" value="${esc(vorgaben.farbe(db))}"></label>
+    <label>${tx('Colour (hex)')}<input name="farbe_hex" type="color" value="#1c1c1c"></label>
+    <label>${tx('Net per spool (g)')}<input name="netto_g" type="number" min="1" step="1" value="${esc(standardSorte.netto_g)}"></label>
+    <label>${tx('Empty spool/tare (g)')}${taraVorschlag != null ? `<span class="klein">${tx('Suggestion for {sorte}', { sorte: sorteText(standardSorte) })}</span>` : ''}<input name="tara_g" type="number" min="${spulen.TARA_MIN_G}" max="${spulen.TARA_MAX_G}" step="1" placeholder="${esc(t('for re-weighing'))}"${taraVorschlag != null ? ` value="${esc(taraVorschlag)}"` : ''}></label>
     ${taraVorschlag != null ? `<input type="hidden" name="tara_vorschlag" value="${esc(taraVorschlag)}">` : ''}
-    <label>Preis je Rolle (€)<input name="preis" type="number" min="0" step="0.01"></label>
-    <label>Erste Rolle gleich einsetzen<select name="platz"><option value="">– alle ins Lager –</option>${platzOptionen(druckerListe, '')}</select></label>
-    ${offene.length ? '<label class="haken"><input type="checkbox" name="aus_bestellung" value="1" checked>von der offenen Bestellung abbuchen</label>' : ''}
-    <button class="gold" type="submit">Einlagern</button>
+    <label>${tx('Price per spool (€)')}<input name="preis" type="number" min="0" step="0.01"></label>
+    <label>${tx('Put the first spool in right away')}<select name="platz"><option value="">${tx('– all into storage –')}</option>${platzOptionen(druckerListe, '')}</select></label>
+    ${offene.length ? `<label class="haken"><input type="checkbox" name="aus_bestellung" value="1" checked>${tx('book off the open order')}</label>` : ''}
+    <button class="gold" type="submit">${tx('Put into storage')}</button>
   </form>
-  <p class="klein">Ohne AMS steckt je Drucker eine externe Rolle. Den Verbrauch jedes beendeten Drucks bucht HEX-FARM von dieser Rolle ab
-  (Gramm aus dem Katalog). Mit Leergewicht (Tara) kannst du eine Rolle nachwiegen, dann stimmt der Rest wieder genau.</p>`;
+  <p class="klein">${tx('Without an AMS each printer holds one external spool. HEX-FARM books the use of every finished print off this spool (grams from the catalog). With the empty weight (tare) you can re-weigh a spool, then the amount left is exact again.')}</p>`;
 
   const kz = kennzahlen({ aktive, summen, warnungen, druckerListe, grenze });
   const inhalt = `${STIL}
 ${kennzahlenHtml(kz, { grenze })}
 ${warnungenHtml(warnungen)}
-${abschnitt({ titel: 'Material', id: 'material', inhalt: materialHtml })}
-${abschnitt({ titel: 'Bestellungen', id: 'bestellungen', anzahl: offene.length || null, inhalt: bestellHtml })}
-${abschnitt({ titel: 'Rollen in den Druckern', id: 'drucker-rollen', inhalt: druckerHtml })}
+${abschnitt({ titel: t('Material'), id: 'material', inhalt: materialHtml })}
+${abschnitt({ titel: t('Orders'), id: 'bestellungen', anzahl: offene.length || null, inhalt: bestellHtml })}
+${abschnitt({ titel: t('Spools in the printers'), id: 'drucker-rollen', inhalt: druckerHtml })}
 ${abschnitt({
-    titel: `Alle Rollen (${aktive.length} · davon ${imLager} im Lager)`, id: 'rollen',
-    inhalt: `${spulenHtml}${leere ? `<p class="klein">${esc(leere)} leere Spule${leere === 1 ? '' : 'n'} archiviert.</p>` : ''}`,
+    titel: t('All spools ({n} · {lager} of them in storage)', { n: aktive.length, lager: imLager }), id: 'rollen',
+    inhalt: `${spulenHtml}${leere ? `<p class="klein">${txn(leere, '{n} empty spool archived.', '{n} empty spools archived.')}</p>` : ''}`,
   })}
-${abschnitt({ titel: 'Wareneingang', id: 'wareneingang', inhalt: anlegenHtml })}`;
+${abschnitt({ titel: t('Goods in'), id: 'wareneingang', inhalt: anlegenHtml })}`;
   return rahmen('filament', inhalt, {
-    titel: 'HEX-FARM · Filament', meldung, fehler, ...leiste(ctx, { liste: druckerListe, filament: warnungen.length }),
+    titel: `HEX-FARM · ${t('Filament')}`, meldung, fehler, ...leiste(ctx, { liste: druckerListe, filament: warnungen.length }),
     kopf: seitenKopf({
-      symbol: 'filament', titel: 'Filament', unterzeile: 'Rollen, Verbrauch und Reichweite',
-      aktionen: kopfLink({ href: '#wareneingang', text: 'Wareneingang', symbol: 'plus', gold: true }),
+      symbol: 'filament', titel: t('Filament'), unterzeile: t('Spools, use and how long they last'),
+      aktionen: kopfLink({ href: '#wareneingang', text: t('Goods in'), symbol: 'plus', gold: true }),
     }),
   });
 }
@@ -456,36 +461,35 @@ function kennzahlen({ aktive = [], summen = [], warnungen = [], druckerListe = [
   };
 }
 
-const mehrzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
 
 function kennzahlenHtml(k, { grenze }) {
   const rw = k.reichweite;
   const vorweg = rw && k.materialien > 1 ? `${rw.material}: ` : ''; // mehrere Materialien: welches gemeint ist
-  return `<div class="kpi-reihe" role="group" aria-label="Filament in Zahlen">${[
+  return `<div class="kpi-reihe" role="group" aria-label="${esc(t('Filament in figures'))}">${[
     kpiKachel({
-      symbol: 'paket', ton: 'gold', label: 'Bestand gesamt', wert: gewichtKurz(k.bestand_g),
-      unter: `${mehrzahl(k.rollen, 'Rolle', 'Rollen')} · ${k.imLager} im Lager`,
+      symbol: 'paket', ton: 'gold', label: t('Total stock'), wert: gewichtKurz(k.bestand_g),
+      unter: `${tn(k.rollen, '{n} spool', '{n} spools')} · ${t('{n} in storage', { n: k.imLager })}`,
     }),
     kpiKachel({
-      symbol: 'verbrauch', ton: 'info', label: 'Verbrauch je Tag', wert: k.verbrauch_g == null ? '–' : gewichtKurz(k.verbrauch_g),
-      unter: k.verbrauch_g == null ? 'noch keine Drucke mit Gramm' : 'Schnitt der letzten 14 Tage',
+      symbol: 'verbrauch', ton: 'info', label: t('Use per day'), wert: k.verbrauch_g == null ? '–' : gewichtKurz(k.verbrauch_g),
+      unter: k.verbrauch_g == null ? t('no prints with grams yet') : t('average of the last 14 days'),
     }),
     kpiKachel({
-      symbol: 'kalender', ton: !rw ? 'neutral' : rw.knapp || rw.luecke ? 'warn' : 'ok', label: 'Reichweite',
-      wert: rw ? mehrzahl(rw.tage, 'Tag', 'Tage') : '–',
-      unter: !rw ? 'ohne Verbrauch keine Schätzung'
-        : rw.mit != null ? `${vorweg}mit Bestellung ${mehrzahl(rw.mit, 'Tag', 'Tage')}${rw.luecke
-          ? ` · ${mehrzahl(rw.luecke, 'Tag', 'Tage')} Lücke bis zur Lieferung` : ''}${rw.knapp ? ' – mehr nachbestellen' : ''}`
-          : `${vorweg}${rw.knapp ? `nachbestellen – Lieferzeit + Puffer: ${grenze} Tage` : `Lieferzeit + Puffer: ${grenze} Tage`}`,
+      symbol: 'kalender', ton: !rw ? 'neutral' : rw.knapp || rw.luecke ? 'warn' : 'ok', label: t('Lasts'),
+      wert: rw ? tn(rw.tage, '{n} day', '{n} days') : '–',
+      unter: !rw ? t('no estimate without use')
+        : rw.mit != null ? `${vorweg}${t('with order {dauer}', { dauer: tn(rw.mit, '{n} day', '{n} days') })}${rw.luecke
+          ? ` · ${t('{dauer} gap until delivery', { dauer: tn(rw.luecke, '{n} day', '{n} days') })}` : ''}${rw.knapp ? ` – ${t('order more')}` : ''}`
+          : `${vorweg}${rw.knapp ? t('reorder – delivery time + buffer: {n} days', { n: grenze }) : t('delivery time + buffer: {n} days', { n: grenze })}`,
     }),
     kpiKachel({
-      symbol: 'drucker', ton: 'neutral', label: 'Rollen in Druckern', wert: String(k.imDrucker),
-      unter: !k.drucker ? 'keine Drucker angelegt' : k.ohneRolle ? `${k.ohneRolle} Drucker ohne Rolle` : 'jeder Drucker hat eine Rolle',
+      symbol: 'drucker', ton: 'neutral', label: t('Spools in printers'), wert: String(k.imDrucker),
+      unter: !k.drucker ? t('no printers added') : k.ohneRolle ? tn(k.ohneRolle, '{n} printer without a spool', '{n} printers without a spool') : t('every printer has a spool'),
     }),
     // fast leer = Warnung je Rolle (spulen.warnungen: unter 5 % der Rolle, mindestens 100 g) – Zahl wie im Kasten darunter
     kpiKachel({
-      symbol: 'warnung', ton: k.fastLeer ? 'warn' : 'ok', label: 'Knapp / leer', wert: String(k.fastLeer),
-      unter: k.fastLeer ? `${k.fastLeer === 1 ? 'Rolle' : 'Rollen'} fast leer – neue bereitlegen` : 'keine Rolle fast leer',
+      symbol: 'warnung', ton: k.fastLeer ? 'warn' : 'ok', label: t('Low / empty'), wert: String(k.fastLeer),
+      unter: k.fastLeer ? (k.fastLeer === 1 ? t('spool almost empty – get a new one ready') : t('spools almost empty – get new ones ready')) : t('no spool almost empty'),
     }),
   ].join('')}</div>`;
 }
@@ -517,7 +521,7 @@ function routen(app, ctx) {
     const b = req.body;
     const platz = platzLesen(b.platz);
     const anzahl = parseInt(b.anzahl || '1', 10);
-    if (!Number.isInteger(anzahl) || anzahl < 1 || anzahl > 100) throw new Error('Anzahl: 1 bis 100 Rollen');
+    if (!Number.isInteger(anzahl) || anzahl < 1 || anzahl > 100) throw new Error(t('Number: 1 to 100 spools'));
     // Tara-Vorschlag der Standard-Sorte unverändert für eine andere Sorte abgeschickt: ablehnen statt
     // still übernehmen – eine 1-kg-Rolle bekäme sonst das Leergewicht der 5-kg-Spule
     const vorschlag = String(b.tara_vorschlag ?? '').trim();
@@ -526,8 +530,7 @@ function routen(app, ctx) {
       && String(b.marke ?? '').trim() === standardSorte.marke
       && Number(String(b.netto_g ?? '').trim().replace(',', '.') || standardSorte.netto_g) === standardSorte.netto_g;
     if (vorschlag && Number.isFinite(Number(vorschlag)) && String(b.tara_g ?? '').trim() === vorschlag && !istStandard) {
-      throw new Error(`Leergewicht ${zahl(Number(vorschlag))} g ist der Vorschlag für ${sorteText(standardSorte)} – `
-        + 'für eine andere Sorte bitte deren leere Spule wiegen oder das Feld leer lassen.');
+      throw new Error(t('Empty weight {g} g is the suggestion for {sorte} – for another kind please weigh its empty spool or leave the field empty.', { g: zahl(Number(vorschlag)), sorte: sorteText(standardSorte) }));
     }
     const { ids, gebucht } = db.transaction(() => {
       const neu = [];
@@ -545,21 +548,21 @@ function routen(app, ctx) {
     })();
     const offen = gebucht.length ? gebucht[gebucht.length - 1].offen_g : 0;
     const bestellText = !gebucht.length ? ''
-      : offen > 0 ? ` Von der Bestellung abgebucht – noch ${(offen / 1000).toFixed(1).replace('.', ',')} kg offen.`
-        : ' Die Bestellung ist damit vollständig eingegangen.';
-    zurueck(res, (ids.length === 1 ? `Rolle #${ids[0]} eingelagert.` : `${ids.length} Rollen eingelagert (#${ids[0]}–#${ids[ids.length - 1]}).`)
-      + bestellText);
+      : offen > 0 ? ` ${t('Booked off the order – {kg} kg still open.', { kg: zahl(offen / 1000, 1) })}`
+        : ` ${t('The order has now arrived completely.')}`;
+    zurueck(res, (ids.length === 1 ? t('Spool #{id} put into storage.', { id: ids[0] })
+      : t('{n} spools put into storage (#{von}–#{bis}).', { n: ids.length, von: ids[0], bis: ids[ids.length - 1] })) + bestellText);
   }));
 
   // ---- Bestellungen ----
   const tz = () => (ctx.config && ctx.config.ZEITZONE) || 'Europe/Berlin';
   // Datumsfeld → ms: leer → null, heute → jetzt, sonst 12 Uhr an dem Tag
   const tagLesen = (wert, jetzt) => {
-    const t = String(wert ?? '').trim();
-    if (!t) return null;
-    if (t === tagSchluessel(jetzt)) return jetzt;
-    const ms = /^\d{4}-\d{2}-\d{2}$/.test(t) ? lokalZuMs(`${t}T12:00`, tz()) : null;
-    if (ms == null) throw new Error('Das Datum stimmt nicht.');
+    const tl = String(wert ?? '').trim();
+    if (!tl) return null;
+    if (tl === tagSchluessel(jetzt)) return jetzt;
+    const ms = /^\d{4}-\d{2}-\d{2}$/.test(tl) ? lokalZuMs(`${tl}T12:00`, tz()) : null;
+    if (ms == null) throw new Error(t('The date is not valid.'));
     return ms;
   };
 
@@ -569,95 +572,99 @@ function routen(app, ctx) {
     const neu = bestellungen.anlegen(db, {
       material: b.material, kg: b.kg, bestellt: tagLesen(b.bestellt, jetzt), erwartet: tagLesen(b.erwartet, jetzt), notiz: b.notiz,
     }, jetzt);
-    zurueck(res, `Bestellung eingetragen: ${neu.material} ${(neu.menge_g / 1000).toFixed(1).replace('.', ',')} kg, kommt ca. ${datumJahr(neu.erwartet)}.`);
+    zurueck(res, t('Order entered: {material} {kg} kg, arrives about {datum}.', { material: neu.material, kg: zahl(neu.menge_g / 1000, 1), datum: datumJahr(neu.erwartet) }));
   }));
 
   app.post('/filament/bestellung/:id/abschliessen', sicher((req, res) => {
     const alt = bestellungen.abschliessen(db, id(req));
-    if (!alt) throw new Error('Diese Bestellung ist nicht mehr offen.');
-    zurueck(res, `Bestellung ${alt.material} vom ${datumJahr(alt.bestellt)} abgeschlossen.`);
+    if (!alt) throw new Error(t('This order is no longer open.'));
+    zurueck(res, t('Order {material} from {datum} closed.', { material: alt.material, datum: datumJahr(alt.bestellt) }));
   }));
 
   app.post('/filament/bestellung/:id/loeschen', sicher((req, res) => {
     const alt = bestellungen.loeschen(db, id(req));
-    if (!alt) throw new Error('Diese Bestellung gibt es nicht mehr.');
-    zurueck(res, `Bestellung ${alt.material} vom ${datumJahr(alt.bestellt)} gelöscht.`);
+    if (!alt) throw new Error(t('This order no longer exists.'));
+    zurueck(res, t('Order {material} from {datum} deleted.', { material: alt.material, datum: datumJahr(alt.bestellt) }));
   }));
 
   const druckerNameVon = (druckerId) => (db.prepare('SELECT name FROM drucker WHERE id = ?').get(druckerId) || {}).name || druckerId;
 
   app.post('/filament/drucker/:druckerId/wechseln', sicher((req, res) => {
     const druckerId = String(req.params.druckerId);
-    if (!db.prepare('SELECT 1 FROM drucker WHERE id = ?').get(druckerId)) throw new Error('Unbekannter Drucker');
+    if (!db.prepare('SELECT 1 FROM drucker WHERE id = ?').get(druckerId)) throw new Error(t('Unknown printer'));
     const slot = /^(ext\d?|[A-Z]{1,3}\d{1,2})$/.test(req.body.slot || '') ? req.body.slot : 'ext';
     const altRoh = String(req.body.alt_id ?? '');
     const altErwartet = altRoh === '' ? null : parseInt(altRoh, 10);
-    if (altErwartet !== null && !Number.isInteger(altErwartet)) throw new Error('Ungültige Rolle');
+    if (altErwartet !== null && !Number.isInteger(altErwartet)) throw new Error(t('Invalid spool'));
     const vorher = spulen.spuleAmPlatz(db, druckerId, slot); // synchron direkt vor wechseln() – nichts dazwischen
     const erg = spulen.wechseln(db, druckerId, slot, Date.now(), { altErwartet });
     const neu = spulen.spule(db, erg.neu);
-    const rein = `${neu.rest_g >= neu.netto_g ? 'volle ' : ''}Rolle #${erg.neu} steckt jetzt in ${druckerNameVon(druckerId)}.`;
+    const rein = t('{rolle} is now in {name}.', { rolle: neu.rest_g >= neu.netto_g ? t('full spool #{id}', { id: erg.neu }) : t('spool #{id}', { id: erg.neu }), name: druckerNameVon(druckerId) });
     let raus = '';
-    if (erg.alt && erg.waehrendDruck) raus = `Rolle #${erg.alt} raus (Rest wird mit dem laufenden Druck verrechnet), `;
-    else if (erg.alt) raus = `Rolle #${erg.alt} leer gebucht${vorher && vorher.rest_g >= 1 ? ` (laut Buchung waren noch ${gramm(vorher.rest_g)} drauf)` : ''}, `;
-    zurueck(res, raus ? `${raus}${rein}` : `${rein.charAt(0).toUpperCase()}${rein.slice(1)}`);
+    if (erg.alt && erg.waehrendDruck) raus = t('Spool #{id} out (the rest is settled with the running print), ', { id: erg.alt });
+    else if (erg.alt) {
+      raus = vorher && vorher.rest_g >= 1 ? t('Spool #{id} booked as empty (according to bookings {rest} were still on it), ', { id: erg.alt, rest: gramm(vorher.rest_g) })
+        : t('Spool #{id} booked as empty, ', { id: erg.alt });
+    }
+    zurueck(res, raus ? `${raus}${rein}` : gross(rein));
   }));
 
   app.post('/filament/spule/:id/zuordnen', sicher((req, res) => {
     const platz = platzLesen(req.body.platz);
-    if (!platz) throw new Error('Bitte Drucker und Slot wählen');
+    if (!platz) throw new Error(t('Please choose printer and slot'));
     if (req.body.aus_lager === '1') {
       // Gruppenzeile: nur aus dem Lager auf einen freien Platz. Eine veraltete Seite (zweites Gerät,
       // Zurück-Taste) zöge sonst eine eingesetzte Rolle aus ihrem Drucker.
       const s = spulen.spule(db, id(req));
-      if (s && s.drucker_id) throw new Error(`Rolle #${s.id} steckt inzwischen in ${druckerNameVon(s.drucker_id)} – bitte die Seite neu laden.`);
+      if (s && s.drucker_id) throw new Error(t('Spool #{id} is now in {name} – please reload the page.', { id: s.id, name: druckerNameVon(s.drucker_id) }));
       const belegt = spulen.spuleAmPlatz(db, platz.druckerId, platz.slot);
-      if (belegt) throw new Error(`${druckerNameVon(platz.druckerId)} hat schon Rolle #${belegt.id} – zum Wechseln „Rolle leer → neue einsetzen" an der Druckerkarte tippen.`);
+      if (belegt) throw new Error(t('{name} already has spool #{id} – to change it, tap “Spool empty → put in a new one” on the printer card.', { name: druckerNameVon(platz.druckerId), id: belegt.id }));
     }
     spulen.zuordnen(db, id(req), platz.druckerId, platz.slot);
-    zurueck(res, `Spule #${id(req)} steckt jetzt in ${druckerNameVon(platz.druckerId)}${platz.slot === 'ext' ? '' : ` ${platz.slot}`}.`);
+    zurueck(res, t('Spool #{id} is now in {name}.', { id: id(req), name: `${druckerNameVon(platz.druckerId)}${platz.slot === 'ext' ? '' : ` ${platz.slot}`}` }));
   }));
 
   app.post('/filament/spule/:id/freigeben', sicher((req, res) => {
-    if (!spulen.freigeben(db, id(req))) throw new Error('Spule nicht gefunden');
-    zurueck(res, `Spule #${id(req)} ist wieder im Lager.`);
+    if (!spulen.freigeben(db, id(req))) throw new Error(t('Spool not found'));
+    zurueck(res, t('Spool #{id} is back in storage.', { id: id(req) }));
   }));
 
   app.post('/filament/tara', sicher((req, res) => {
     let sorte = null;
     try { sorte = JSON.parse(String(req.body.sorte || '')); } catch (e) { sorte = null; }
     if (!Array.isArray(sorte) || sorte.length !== 3 || typeof sorte[0] !== 'string'
-      || !(sorte[1] === null || typeof sorte[1] === 'string') || !Number.isFinite(sorte[2])) throw new Error('Bitte die Rollen-Sorte wählen');
+      || !(sorte[1] === null || typeof sorte[1] === 'string') || !Number.isFinite(sorte[2])) throw new Error(t('Please choose the kind of spool'));
     // genau eins: leere Spule (= Tara) oder volle Rolle ausgepackt (Tara = brutto − netto)
     const leer = String(req.body.tara_g ?? '').trim();
     const voll = String(req.body.voll_brutto_g ?? '').trim();
-    if (Boolean(leer) === Boolean(voll)) throw new Error('Bitte entweder die leere Spule oder die volle Rolle wiegen und eintragen');
+    if (Boolean(leer) === Boolean(voll)) throw new Error(t('Please weigh and enter either the empty spool or the full spool'));
     let tara;
     let herkunft = '';
     if (voll) {
       const brutto = Number(voll.replace(',', '.'));
-      if (!Number.isFinite(brutto) || brutto <= sorte[2]) throw new Error(`Volle Rolle: brutto muss mehr als ${zahl(sorte[2])} g netto sein`);
+      if (!Number.isFinite(brutto) || brutto <= sorte[2]) throw new Error(t('Full spool: gross must be more than {g} g net', { g: zahl(sorte[2]) }));
       tara = spulen.taraPruefen(brutto - sorte[2]);
-      herkunft = ` (${zahl(brutto)} g brutto − ${zahl(sorte[2])} g netto)`;
+      herkunft = ` (${t('{brutto} g gross − {netto} g net', { brutto: zahl(brutto), netto: zahl(sorte[2]) })})`;
     } else {
       tara = spulen.taraPruefen(leer);
     }
     const ueberschreiben = req.body.ueberschreiben === '1';
     const n = spulen.taraNachtragen(db, { material: sorte[0], marke: sorte[1], netto_g: sorte[2] }, tara, { ueberschreiben });
-    if (!n) throw new Error(ueberschreiben ? 'Keine aktive Rolle dieser Sorte gefunden' : 'Keine Rolle dieser Sorte ohne Leergewicht gefunden');
-    zurueck(res, `Leergewicht ${zahl(tara)} g${herkunft} bei ${n} Rolle${n === 1 ? '' : 'n'} `
-      + `${ueberschreiben ? 'geändert – schon gewogene Rollen bitte neu wiegen.' : 'eingetragen – Nachwiegen geht jetzt.'}`);
+    if (!n) throw new Error(ueberschreiben ? t('No active spool of this kind found') : t('No spool of this kind without empty weight found'));
+    const wo = { g: zahl(tara), herkunft, rollen: tn(n, '{n} spool', '{n} spools') };
+    zurueck(res, ueberschreiben ? t('Empty weight {g} g{herkunft} changed for {rollen} – please weigh spools again that were already weighed.', wo)
+      : t('Empty weight {g} g{herkunft} entered for {rollen} – re-weighing works now.', wo));
   }));
 
   app.post('/filament/spule/:id/wiegen', sicher((req, res) => {
     const erg = spulen.wiegen(db, id(req), req.body.brutto);
     const korrektur = zahl(erg.differenz, Number.isInteger(erg.differenz) ? 0 : 1);
-    zurueck(res, `Spule #${id(req)}: Rest ${zahl(Math.round(erg.neu))} g (Korrektur ${erg.differenz > 0 ? '+' : ''}${korrektur} g).`);
+    zurueck(res, t('Spool #{id}: {rest} g left (correction {korrektur} g).', { id: id(req), rest: zahl(Math.round(erg.neu)), korrektur: `${erg.differenz > 0 ? '+' : ''}${korrektur}` }));
   }));
 
   app.post('/filament/spule/:id/leer', sicher((req, res) => {
     spulen.leerMarkieren(db, id(req));
-    zurueck(res, `Spule #${id(req)} als leer markiert.`);
+    zurueck(res, t('Spool #{id} marked as empty.', { id: id(req) }));
   }));
 }
 

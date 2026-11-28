@@ -20,6 +20,7 @@
 //  hell #c44400 (5,0:1), dunkel #c94a00 (4,7:1) – WCAG AA auch für 11–13 px.
 // ============================================================
 const { symbol, sprite } = require('./symbole');
+const { t, tx, T, aktuell, clientTexte } = require('../sprache');
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,32 +34,32 @@ const VERSION = require('../../package.json').version;
 
 // Bereiche der Navigation in dieser Reihenfolge. unten: steht am Handy in der Leiste unten
 // (die übrigen über MEHR). abzeichen: Zahl am Eintrag (abzeichen.js), versteckt bei 0.
-// „Einstel­lungen" mit weichem Trennstrich: bricht nur in der schmalen Leiste um.
+// „Set­tings"/„Einstel­lungen" mit weichem Trennstrich: bricht nur in der schmalen Leiste um.
 const BEREICHE = [
-  { key: 'drucker', pfad: '/', text: 'Drucker', symbol: 'drucker', abzeichen: 'drucker', unten: true },
-  { key: 'filament', pfad: '/filament', text: 'Filament', symbol: 'filament', abzeichen: 'filament', unten: true },
-  { key: 'protokoll', pfad: '/protokoll', text: 'Protokoll', symbol: 'protokoll', abzeichen: 'protokoll', unten: true },
-  { key: 'druckplan', pfad: '/druckplan', text: 'Druckplan', symbol: 'druckplan', abzeichen: 'druckplan', unten: true },
-  { key: 'katalog', pfad: '/katalog', text: 'Katalog', symbol: 'katalog' },
-  { key: 'wartung', pfad: '/wartung', text: 'Wartung', symbol: 'wartung', abzeichen: 'wartung' },
-  { key: 'statistik', pfad: '/statistik', text: 'Statistik', symbol: 'statistik' },
-  { key: 'einstellungen', pfad: '/einstellungen', text: 'Einstel­lungen', symbol: 'einstellungen' },
+  { key: 'drucker', pfad: '/', text: T('Printers'), symbol: 'drucker', abzeichen: 'drucker', unten: true },
+  { key: 'filament', pfad: '/filament', text: T('Filament'), symbol: 'filament', abzeichen: 'filament', unten: true },
+  { key: 'protokoll', pfad: '/protokoll', text: T('Log'), symbol: 'protokoll', abzeichen: 'protokoll', unten: true },
+  { key: 'druckplan', pfad: '/druckplan', text: T('Print plan'), symbol: 'druckplan', abzeichen: 'druckplan', unten: true },
+  { key: 'katalog', pfad: '/katalog', text: T('Catalog'), symbol: 'katalog' },
+  { key: 'wartung', pfad: '/wartung', text: T('Maintenance'), symbol: 'wartung', abzeichen: 'wartung' },
+  { key: 'statistik', pfad: '/statistik', text: T('Statistics'), symbol: 'statistik' },
+  { key: 'einstellungen', pfad: '/einstellungen', text: T('Set\u00adtings'), symbol: 'einstellungen' },
 ];
 // nur am Handy: sammelt die Bereiche, die unten keinen Platz haben (zeigt deren Abzeichen mit)
-const MEHR = { key: 'mehr', pfad: '/mehr', text: 'Mehr', symbol: 'mehr', abzeichen: 'wartung', unten: true };
+const MEHR = { key: 'mehr', pfad: '/mehr', text: T('More'), symbol: 'mehr', abzeichen: 'wartung', unten: true };
 const UNTER_MEHR = new Set(['katalog', 'wartung', 'statistik', 'einstellungen', 'mehr']);
 
 // Seite (data-seite) → Bereich der Navigation, wo sie nicht gleich heißen
 const BEREICH_DER_SEITE = { uebersicht: 'drucker', drucker: 'drucker', geraete: 'einstellungen' };
 const bereichVon = (seite) => BEREICH_DER_SEITE[seite] || seite;
 
-// Abzeichen: Farbe und Satzanfang für Screenreader und Tooltip („Braucht dich: 2")
+// Abzeichen: Farbe und Satzanfang für Screenreader und Tooltip („Needs you: 2") – Texte mit t() anzeigen
 const ABZEICHEN = {
-  drucker: { ton: 'licht', text: 'Braucht dich' },
-  filament: { ton: 'problem', text: 'Warnungen' },
-  protokoll: { ton: 'leise', text: 'Bitte prüfen' },
-  druckplan: { ton: 'gold', text: 'Freie Drucker mit Vorschlag' },
-  wartung: { ton: 'leise', text: 'Wartung fällig' },
+  drucker: { ton: 'licht', text: T('Needs you') },
+  filament: { ton: 'problem', text: T('Warnings') },
+  protokoll: { ton: 'leise', text: T('Please check') },
+  druckplan: { ton: 'gold', text: T('Idle printers with a suggestion') },
+  wartung: { ton: 'leise', text: T('Maintenance due') },
 };
 
 // Marke: Sechseck mit „H" wie icon.svg (ohne den dunklen Hintergrund – die Leiste ist schon dunkel)
@@ -222,7 +223,7 @@ const CSS = `
   .pill { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:var(--r-pill); font-size:12px; font-weight:700;
           line-height:1.2; white-space:nowrap; background:var(--ton-neutral); color:var(--ton-neutral-text); text-decoration:none; }
   .pill .sym { width:14px; height:14px; flex:none; }
-  ${TOENE.map((t) => `.ton-${t} { background:var(--ton-${t}); color:var(--ton-${t}-text); }`).join('\n  ')}
+  ${TOENE.map((w) => `.ton-${w} { background:var(--ton-${w}); color:var(--ton-${w}-text); }`).join('\n  ')}
   .mikro { display:flex; align-items:center; gap:10px; margin:14px 0 8px; font-size:11px; font-weight:800; letter-spacing:1px;
            text-transform:uppercase; color:var(--leise); }
   .mikro::after { content:''; flex:1; height:1px; background:var(--linie); }
@@ -256,7 +257,7 @@ const CSS = `
   .zf-teil b { font-size:17px; font-weight:900; font-variant-numeric:tabular-nums; }
   .zf-teil .zf-text { color:var(--leise); }
   .zf-teil .sym { width:20px; height:20px; flex:none; color:var(--leise); }
-  ${TOENE.map((t) => `.zf-teil.zf-${t} .sym { color:var(--ton-${t}-text); }`).join('\n  ')}
+  ${TOENE.map((w) => `.zf-teil.zf-${w} .sym { color:var(--ton-${w}-text); }`).join('\n  ')}
   .zf-teil.zf-warn b { color:var(--ton-warn-text); } /* „bitte prüfen" u. ä.: auch die Zahl gelb */
   .reiter { display:flex; gap:4px 22px; margin:0 0 16px; border-bottom:1px solid var(--linie); overflow-x:auto; scrollbar-width:none; }
   .reiter::-webkit-scrollbar { display:none; }
@@ -581,10 +582,10 @@ const CSS = `
 function navEintrag(b, { aktuell, abzeichen, klasse = '' }) {
   const a = b.abzeichen ? ABZEICHEN[b.abzeichen] : null;
   const n = a ? Math.max(0, Math.floor(Number((abzeichen || {})[b.abzeichen]) || 0)) : 0;
-  const zahl = a ? `<span class="abz abz-${a.ton}" data-abzeichen="${b.abzeichen}" title="${esc(`${a.text}: ${n}`)}"${n ? '' : ' hidden'}>`
-    + `<span class="vh">${esc(a.text)}: </span><b>${n}</b></span>` : '';
+  const zahl = a ? `<span class="abz abz-${a.ton}" data-abzeichen="${b.abzeichen}" title="${esc(`${t(a.text)}: ${n}`)}"${n ? '' : ' hidden'}>`
+    + `<span class="vh">${tx(a.text)}: </span><b>${n}</b></span>` : '';
   return `<a href="${b.pfad}" class="nav${klasse ? ` ${klasse}` : ''}${b.unten ? ' unten' : ''}"${aktuell ? ' aria-current="page"' : ''}>`
-    + `${symbol(b.symbol)}<span class="nav-text">${esc(b.text)}</span>${zahl}</a>`;
+    + `${symbol(b.symbol)}<span class="nav-text">${tx(b.text)}</span>${zahl}</a>`;
 }
 
 // Inhalt der Farmstatus-Zeile (app.js baut sie bei SSE „gesamt" genauso nach)
@@ -605,9 +606,10 @@ function rahmen(aktiv, inhalt, {
   const nav = BEREICHE.map((b) => navEintrag(b, { aktuell: b.key === bereich, abzeichen })).join('')
     + navEintrag(MEHR, { aktuell: UNTER_MEHR.has(bereich), abzeichen, klasse: 'nav-mehr' });
   // data-stand: app.js baut den Status nur bei neuem Stand neu (aria-live sagt sonst dasselbe noch einmal)
+  const texte = clientTexte(); // Deutsch: Texte für die Skripte im Browser
   const statusTitel = gesamt ? ` title="${esc(gesamt.text)}" data-stand="${esc(`${gesamt.ampel}|${gesamt.text}`)}"` : '';
   return `<!doctype html>
-<html lang="de"><head>
+<html lang="${aktuell()}"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
@@ -624,17 +626,17 @@ function rahmen(aktiv, inhalt, {
 <style>${CSS}</style></head>
 <body class="app" data-seite="${esc(aktiv)}">
 ${sprite()}
-<a class="sprung" href="#inhalt">Zum Inhalt springen</a>
+<a class="sprung" href="#inhalt">${tx('Skip to content')}</a>
 <header class="seitenleiste" id="leiste">
   <a class="marke" href="/" title="HEX-FARM v${esc(VERSION)}">${LOGO}<span class="wort">HEX-FARM</span></a>
-  <nav class="bereiche" aria-label="Bereiche">${nav}</nav>
+  <nav class="bereiche" aria-label="${esc(t('Sections'))}">${nav}</nav>
   <div class="leiste-fuss">
     <div class="gesamt" id="gesamt" aria-live="polite"${statusTitel}>${gesamtHtml(gesamt)}</div>
     <div class="live" id="leiste-live" hidden>Live</div>
     <div class="fuss-zeile">
-      <button type="button" class="leiste-knopf thema-knopf" id="thema-knopf" aria-label="Darstellung wechseln" title="Darstellung wechseln" hidden>`
+      <button type="button" class="leiste-knopf thema-knopf" id="thema-knopf" aria-label="${esc(t('Change appearance'))}" title="${esc(t('Change appearance'))}" hidden>`
     + `${symbol('thema', { klasse: 'sym t-system' })}${symbol('sonne', { klasse: 'sym t-hell' })}${symbol('mond', { klasse: 'sym t-dunkel' })}</button>
-      <button type="button" class="leiste-knopf einklappen" id="leiste-knopf" aria-controls="leiste" aria-expanded="true" aria-label="Seitenleiste einklappen" title="Seitenleiste einklappen" hidden>${symbol('einklappen')}</button>
+      <button type="button" class="leiste-knopf einklappen" id="leiste-knopf" aria-controls="leiste" aria-expanded="true" aria-label="${esc(t('Collapse sidebar'))}" title="${esc(t('Collapse sidebar'))}" hidden>${symbol('einklappen')}</button>
       <span class="version">v${esc(VERSION)}</span>
     </div>
   </div>
@@ -646,7 +648,8 @@ ${meldung ? `<div class="meldung">${esc(meldung)}</div>` : ''}
 ${fehler ? `<div class="fehlerbox">${esc(fehler)}</div>` : ''}
 ${inhalt}
 </main>
-${daten ? `<script type="application/json" id="seitendaten">${jsonFuerScript(daten)}</script>` : ''}
+${daten ? `<script type="application/json" id="seitendaten">${jsonFuerScript(daten)}</script>` : ''}${texte && Object.keys(texte).length
+    ? `\n<script type="application/json" id="texte">${jsonFuerScript(texte)}</script>` : ''}
 ${skripte.map((s) => `<script src="/static/${encodeURIComponent(s)}?v=${STAND}" defer></script>`).join('\n')}
 <script src="/static/app.js?v=${STAND}" defer></script>
 </body></html>`;

@@ -140,11 +140,11 @@ test('GET-Wrapper: erlaubte Pfade gehen, POST und fremde Pfade erreichen den Ser
   assert.match(gemeldet[0].ziel, /^GET \/printer\/objects\/query\?print_stats$/);
   assert.strictEqual(f.anfragen.length, 1);
 
-  await assert.rejects(moonrakerAnfrage(basis, '/printer/info', { methode: 'POST' }), /nicht erlaubt/);
-  await assert.rejects(moonrakerGet(basis, '/printer/gcode/script?script=FIRMWARE_RESTART'), /nicht erlaubt/);
-  await assert.rejects(moonrakerGet(basis, '/printer/print/cancel'), /nicht erlaubt/);
-  await assert.rejects(moonrakerGet(basis, '/machine/reboot'), /nicht erlaubt/);
-  await assert.rejects(moonrakerGet(basis, '/printer/info/../print/cancel'), /nicht erlaubt/);
+  await assert.rejects(moonrakerAnfrage(basis, '/printer/info', { methode: 'POST' }), /not allowed/);
+  await assert.rejects(moonrakerGet(basis, '/printer/gcode/script?script=FIRMWARE_RESTART'), /not allowed/);
+  await assert.rejects(moonrakerGet(basis, '/printer/print/cancel'), /not allowed/);
+  await assert.rejects(moonrakerGet(basis, '/machine/reboot'), /not allowed/);
+  await assert.rejects(moonrakerGet(basis, '/printer/info/../print/cancel'), /not allowed/);
   assert.strictEqual(f.anfragen.length, 1, 'abgelehnte Anfragen wurden nicht gesendet');
 
   f.fehlerCode = 503;

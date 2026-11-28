@@ -2,11 +2,13 @@
 
 [English](../using.md) · **Deutsch**
 
-Diese Seite erklärt jeden Bereich der Oberfläche. Alle Bilder zeigen eine Simulation mit erfundenen Druckern und Produkten.
+Diese Seite erklärt jeden Bereich der Oberfläche in der deutschen Fassung (neue Installationen starten auf Englisch –
+umstellen unter *Settings → Appearance → Language*, danach *Einstellungen → Darstellung*). Alle Bilder zeigen eine
+Simulation mit erfundenen Druckern und Produkten.
 
 ## Übersicht – *Drucker*
 
-![Übersicht mit fünf Druckern](../bilder/uebersicht-desktop.webp)
+![Übersicht mit fünf Druckern](../bilder/de/uebersicht-desktop.webp)
 
 Jeder Drucker ist eine Karte: Status, Datei, Fortschritt, Restzeit, Temperaturen, Filament und ein Kamerabild. Die Karten
 sind nach Dringlichkeit sortiert – was dich braucht, steht vorn.
@@ -27,14 +29,14 @@ Solange das Bett abkühlt, zeigt die Karte *Kühlt ab* und die Temperatur, auf d
 
 ## Drucker-Seite – *Drucker › Name*
 
-![Drucker-Seite](../bilder/drucker-desktop.webp)
+![Drucker-Seite](../bilder/de/drucker-desktop.webp)
 
 Kamera (mit *Live ansehen* und *Kamera freigeben*, damit z. B. Bambu Studio sie nutzen kann), Live-Werte, Stammdaten, letzte
 Drucke, Statusverlauf und Ereignisse eines Druckers.
 
 ## Druckplan
 
-![Druckplan](../bilder/druckplan-desktop.webp)
+![Druckplan](../bilder/de/druckplan-desktop.webp)
 
 Was als Nächstes gedruckt werden sollte.
 
@@ -49,21 +51,22 @@ Was als Nächstes gedruckt werden sollte.
 
 ## Katalog
 
-![Katalog](../bilder/katalog-desktop.webp)
+![Katalog](../bilder/de/katalog-desktop.webp)
 
 - **Teile & Bestand:** was du druckst, mit Bestand, Mindestbestand und Deckungsbeitrag je Stück.
 - **Artikel & Sätze:** was du verkaufst (SKU) und die Stückliste – auch Sätze aus mehreren Teilen.
 - **Druckdateien:** eine geslicte Platte, mit Minuten und Gramm je Platte, Teilen je Platte, Material, Modellen und
   **Mustern**. Ein Muster ist der normalisierte Dateiname (klein, ohne `.3mf`/`.gcode`, `_` und `-` als Leerzeichen, z. B.
   `regalbox l`) oder ein `/regulärer Ausdruck/`. Im Protokoll zugeordnete Drucke ergänzen Muster von selbst.
-- **Import:** Teile, Druckdateien und Artikel aus einer CSV-Datei – Format: [`seed/produktmix.beispiel.csv`](../../seed/produktmix.beispiel.csv).
+- **Import:** Teile, Druckdateien und Artikel aus einer CSV-Datei – Format: [`seed/produktmix.beispiel.csv`](../../seed/produktmix.beispiel.csv)
+  (die englischen Spaltennamen aus [`seed/produktmix.example.csv`](../../seed/produktmix.example.csv) gehen auch).
 
 Ein fertiger Druck, dessen Datei zu einer Druckdatei passt, wird ins Lager gebucht, und sein Filament wird von der Rolle im
 Drucker abgebucht – jeder Druck nur einmal, auch nach Neustarts.
 
 ## Filament
 
-![Filament](../bilder/filament-desktop.webp)
+![Filament](../bilder/de/filament-desktop.webp)
 
 Bestand je Material, Verbrauch je Tag, Reichweite samt offener Bestellungen, Rollen in den Druckern und im Lager,
 *Wareneingang* und *Bestellungen*. *Rolle leer → neue einsetzen* tauscht die Rolle in einem Schritt. Mit dem Leergewicht
@@ -71,7 +74,7 @@ Bestand je Material, Verbrauch je Tag, Reichweite samt offener Bestellungen, Rol
 
 ## Wartung
 
-![Wartung](../bilder/wartung-desktop.webp)
+![Wartung](../bilder/de/wartung-desktop.webp)
 
 Ein Wartungsprogramm nach Druckstunden oder Tagen, je nachdem, was zuerst erreicht ist: Riemen prüfen, Düse prüfen, Achsen
 reinigen und ölen, Lüfter und Filter reinigen, Düse oder Riemen tauschen. Je Drucker steht da, was fällig ist und was als
@@ -79,7 +82,7 @@ Nächstes kommt; *erledigt* trägt es ins **Wartungsbuch** ein. Aufgaben lassen 
 
 ## Protokoll
 
-![Protokoll](../bilder/protokoll-desktop.webp)
+![Protokoll](../bilder/de/protokoll-desktop.webp)
 
 Jeder Druck mit Start, Ende, Dauer, Datei, Ergebnis, Platten, Teilen und Gramm. Drucke, die HEX-FARM nicht ganz verfolgen
 konnte, sind mit *bitte prüfen* markiert – bestätigen oder korrigieren. *Druck nachtragen* trägt einen Druck von Hand ein,
@@ -88,21 +91,21 @@ etwa für einen Drucker ohne Live-Daten. Je Druck stehen auch die Meldungen und 
 
 ## Statistik
 
-![Statistik](../bilder/statistik-desktop.webp)
+![Statistik](../bilder/de/statistik-desktop.webp)
 
 Druckstunden, Auslastung gegen die Soll-Stunden je Drucker und Tag, Erfolgsquote, gedruckte Teile, verbrauchtes Filament,
 Druckstunden je Tag, Filament je Woche und die echte Druckzeit gegen den Katalog (mehr als 15 % Abweichung ist markiert).
 
 ## Einstellungen
 
-![Einstellungen](../bilder/einstellungen-desktop.webp)
+![Einstellungen](../bilder/de/einstellungen-desktop.webp)
 
 | Bereich | Was du dort einstellst |
 |---|---|
 | *Drucker* | Drucker anlegen und bearbeiten, Zugangscodes, ein geändertes Zertifikat annehmen |
 | *Betrieb* | Soll-Druckstunden, Filament-Lieferzeit und Puffer, Bedarfsquelle, Standard-Material/-Marke/-Farbe/-Gewicht |
 | *Platte abnehmen* | Abkühlen vor dem Abnehmen: Temperaturgrenze, Höchstwartezeit, gemessene Dauer je Drucker |
-| *Darstellung* | hell, dunkel oder wie das System |
+| *Darstellung* | hell, dunkel oder wie das System; die Sprache der Oberfläche (Englisch oder Deutsch) |
 | *Zugang & Geräte* | Passkeys und angemeldete Geräte |
 | *Push-Meldungen* | Push für dieses Gerät einschalten, Anlässe wählen, Testmeldung |
 | *Kameras* | Zustand jeder Kamera-Verbindung (live, Standbilder, freigegeben) |

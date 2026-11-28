@@ -42,7 +42,8 @@ const MAC_PFAD = /\/Users\/|\/private\/tmp\/|\/var\/folders\//;
 const PLAN_PFAD = /\.claude\/(plans|projects)\b|~\/\.claude\b/;
 // Geheimnisse mit Wert: am Zeilenanfang wie in einer .env (NAME=wert) oder mit Text in Anführungszeichen
 // (NAME = 'wert'); Platzhalter wie <…>, …, $VAR, Verweise auf andere Variablen und Testwerte zählen nicht
-const GEHEIM_NAME = '(SESSION_SECRET|VAPID_PRIVAT|LOGIN_HASH|DRUCKER_[A-Z0-9_]+_CODE|HEXFARM_CODE)';
+// englische Namen seit 0.11.0, die früheren gelten weiter (src/config.js) – beide zählen
+const GEHEIM_NAME = '(SESSION_SECRET|VAPID_PRIVATE?|LOGIN_HASH|(?:PRINTER|DRUCKER)_[A-Z0-9_]+_CODE|HEXFARM_CODE)';
 // (auch JSON „"NAME": "wert"" und YAML „NAME: wert"; Nachprüfung 24.11.)
 const ENV_GEHEIM = new RegExp(`(?:^\\s*(?:export\\s+)?["']?${GEHEIM_NAME}["']?\\s*[=:]\\s*['"]?|\\b${GEHEIM_NAME}["']?\\s*[=:]\\s*['"])([A-Za-z0-9+/_:.=-]{8,})(?![A-Za-z0-9_]*\\()`, 'g');
 // Testwerte gelten nur unter test/ als harmlos – woanders kann „geheim123" ein echtes Passwort sein
@@ -71,7 +72,7 @@ function fremdtexteLesen(json) {
 function dateiPruefen(rel, text, sperrliste = [], fremd = null) {
   const funde = [];
   const fund = (zeile, art) => funde.push({ zeile, art });
-  for (const s of sperrliste) if (s.muster.test(rel)) fund(0, `Sperrliste Z.${s.zeile} (Dateiname)`);
+  for (const s of sperrliste) if (s.muster.test(rel)) fund(0, `block list line ${s.zeile} (file name)`);
   if (/(^|\/)hms_texte\.json$/.test(rel)) fund(0, 'Bambu-Meldungstabelle (fremde Texte)');
   if (GEHEIM_DATEI.test(rel)) fund(0, 'Datei mit Geheimnissen (Zugangscodes, Schlüssel)');
   const zeilen = text.split(/\r?\n/);
@@ -79,30 +80,30 @@ function dateiPruefen(rel, text, sperrliste = [], fremd = null) {
     const nr = i + 1;
     for (const m of z.matchAll(IP)) {
       const t = m.slice(1, 5).map(Number);
-      if (t.every((n) => n <= 255) && privateIp(t[0], t[1]) && !ERLAUBTE_IPS(t)) fund(nr, 'private IP-Adresse');
+      if (t.every((n) => n <= 255) && privateIp(t[0], t[1]) && !ERLAUBTE_IPS(t)) fund(nr, 'private IP address');
     }
     for (const m of z.matchAll(TS_NET)) {
       const label = m[1].toLowerCase().split('-')[0];
-      if (!ERLAUBTE_TAILNETS.has(m[1].toLowerCase()) && !ERLAUBTE_TAILNETS.has(label)) fund(nr, 'Tailnet-Name (*.ts.net)');
+      if (!ERLAUBTE_TAILNETS.has(m[1].toLowerCase()) && !ERLAUBTE_TAILNETS.has(label)) fund(nr, 'tailnet name (*.ts.net)');
     }
     for (const m of z.matchAll(MAIL)) {
       const davor = z.slice(0, m.index);
       const inUrl = /[:/]$/.test(davor) && !/mailto:$/i.test(davor); // https://nutzer:pw@host – Zugangsdaten einer URL
-      if (!inUrl && !ERLAUBTE_MAIL_DOMAINS.test(m[1])) fund(nr, 'E-Mail-Adresse');
+      if (!inUrl && !ERLAUBTE_MAIL_DOMAINS.test(m[1])) fund(nr, 'email address');
     }
-    for (const m of z.matchAll(SERIE)) if (/[A-Z]/.test(m[0]) && !/^[0-9A-F]+$/.test(m[0])) fund(nr, 'Seriennummer?');
-    if (SCHLUESSEL.test(z) && !SCHLUESSEL_ERLAUBT.test(rel)) fund(nr, 'privater Schlüssel');
-    for (const m of z.matchAll(ENV_GEHEIM)) if (!(rel.startsWith('test/') && TESTWERT.test(m[3]))) fund(nr, `Geheimnis mit Wert (${m[1] || m[2]})`);
-    if (TOKEN.test(z)) fund(nr, 'Zugangs-Token (Tailscale, npm, Slack, AWS …)');
-    if (PASSWORT_HASH.test(z)) fund(nr, 'Passwort-Hash (LOGIN_HASH)');
-    if (GITHUB_TOKEN.test(z)) fund(nr, 'GitHub-Token');
-    if (MAC_PFAD.test(z)) fund(nr, 'Pfad vom Mac');
-    if (PLAN_PFAD.test(z)) fund(nr, 'Pfad zu Plänen/Notizen');
-    for (const s of sperrliste) if (s.muster.test(z)) fund(nr, `Sperrliste Z.${s.zeile}`);
+    for (const m of z.matchAll(SERIE)) if (/[A-Z]/.test(m[0]) && !/^[0-9A-F]+$/.test(m[0])) fund(nr, 'serial number?');
+    if (SCHLUESSEL.test(z) && !SCHLUESSEL_ERLAUBT.test(rel)) fund(nr, 'private key');
+    for (const m of z.matchAll(ENV_GEHEIM)) if (!(rel.startsWith('test/') && TESTWERT.test(m[3]))) fund(nr, `secret with value (${m[1] || m[2]})`);
+    if (TOKEN.test(z)) fund(nr, 'access token (Tailscale, npm, Slack, AWS …)');
+    if (PASSWORT_HASH.test(z)) fund(nr, 'password hash (LOGIN_HASH)');
+    if (GITHUB_TOKEN.test(z)) fund(nr, 'GitHub token');
+    if (MAC_PFAD.test(z)) fund(nr, 'path from the Mac');
+    if (PLAN_PFAD.test(z)) fund(nr, 'path to plans/notes');
+    for (const s of sperrliste) if (s.muster.test(z)) fund(nr, `block list line ${s.zeile}`);
     if (fremd && fremd.size) {
       const w = worte(z);
       for (let k = 0; k + FREMD_WORTE <= w.length; k += 1) {
-        if (fremd.has(w.slice(k, k + FREMD_WORTE).join(' '))) { fund(nr, 'fremder Text (Meldungstabelle)'); break; }
+        if (fremd.has(w.slice(k, k + FREMD_WORTE).join(' '))) { fund(nr, 'third-party text (message table)'); break; }
       }
     }
   });
@@ -165,14 +166,14 @@ function ordnerDateien(basis) {
 }
 
 function bericht(funde) {
-  if (!funde.length) return 'Nichts gefunden.';
+  if (!funde.length) return 'Nothing found.';
   const nachArt = new Map();
-  const gruppe = (art) => (art.startsWith('Sperrliste') ? `Sperrliste${art.endsWith('(Dateiname)') ? ' (Dateiname)' : ''}` : art);
+  const gruppe = (art) => (art.startsWith('block list') ? `block list${art.endsWith('(file name)') ? ' (file name)' : ''}` : art);
   for (const f of funde) nachArt.set(gruppe(f.art), (nachArt.get(gruppe(f.art)) || 0) + 1);
   return [
     ...funde.map((f) => `${f.datei}${f.zeile ? `:${f.zeile}` : ''}  ${f.art}`),
     '',
-    `${funde.length} Fundstellen in ${new Set(funde.map((f) => f.datei)).size} Dateien:`,
+    `${funde.length} findings in ${new Set(funde.map((f) => f.datei)).size} files:`,
     ...[...nachArt].sort((a, b) => b[1] - a[1]).map(([art, n]) => `  ${String(n).padStart(4)}  ${art}`),
   ].join('\n');
 }
@@ -184,18 +185,18 @@ function main(argv = process.argv.slice(2)) {
   const sperrDatei = wert('--sperrliste') || process.env.SPERRLISTE || path.join(WURZEL, '..', 'hex-farm-intern', 'sperrliste.txt');
   let sperrliste = [];
   if (fs.existsSync(sperrDatei)) sperrliste = sperrlisteLesen(fs.readFileSync(sperrDatei, 'utf8'));
-  else console.log(`Hinweis: keine Sperrliste (${path.basename(sperrDatei)}) – nur die allgemeinen Muster.\n`);
+  else console.log(`Note: no block list (${path.basename(sperrDatei)}) – only the general patterns.\n`);
   const fremdDatei = wert('--fremdtexte') || process.env.FREMDTEXTE || path.join(path.dirname(sperrDatei), 'daten', 'hms_texte.json');
   let fremd = null;
   if (fs.existsSync(fremdDatei)) {
     try { fremd = fremdtexteLesen(JSON.parse(fs.readFileSync(fremdDatei, 'utf8'))); } catch {
-      console.log(`Hinweis: ${path.basename(fremdDatei)} nicht lesbar – ohne Abgleich fremder Texte.\n`);
+      console.log(`Note: ${path.basename(fremdDatei)} not readable – without the third-party text check.\n`);
     }
   }
   const dateien = ordner ? ordnerDateien(basis) : gitDateien(basis);
   const funde = pruefen({ basis, dateien, sperrliste, fremd });
-  console.log(`${dateien.length} Dateien geprüft${sperrliste.length ? `, Sperrliste mit ${sperrliste.length} Einträgen` : ''}`
-    + `${fremd ? `, ${fremd.size} fremde Wortfolgen` : ''}.\n`);
+  console.log(`${dateien.length} files checked${sperrliste.length ? `, block list with ${sperrliste.length} entries` : ''}`
+    + `${fremd ? `, ${fremd.size} third-party word sequences` : ''}.\n`);
   console.log(bericht(funde));
   return argv.includes('--streng') && funde.length ? 1 : 0;
 }

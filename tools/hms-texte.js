@@ -86,7 +86,7 @@ module.exports = new Set([...HMS, ...FEHLER]);
 function main() {
   const [datei, stand] = process.argv.slice(2);
   if (!datei) {
-    console.error('Aufruf: node tools/hms-texte.js <hms_de.json.gz> [Stand JJJJ-MM-TT]');
+    console.error('Usage: node tools/hms-texte.js <hms_de.json.gz> [as of YYYY-MM-DD]');
     process.exit(2);
   }
   const roh = JSON.parse(zlib.gunzipSync(fs.readFileSync(datei)).toString('utf8'));
@@ -101,8 +101,8 @@ function main() {
   fs.writeFileSync(ausgabe, `${JSON.stringify(aus, null, 1)}\n`);
   fs.writeFileSync(OHNE_TEXT_ZIEL, ohneTextModul(aus));
   const leer = Object.values(aus.hms).filter((t) => t === '').length;
-  console.log(`${Object.keys(aus.hms).length} HMS-Codes (${leer} ohne Text), ${Object.keys(aus.fehler).length} Druckfehler-Codes → ${ausgabe}`);
-  console.log(`Nummern ohne Text → ${path.relative(process.cwd(), OHNE_TEXT_ZIEL)}`);
+  console.log(`${Object.keys(aus.hms).length} HMS codes (${leer} without text), ${Object.keys(aus.fehler).length} print error codes → ${ausgabe}`);
+  console.log(`Numbers without text → ${path.relative(process.cwd(), OHNE_TEXT_ZIEL)}`);
 }
 
 if (require.main === module) main();

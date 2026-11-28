@@ -23,30 +23,30 @@ const os = require('os');
 const path = require('path');
 
 const SEITEN = [
-  ['/', 'Übersicht'],
-  ['/druckplan', 'Druckplan'],
+  ['/', 'Overview'],
+  ['/druckplan', 'Print plan'],
   ['/filament', 'Filament'],
-  ['/protokoll', 'Protokoll'],
-  ['/protokoll?pruefen=1', 'Protokoll – bitte prüfen'],
-  ['/statistik', 'Statistik (30 Tage)'],
-  ['/statistik?tage=90', 'Statistik (90 Tage)'],
-  ['/drucker/p2s-1', 'Drucker P2S-1'],
-  ['/drucker/e5m-1', 'Drucker Ender-5 Max'],
-  ['/einstellungen', 'Einstellungen'],
-  ['/katalog', 'Katalog'],
-  ['/wartung', 'Wartung'],
-  ['/wartung/buch/p2s-1', 'Wartungsbuch P2S-1'],
-  ['/geraete', 'Geräte & Passkeys'],
-  ['/mehr', 'Mehr (Handy)'],
+  ['/protokoll', 'Log'],
+  ['/protokoll?pruefen=1', 'Log – please check'],
+  ['/statistik', 'Statistics (30 days)'],
+  ['/statistik?tage=90', 'Statistics (90 days)'],
+  ['/drucker/p2s-1', 'Printer P2S-1'],
+  ['/drucker/e5m-1', 'Printer Ender-5 Max'],
+  ['/einstellungen', 'Settings'],
+  ['/katalog', 'Catalog'],
+  ['/wartung', 'Maintenance'],
+  ['/wartung/buch/p2s-1', 'Maintenance log P2S-1'],
+  ['/geraete', 'Devices & passkeys'],
+  ['/mehr', 'More (phone)'],
 ];
 const VARIANTEN = [
-  { name: 'handy-hell', titel: 'Handy hell', breite: 390, hoehe: 844, faktor: 2, mobil: true, schema: 'light' },
-  { name: 'handy-dunkel', titel: 'Handy dunkel', breite: 390, hoehe: 844, faktor: 2, mobil: true, schema: 'dark' },
-  { name: 'desktop-hell', titel: 'Desktop hell', breite: 1440, hoehe: 900, faktor: 1, mobil: false, schema: 'light' },
-  { name: 'desktop-dunkel', titel: 'Desktop dunkel', breite: 1440, hoehe: 900, faktor: 1, mobil: false, schema: 'dark' },
+  { name: 'handy-hell', titel: 'Phone light', breite: 390, hoehe: 844, faktor: 2, mobil: true, schema: 'light' },
+  { name: 'handy-dunkel', titel: 'Phone dark', breite: 390, hoehe: 844, faktor: 2, mobil: true, schema: 'dark' },
+  { name: 'desktop-hell', titel: 'Desktop light', breite: 1440, hoehe: 900, faktor: 1, mobil: false, schema: 'light' },
+  { name: 'desktop-dunkel', titel: 'Desktop dark', breite: 1440, hoehe: 900, faktor: 1, mobil: false, schema: 'dark' },
   // Listenansicht der Drucker-Seite (gemerkte Wahl in localStorage, wie app.js sie setzt)
   {
-    name: 'desktop-liste-dunkel', titel: 'Desktop Liste dunkel', breite: 1440, hoehe: 900, faktor: 1, mobil: false, schema: 'dark',
+    name: 'desktop-liste-dunkel', titel: 'Desktop list dark', breite: 1440, hoehe: 900, faktor: 1, mobil: false, schema: 'dark',
     speicher: { 'hexfarm.ansicht': 'liste' }, nurPfade: ['/'],
   },
   {
@@ -156,11 +156,11 @@ function imBrowser() {
     else if (el.classList.length) s += `.${[...el.classList].slice(0, 2).join('.')}`;
     if (el.tagName === 'INPUT') s += `[${el.type}]`;
     const t = String(el.innerText || el.value || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 30);
-    return t ? `${s} „${t}“` : s;
+    return t ? `${s} “${t}”` : s;
   };
 
   const sw = document.documentElement.scrollWidth;
-  if (sw > vw + 1) fehler.push(`Seite ist ${sw - vw} px breiter als der Bildschirm`);
+  if (sw > vw + 1) fehler.push(`Page is ${sw - vw} px wider than the screen`);
 
   // über den rechten Rand – außer in waagerecht scrollbaren oder abschneidenden Behältern
   const imBehaelter = (el) => {
@@ -177,7 +177,7 @@ function imBrowser() {
       if (raus.length >= 5) break;
     }
   }
-  if (raus.length) fehler.push(`Über den rechten Rand: ${raus.join(', ')}`);
+  if (raus.length) fehler.push(`Past the right edge: ${raus.join(', ')}`);
 
   // Tippflächen am Handy (WCAG 2.5.8: mindestens 24 × 24 px)
   if (mobil) {
@@ -187,7 +187,7 @@ function imBrowser() {
       const r = el.getBoundingClientRect();
       if (r.width < 24 || r.height < 24) klein.set(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)}`, true);
     }
-    if (klein.size) hinweise.push(`${klein.size} Tippfläche(n) unter 24 × 24 px: ${[...klein.keys()].slice(0, 6).join(', ')}${klein.size > 6 ? ' …' : ''}`);
+    if (klein.size) hinweise.push(`${klein.size} tap target(s) under 24 × 24 px: ${[...klein.keys()].slice(0, 6).join(', ')}${klein.size > 6 ? ' …' : ''}`);
   }
 
   // abgeschnittener Text (Element schneidet ab, ohne „…“ und ohne Tooltip). Text nur für Screenreader
@@ -201,12 +201,12 @@ function imBrowser() {
     if (s.overflowX === 'visible' || !String(el.innerText || '').trim() || nurScreenreader(el, s)) continue;
     if (el.scrollWidth > el.clientWidth + 1 && s.textOverflow !== 'ellipsis' && !el.title) ab.push(name(el));
   }
-  if (ab.length) hinweise.push(`Text abgeschnitten: ${ab.slice(0, 5).join(', ')}${ab.length > 5 ? ' …' : ''}`);
+  if (ab.length) hinweise.push(`Text cut off: ${ab.slice(0, 5).join(', ')}${ab.length > 5 ? ' …' : ''}`);
 
   for (const img of document.images) {
     if (!sichtbar(img)) continue;
-    if (img.complete && img.naturalWidth === 0) fehler.push(`Bild lädt nicht: ${img.getAttribute('src')}`);
-    if (!img.hasAttribute('alt')) hinweise.push(`Bild ohne alt-Text: ${img.getAttribute('src')}`);
+    if (img.complete && img.naturalWidth === 0) fehler.push(`Image does not load: ${img.getAttribute('src')}`);
+    if (!img.hasAttribute('alt')) hinweise.push(`Image without alt text: ${img.getAttribute('src')}`);
   }
 
   const ohneName = [];
@@ -214,7 +214,7 @@ function imBrowser() {
     if (!sichtbar(el) || el.closest('[aria-hidden="true"]')) continue; // bewusst versteckte Doppel-Links
     if (!String(el.innerText || '').trim() && !el.getAttribute('aria-label') && !el.title) ohneName.push(name(el));
   }
-  if (ohneName.length) hinweise.push(`Knöpfe/Links ohne Text oder aria-label: ${ohneName.slice(0, 5).join(', ')}`);
+  if (ohneName.length) hinweise.push(`Buttons/links without text or aria-label: ${ohneName.slice(0, 5).join(', ')}`);
 
   return { fehler, hinweise };
 }
@@ -257,10 +257,10 @@ async function pruefen(cdp, basis, aus, [pfad, titel], v) {
       });
     });
     await s('Page.navigate', { url: `${basis}${pfad}` });
-    if (!(await geladen)) fehler.push(`Seite lädt nicht in ${LADEZEIT_MS / 1000} s`);
+    if (!(await geladen)) fehler.push(`Page does not load within ${LADEZEIT_MS / 1000} s`);
     await warte(RUHE_MS);
     const r = await s('Runtime.evaluate', { expression: `(${imBrowser.toString()})()`, returnByValue: true });
-    const befund = (r.result && r.result.value) || { fehler: ['Prüfung im Browser fehlgeschlagen'], hinweise: [] };
+    const befund = (r.result && r.result.value) || { fehler: ['Check in the browser failed'], hinweise: [] };
 
     // ganze Seite fotografieren: Fenster auf volle Höhe, damit feste Leisten unten bleiben
     const m = await s('Page.getLayoutMetrics');
@@ -282,11 +282,11 @@ function berichtHtml(ergebnisse, { basis, zeit, gesundheit }) {
   const seiten = [...new Map(ergebnisse.map((e) => [e.pfad, e.titel])).entries()];
   const fehlerGesamt = ergebnisse.reduce((n, e) => n + e.fehler.length, 0);
   const hinweiseGesamt = ergebnisse.reduce((n, e) => n + e.hinweise.length, 0);
-  const marke = (e) => (e.fehler.length ? `<span class="rot">${e.fehler.length} Fehler</span>`
-    : e.hinweise.length ? `<span class="gelb">${e.hinweise.length} Hinweis${e.hinweise.length === 1 ? '' : 'e'}</span>` : '<span class="gruen">✓</span>');
+  const marke = (e) => (e.fehler.length ? `<span class="rot">${e.fehler.length} error${e.fehler.length === 1 ? '' : 's'}</span>`
+    : e.hinweise.length ? `<span class="gelb">${e.hinweise.length} note${e.hinweise.length === 1 ? '' : 's'}</span>` : '<span class="gruen">✓</span>');
   return `<!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HEX-FARM Oberflächen-Prüfung</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HEX-FARM interface check</title>
 <style>
   :root { --grund:#f4f2ec; --karte:#fff; --text:#1c1c1c; --leise:#6f6e6a; --rand:#e2dfd6; --rot:#c62828; --gelb:#8a5a00; --gruen:#2e7d32; }
   @media (prefers-color-scheme: dark) { :root { --grund:#141414; --karte:#1f1f1f; --text:#ececec; --leise:#a09f9a; --rand:#333; --rot:#ef5350; --gelb:#f0b429; --gruen:#66bb6a; } }
@@ -303,18 +303,18 @@ function berichtHtml(ergebnisse, { basis, zeit, gesundheit }) {
   ul { margin:8px 0 0; padding-left:20px; } li { margin:2px 0; overflow-wrap:anywhere; }
 </style></head><body>
 <header>
-  <h1>HEX-FARM · Oberflächen-Prüfung</h1>
-  <div class="leise">${esc(zeit)} · ${esc(basis)} · HEX-FARM ${esc(gesundheit.version || '?')}${gesundheit.sim ? ' (Simulation)' : ''} ·
-    ${seiten.length} Seiten × ${VARIANTEN.length} Ansichten</div>
-  <p>${fehlerGesamt ? `<span class="rot">${fehlerGesamt} Fehler</span>` : '<span class="gruen">Keine Fehler</span>'} ·
-    ${hinweiseGesamt ? `<span class="gelb">${hinweiseGesamt} Hinweise</span>` : 'keine Hinweise'} – Bild anklicken für volle Größe.</p>
+  <h1>HEX-FARM · interface check</h1>
+  <div class="leise">${esc(zeit)} · ${esc(basis)} · HEX-FARM ${esc(gesundheit.version || '?')}${gesundheit.sim ? ' (simulation)' : ''} ·
+    ${seiten.length} pages × ${VARIANTEN.length} views</div>
+  <p>${fehlerGesamt ? `<span class="rot">${fehlerGesamt} errors</span>` : '<span class="gruen">No errors</span>'} ·
+    ${hinweiseGesamt ? `<span class="gelb">${hinweiseGesamt} notes</span>` : 'no notes'} – click an image for full size.</p>
   <nav>${seiten.map(([pfad, titel]) => `<a href="#${esc(encodeURIComponent(pfad))}">${esc(titel)}</a>`).join('')}</nav>
 </header>
 ${seiten.map(([pfad, titel]) => {
     const zeilen = ergebnisse.filter((e) => e.pfad === pfad);
     const befunde = zeilen.flatMap((e) => [
-      ...e.fehler.map((f) => `<li><span class="rot">Fehler</span> · ${esc(e.varianteTitel)}: ${esc(f)}</li>`),
-      ...e.hinweise.map((h) => `<li><span class="gelb">Hinweis</span> · ${esc(e.varianteTitel)}: ${esc(h)}</li>`),
+      ...e.fehler.map((f) => `<li><span class="rot">Error</span> · ${esc(e.varianteTitel)}: ${esc(f)}</li>`),
+      ...e.hinweise.map((h) => `<li><span class="gelb">Note</span> · ${esc(e.varianteTitel)}: ${esc(h)}</li>`),
     ]);
     return `<section id="${esc(encodeURIComponent(pfad))}"><h2>${esc(titel)} <code>${esc(pfad)}</code></h2>
   <div class="reihe">${zeilen.map((e) => `<figure class="${e.variante.startsWith('handy') ? 'handy' : 'desktop'}">
@@ -331,14 +331,14 @@ async function main() {
   const a = argumente(process.argv.slice(2));
   const chrome = chromeFinden(a.chrome);
   if (!chrome) {
-    console.error('Chrome nicht gefunden – mit CHROME=/pfad/zu/chrome oder --chrome angeben.');
+    console.error('Chrome not found – give it with CHROME=/path/to/chrome or --chrome.');
     process.exit(2);
   }
   let gesundheit;
   try {
     gesundheit = await (await fetch(`${a.basis}/gesundheit`)).json();
   } catch (e) {
-    console.error(`HEX-FARM ist unter ${a.basis} nicht erreichbar (${e.message}).`);
+    console.error(`HEX-FARM is not reachable at ${a.basis} (${e.message}).`);
     process.exit(2);
   }
   const seiten = a.seiten ? a.seiten.map((p) => SEITEN.find(([s]) => s === p) || [p, p]) : SEITEN;
@@ -356,7 +356,7 @@ async function main() {
         if (v.nurPfade && !v.nurPfade.includes(seite[0])) continue;
         const e = await pruefen(cdp, a.basis, a.aus, seite, v);
         ergebnisse.push(e);
-        zeile.push(`${v.name} ${e.fehler.length ? `${e.fehler.length} Fehler` : e.hinweise.length ? `${e.hinweise.length} Hinw.` : '✓'}`);
+        zeile.push(`${v.name} ${e.fehler.length ? `${e.fehler.length} err.` : e.hinweise.length ? `${e.hinweise.length} notes` : '✓'}`);
       }
       console.log(`${seite[1].padEnd(26)} ${zeile.join(' · ')}`);
     }
@@ -376,7 +376,7 @@ async function main() {
   fs.writeFileSync(path.join(a.aus, 'bericht.html'), berichtHtml(ergebnisse, { basis: a.basis, zeit, gesundheit }));
   const fehler = ergebnisse.reduce((n, e) => n + e.fehler.length, 0);
   const hinweise = ergebnisse.reduce((n, e) => n + e.hinweise.length, 0);
-  console.log(`\n${fehler} Fehler, ${hinweise} Hinweise · Bericht: ${path.join(a.aus, 'bericht.html')}`);
+  console.log(`\n${fehler} errors, ${hinweise} notes · report: ${path.join(a.aus, 'bericht.html')}`);
   process.exit(fehler ? 1 : 0);
 }
 

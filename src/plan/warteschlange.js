@@ -25,6 +25,7 @@
 // ============================================================
 const druckplan = require('./druckplan');
 const vorgaben = require('../vorgaben');
+const { t } = require('../sprache');
 
 const REIHENFOLGE = 'COALESCE(a.reihenfolge, 9007199254740991), a.erstellt, a.id';
 const SPITZE_SQL = "(SELECT COALESCE(MIN(reihenfolge), 1) - 1 FROM druckauftrag WHERE status = 'geplant')";
@@ -66,7 +67,7 @@ function verschieben(db, id, richtung) {
   return db.transaction(() => {
     const reihe = liste(db);
     const i = reihe.findIndex((a) => a.id === Number(id));
-    if (i < 0) throw new Error('Auftrag nicht in der Warteschlange');
+    if (i < 0) throw new Error(t('Job not in the queue'));
     let neu = reihe.slice();
     if (richtung === 'oben') neu = [reihe[i], ...reihe.filter((_, j) => j !== i)];
     else {
@@ -84,9 +85,9 @@ function verschieben(db, id, richtung) {
 function zielPruefen(db, dd, druckerId) {
   if (!druckerId) return null;
   const d = db.prepare('SELECT id, name, modell, printflow FROM drucker WHERE id = ?').get(String(druckerId));
-  if (!d) throw new Error('Drucker nicht gefunden');
+  if (!d) throw new Error(t('Printer not found'));
   if (!druckplan.kompatibel({ ...dd, aktiv: 1 }, { modell: d.modell, printflow: Boolean(d.printflow) })) {
-    throw new Error(`${dd.name} passt nicht zu ${d.name} (Modell oder PrintFlow)`);
+    throw new Error(t('{datei} does not fit {name} (model or PrintFlow)', { datei: dd.name, name: d.name }));
   }
   return d;
 }
@@ -94,7 +95,7 @@ function zielPruefen(db, dd, druckerId) {
 function zielSetzen(db, id, druckerId) {
   const a = db.prepare(`SELECT d.name, d.aktiv, d.modelle, d.platten, d.material FROM druckauftrag a
     JOIN druckdatei d ON d.id = a.druckdatei_id WHERE a.id = ? AND a.status = 'geplant'`).get(Number(id));
-  if (!a) throw new Error('Auftrag nicht in der Warteschlange');
+  if (!a) throw new Error(t('Job not in the queue'));
   const ziel = zielPruefen(db, a, druckerId);
   db.prepare("UPDATE druckauftrag SET drucker_ziel = ? WHERE id = ? AND status = 'geplant'").run(ziel ? ziel.id : null, Number(id));
   return true;

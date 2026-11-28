@@ -71,7 +71,7 @@ function erstellen(ctx = {}) {
   let zuletztAbfrage = null;
 
   function warnen(e) {
-    if (log) log.warn(`[übersicht] ${e.message}`);
+    if (log) log.warn(`[overview] ${e.message}`);
   }
 
   function gepuffert(cache, schluessel, dauerMs, jetzt, laden) {

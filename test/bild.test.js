@@ -183,12 +183,12 @@ test('App-Symbole: erzeugte PNGs gültig, Größen und Manifest passen', () => {
   assert.doesNotMatch(svg, /<script|on\w+=|href=/i);
 
   const manifest = JSON.parse(fs.readFileSync(path.join(PUBLIC, 'manifest.webmanifest'), 'utf8'));
-  assert.strictEqual(manifest.name, 'HEX-FARM Druckfarm');
+  assert.strictEqual(manifest.name, 'HEX-FARM print farm');
   assert.strictEqual(manifest.short_name, 'HEX-FARM');
   assert.strictEqual(manifest.start_url, '/');
   assert.strictEqual(manifest.scope, '/');
   assert.strictEqual(manifest.display, 'standalone');
-  assert.strictEqual(manifest.lang, 'de');
+  assert.strictEqual(manifest.lang, 'en');
   assert.strictEqual(manifest.background_color, '#1c1c1c');
   assert.strictEqual(manifest.theme_color, '#1c1c1c');
   const icons = manifest.icons.map((i) => `${i.src} ${i.sizes} ${i.type} ${i.purpose}`);

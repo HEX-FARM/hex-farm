@@ -5,6 +5,7 @@
 // ============================================================
 const { EventEmitter } = require('events');
 const { leererZustand, ampelFuer, BEKANNT_AUS } = require('./normalform');
+const { t } = require('../sprache');
 const { fingerabdruck } = require('../jobs/fingerabdruck');
 const { einstellung, einstellungSetzen } = require('../db');
 
@@ -42,8 +43,8 @@ const KENNUNG = /^[A-Za-z0-9_.:-]{1,64}$/;
 // JSON-Text oder null, wenn zu groß oder nicht darstellbar (z. B. zu tief verschachtelt → RangeError)
 function jsonBegrenzt(wert, max) {
   try {
-    const t = JSON.stringify(wert);
-    return typeof t === 'string' && t.length <= max ? t : null;
+    const tl = JSON.stringify(wert);
+    return typeof tl === 'string' && tl.length <= max ? tl : null;
   } catch (e) {
     return null;
   }
@@ -152,13 +153,13 @@ class Manager extends EventEmitter {
     try {
       adapter.start();
     } catch (e) {
-      this.log.error(`[${d.id}] Adapter-Start fehlgeschlagen: ${e.message}`);
+      this.log.error(`[${d.id}] adapter start failed: ${e.message}`);
     }
   }
 
   // gleiche Meldung je Drucker höchstens einmal je Minute im Log
   verarbeitungsFehler(id, e) {
-    const text = `[${id}] Daten vom Drucker nicht verarbeitet: ${String((e && e.message) || e).slice(0, 300)}`;
+    const text = `[${id}] data from the printer not processed: ${String((e && e.message) || e).slice(0, 300)}`;
     const jetzt = Date.now();
     this.fehlerZuletzt = this.fehlerZuletzt || new Map();
     const z = this.fehlerZuletzt.get(id);
@@ -180,7 +181,7 @@ class Manager extends EventEmitter {
     }
     z.n += 1;
     if (z.n === max + 1) {
-      this.log.warn(`[${id}] Über ${max} ${art === 'intervall' ? 'Statuswechsel' : 'Ereignisse'} in dieser Stunde – bis zur nächsten Stunde nicht mehr gespeichert.`);
+      this.log.warn(`[${id}] over ${max} ${art === 'intervall' ? 'status changes' : 'events'} in this hour – not saved until the next hour.`);
     }
     return z.n <= max;
   }
@@ -239,7 +240,7 @@ class Manager extends EventEmitter {
     const liste = this.roh.get(id) || [];
     // Ring nach Anzahl UND Größe begrenzt: große Nachrichten nur als Größenangabe
     const json = jsonBegrenzt(nachricht, MAX_ROH_EINTRAG);
-    liste.push({ zeit: Date.now(), nachricht: json ? nachricht : { hexfarm: 'Nachricht zu groß oder zu tief – nicht gemerkt' } });
+    liste.push({ zeit: Date.now(), nachricht: json ? nachricht : { hexfarm: 'message too large or too deep – not kept' } });
     if (liste.length > RING_ROH) liste.shift();
     this.roh.set(id, liste);
   }
@@ -301,11 +302,11 @@ class Manager extends EventEmitter {
     // Gilt auch für PrintFlow: nach einem Abbruch wechselt der Plattenwechsler nicht.
     let abgebrochen = false;
     if (z.status === 'fehler' && this.abgebrochen(id, z)) {
-      z = { ...z, status: 'fertig', hinweis: 'Abgebrochen – Platte abnehmen' };
+      z = { ...z, status: 'fertig', hinweis: t('Cancelled – clear the plate') };
       abgebrochen = true;
     }
     if (z.status !== 'fertig') return z;
-    if (d.printflow && !abgebrochen) return { ...z, status: 'bereit', hinweis: 'PrintFlow: Platte wird automatisch gewechselt' };
+    if (d.printflow && !abgebrochen) return { ...z, status: 'bereit', hinweis: t('PrintFlow: the plate is changed automatically') };
     const leer = einstellung(this.db, `platte_leer:${id}`);
     if (leer && leer === this.platteKennung(d, z)) return { ...z, status: 'bereit' };
     return z;

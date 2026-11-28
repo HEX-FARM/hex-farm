@@ -13,8 +13,8 @@ const STUNDE = 3600000;
 
 // Beginn (ms) des lokalen Kalendertags 'YYYY-MM-DD'
 function tagesBeginn(tag) {
-  const [j, m, t] = tag.split('-').map(Number);
-  const utc = Date.UTC(j, m - 1, t);
+  const [j, m, tl] = tag.split('-').map(Number);
+  const utc = Date.UTC(j, m - 1, tl);
   // lokale Mitternacht liegt zwischen UTC−14 h und UTC+14 h – in 15-min-Schritten suchen
   for (let ms = utc - 14 * STUNDE; ms <= utc + 14 * STUNDE; ms += 15 * 60000) {
     if (tagSchluessel(ms) === tag) return ms;
@@ -50,9 +50,9 @@ function druckzeitJeDruckerTag(db, tage, jetzt = Date.now()) {
   const ergebnis = new Map(); // drucker → Map(tag → ms)
   for (const z of zeilen) {
     const proTag = ergebnis.get(z.drucker_id) || new Map();
-    for (const t of tage) {
-      const ms = ueberlappung(z.von, z.bis, t.start, t.ende);
-      if (ms > 0) proTag.set(t.tag, (proTag.get(t.tag) || 0) + ms);
+    for (const tl of tage) {
+      const ms = ueberlappung(z.von, z.bis, tl.start, tl.ende);
+      if (ms > 0) proTag.set(tl.tag, (proTag.get(tl.tag) || 0) + ms);
     }
     ergebnis.set(z.drucker_id, proTag);
   }
@@ -80,8 +80,8 @@ function jobsImZeitraum(db, von, bis) {
 
 // ISO-Kalenderwoche (lokal) als 'KW 39'
 function kalenderwoche(ms) {
-  const [j, m, t] = tagSchluessel(ms).split('-').map(Number);
-  const d = new Date(Date.UTC(j, m - 1, t));
+  const [j, m, tl] = tagSchluessel(ms).split('-').map(Number);
+  const d = new Date(Date.UTC(j, m - 1, tl));
   const wt = d.getUTCDay() || 7;
   d.setUTCDate(d.getUTCDate() + 4 - wt);
   const jahresBeginn = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
@@ -121,10 +121,10 @@ function berechnen(db, { tage: anzahlTage = 30, jetzt = Date.now(), betriebsstun
   });
 
   // Druckstunden je Tag (alle Drucker)
-  const stundenJeTag = tage.map((t) => {
+  const stundenJeTag = tage.map((tl) => {
     let ms = 0;
-    for (const proTag of druckzeit.values()) ms += proTag.get(t.tag) || 0;
-    return { tag: t.tag, stunden: ms / STUNDE };
+    for (const proTag of druckzeit.values()) ms += proTag.get(tl.tag) || 0;
+    return { tag: tl.tag, stunden: ms / STUNDE };
   });
 
   // Jobs
@@ -135,11 +135,11 @@ function berechnen(db, { tage: anzahlTage = 30, jetzt = Date.now(), betriebsstun
   const erfolgsquote = bewertet ? ergebnisse.fertig / bewertet : null;
 
   // Teile (aus fertigen Jobs × Stückliste der Druckdatei – unabhängig von der Lagerquelle)
-  const teileJeTeil = db.prepare(`SELECT t.name AS teil, SUM(j.platten_ist * dt.stueck_platte) AS stueck
-    FROM job j JOIN druckdatei_teil dt ON dt.druckdatei_id = j.druckdatei_id JOIN teil t ON t.id = dt.teil_id
+  const teileJeTeil = db.prepare(`SELECT tl.name AS teil, SUM(j.platten_ist * dt.stueck_platte) AS stueck
+    FROM job j JOIN druckdatei_teil dt ON dt.druckdatei_id = j.druckdatei_id JOIN teil tl ON tl.id = dt.teil_id
     WHERE j.ergebnis = 'fertig' AND j.ende >= ? AND j.ende < ? AND j.platten_ist > 0
-    GROUP BY t.id ORDER BY stueck DESC`).all(von, bis);
-  const teileGesamt = teileJeTeil.reduce((a, t) => a + (t.stueck || 0), 0);
+    GROUP BY tl.id ORDER BY stueck DESC`).all(von, bis);
+  const teileGesamt = teileJeTeil.reduce((a, tl) => a + (tl.stueck || 0), 0);
 
   // Filament je Woche
   const wochen = new Map();

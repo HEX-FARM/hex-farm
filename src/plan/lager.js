@@ -6,12 +6,14 @@
 // ============================================================
 
 // Bestand je Teil mit Buchungen – dieselbe Summe für bestand() und saetze()
+const { t } = require('../sprache');
+
 const SUMME_JE_TEIL = 'SELECT teil_id, SUM(menge) AS summe FROM lagerbuchung GROUP BY teil_id';
 
 // Bestand aller Teile als Objekt { teilId: menge } (Teile ohne Buchung = 0)
 function bestand(db) {
   const erg = {};
-  for (const t of db.prepare('SELECT id FROM teil').all()) erg[t.id] = 0;
+  for (const tl of db.prepare('SELECT id FROM teil').all()) erg[tl.id] = 0;
   for (const z of db.prepare(SUMME_JE_TEIL).all()) {
     erg[z.teil_id] = z.summe || 0;
   }
@@ -24,9 +26,9 @@ function bestandTeil(db, teilId) {
 
 // Teileliste mit Bestand (für Katalog/Anzeige)
 function bestandListe(db) {
-  return db.prepare(`SELECT t.*, COALESCE(SUM(l.menge), 0) AS bestand
-    FROM teil t LEFT JOIN lagerbuchung l ON l.teil_id = t.id
-    GROUP BY t.id ORDER BY t.name`).all();
+  return db.prepare(`SELECT tl.*, COALESCE(SUM(l.menge), 0) AS bestand
+    FROM teil tl LEFT JOIN lagerbuchung l ON l.teil_id = tl.id
+    GROUP BY tl.id ORDER BY tl.name`).all();
 }
 
 // Ganze Sätze je Artikel mit Stückliste – eine Abfrage für alle Artikel.
@@ -36,9 +38,9 @@ function bestandListe(db) {
 // → Map sku → { saetze, teileAnzahl, engpass: [{ teil_id, name, bestand, menge }] }
 function saetze(db) {
   const erg = new Map();
-  const zeilen = db.prepare(`SELECT at.sku, at.teil_id, at.menge, t.name, COALESCE(b.summe, 0) AS bestand
-    FROM artikel_teil at JOIN teil t ON t.id = at.teil_id LEFT JOIN (${SUMME_JE_TEIL}) b ON b.teil_id = at.teil_id
-    WHERE at.menge > 0 ORDER BY at.sku, t.name`).all();
+  const zeilen = db.prepare(`SELECT at.sku, at.teil_id, at.menge, tl.name, COALESCE(b.summe, 0) AS bestand
+    FROM artikel_teil at JOIN teil tl ON tl.id = at.teil_id LEFT JOIN (${SUMME_JE_TEIL}) b ON b.teil_id = at.teil_id
+    WHERE at.menge > 0 ORDER BY at.sku, tl.name`).all();
   for (const z of zeilen) {
     const n = Math.floor(Math.max(0, z.bestand) / z.menge);
     const teil = { teil_id: z.teil_id, name: z.name, bestand: z.bestand, menge: z.menge };
@@ -58,10 +60,10 @@ function saetze(db) {
 // Differenz 0 gebucht (Nachweis „gezählt am …"), eine Korrektur nicht.
 function korrektur(db, teilId, neuerBestand, notiz = null, { grund = 'korrektur', jetzt = Date.now() } = {}) {
   const ziel = Number(neuerBestand);
-  if (!Number.isInteger(ziel) || ziel < 0) throw new Error('Bestand muss eine ganze Zahl ≥ 0 sein');
+  if (!Number.isInteger(ziel) || ziel < 0) throw new Error(t('Stock must be a whole number ≥ 0'));
   if (!['korrektur', 'inventur'].includes(grund)) throw new Error(`Unbekannter Grund: ${grund}`);
   const teil = db.prepare('SELECT id FROM teil WHERE id = ?').get(teilId);
-  if (!teil) throw new Error('Teil nicht gefunden');
+  if (!teil) throw new Error(t('Part not found'));
   return db.transaction(() => {
     const alt = bestandTeil(db, teilId);
     const differenz = ziel - alt;

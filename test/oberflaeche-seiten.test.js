@@ -170,7 +170,7 @@ test('Einstellungen: Zugangscode im Drucker-Formular – Feld nur für Bambu, ge
   assert.match(formular('p2s-1'), /<label>Zugangscode \(LAN-Code vom Drucker-Display, nur Bambu\)<input name="zugangscode" type="password" autocomplete="off"\s+spellcheck="false" maxlength="32" class="mono" placeholder="gespeichert – leer lassen = bleibt"><\/label>/);
   assert.ok(formular('p2s-1').includes('name="zugangscode_entfernen" value="1"'));
   // A1 (Code in der .env): kein Feld, nur der Hinweis mit dem Variablennamen
-  assert.ok(!formular('a1-1').includes('name="zugangscode"') && formular('a1-1').includes('steht in der .env (<span class="mono">DRUCKER_A1_1_CODE</span>)'));
+  assert.ok(!formular('a1-1').includes('name="zugangscode"') && formular('a1-1').includes('steht in der .env (<span class="mono">PRINTER_A1_1_CODE</span>)'));
   // Ender (manuell): kein Feld; neuer Drucker: Feld ohne „entfernen"
   assert.ok(!formular('e5m-1').includes('zugangscode'));
   const neu = html.slice(html.indexOf('<input type="hidden" name="neu" value="1">'));
@@ -222,7 +222,7 @@ test('Anmelden: Karte in der Mitte mit Sechseck und Wortmarke, „Anmelden" als 
   const ohnePw = seiteLogin({ passkeys: 1, origin: 'https://farm.example' });
   assert.match(ohnePw, /<details class="notfall-box">[\s\S]*?name="code"[\s\S]*?<button class="haupt" type="submit">Mit Notfall-Code anmelden<\/button>/);
   assert.ok(!ohnePw.includes('name="passwort"') && ohnePw.includes('<span class="mono">node tools/zugang-notfall.js</span>') && !ohnePw.includes('docker'));
-  assert.ok(ohnePw.includes('Auf dem HEX-FARM-Rechner ausführen: <span class="mono">hex-farm zugang</span> (bzw. im HEX-FARM-Ordner'));
+  assert.ok(ohnePw.includes('Auf dem HEX-FARM-Rechner ausführen: <span class="mono">hex-farm access</span> (bzw. im HEX-FARM-Ordner'));
   assert.ok(!html.includes('<img src=x'));
   for (const s of ['<link rel="manifest" href="/static/manifest.webmanifest">', '<link rel="icon" href="/static/icon.svg" type="image/svg+xml">',
     '<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">']) assert.ok(kopf(html).includes(s), s);
@@ -235,7 +235,7 @@ test('Anmelden: Karte in der Mitte mit Sechseck und Wortmarke, „Anmelden" als 
   // erster Start ohne Passwort (0.10): Einrichtungscode, kein Passwortfeld
   html = seiteLogin({ passkeys: 0 });
   assert.match(html, /<label for="code">Einrichtungscode<\/label>\s*<input id="code" name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" required autofocus>\s*<button class="gold" type="submit">Weiter – Passkey einrichten<\/button>/);
-  assert.ok(!html.includes('name="passwort"') && html.includes('Den Code erzeugst du auf dem HEX-FARM-Rechner mit <span class="mono">hex-farm zugang</span>'));
+  assert.ok(!html.includes('name="passwort"') && html.includes('Den Code erzeugst du auf dem HEX-FARM-Rechner mit <span class="mono">hex-farm access</span>'));
   assert.ok(!html.includes('journalctl'), 'der Code steht nicht im Log');
   // kein Sitzungsschlüssel: Hinweis aufs Log
   assert.match(seiteLogin({ nichtEingerichtet: true }), /<div class="warn">Die Anmeldung ist nicht bereit: HEX-FARM konnte keinen Sitzungsschlüssel anlegen/);

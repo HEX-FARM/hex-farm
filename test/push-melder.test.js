@@ -283,7 +283,7 @@ test('Nutzlast: „ereignis" ist die Zeit des Geschehens (Job-Ende), sonst die S
   const ev = melder.ereignis({ kategorie: 'fertig', drucker: D, titel: 'P2S-1: Platte abnehmen', text: 'Dose  fertig.\n  Danach tippen. ', zeit: T - 90000 });
   assert.strictEqual(ev.text, 'Dose fertig.\nDanach tippen.');
   assert.deepStrictEqual(melder.nutzlast(ev, T), {
-    titel: 'P2S-1: Platte abnehmen', text: 'Dose fertig.\nDanach tippen.', tag: 'drucker-p2s-1', url: '/drucker/p2s-1', dringend: false, zeit: T, ereignis: T - 90000,
+    titel: 'P2S-1: Platte abnehmen', text: 'Dose fertig.\nDanach tippen.', tag: 'drucker-p2s-1', url: '/drucker/p2s-1', dringend: false, zeit: T, sprache: 'de', ereignis: T - 90000,
   });
   assert.strictEqual(melder.nutzlast(melder.ereignis({ kategorie: 'test', titel: 't' }), T).ereignis, T);
 });

@@ -5,6 +5,7 @@ const assert = require('node:assert');
 const path = require('path');
 const fs = require('fs');
 const vm = require('vm');
+const sprache = require('../src/sprache');
 const { starten } = require('./helfer/server');
 const auth = require('../src/web/auth');
 const passkey = require('../src/web/passkey');
@@ -43,7 +44,8 @@ function browser(basis, geraet, elemente, { origin = PUB, sicher = true } = {}) 
     atob, btoa, Promise, Error, Uint8Array, JSON, String, Array,
     HTMLFormElement: { prototype: { submit() { kontext.abgesendet = this; } } },
     document: {
-      getElementById: (id) => elemente[id] || null,
+      // Deutsch wie in der Seite (src/web/rahmen.js legt die Texte als <script id="texte"> bei)
+      getElementById: (id) => elemente[id] || (id === 'texte' ? { textContent: JSON.stringify(sprache.clientTexte() || {}) } : null),
       querySelector: (sel) => (sel === '[data-origin]' ? Object.values(elemente).find((e) => e.attrs['data-origin']) || null : null),
       addEventListener: (t, fn, cap) => dokHoerer.push([t, fn, cap]),
     },

@@ -31,6 +31,7 @@ const { Relay, KameraFehler, MJPEG_KOEPFE } = require('./relay');
 const { QuelleFfmpeg, rtspsEingabe, urlEingabe, urlErlaubt } = require('./quelleFfmpeg');
 const { QuelleBambu6000 } = require('./quelleBambu6000');
 const { QuelleSim } = require('./quelleSim');
+const { t } = require('../sprache');
 
 const ARTEN = ['rtsps', 'bambu6000', 'url', 'sim'];
 const DRUCKER_KAMERAS = ['rtsps', 'bambu6000']; // im Drucker eingebaut – ohne Drucker kein Bild
@@ -38,7 +39,7 @@ const WARTEN_ERSTES_BILD_MS = 6000;
 const RTSPS_LEASE_MS = 120000;
 const RTSPS_MODI = ['live', 'standbild'];
 const ABWEISUNG_MERKEN_MS = 60000; // so lange nennt grund() eine Abweisung an der Grenze
-const OFFLINE_TEXT = 'Drucker offline – Kamera nicht verfügbar';
+const OFFLINE_TEXT = t('Printer offline – camera not available');
 
 // Topf einer Kamera-Art: 'port6000' (bambu6000) oder 'ffmpeg' (alles andere)
 const topfVon = (art) => (art === 'bambu6000' ? 'port6000' : 'ffmpeg');
@@ -100,13 +101,13 @@ class KameraDienst {
   konfigFehler(d, art) {
     // eingebaute Bambu-Kamera an einem anderen Drucker (z. B. alte Formular-Vorgabe „rtsps" bei einem Ender)
     if (DRUCKER_KAMERAS.includes(art) && d.adapter && d.adapter !== 'bambu') {
-      return `Kamera nicht eingerichtet: „${art}“ gibt es nur bei Bambu-Druckern – in den Einstellungen „keine“ wählen`;
+      return t('Camera not set up: “{art}” only exists on Bambu printers – choose “{keine}” in the settings', { art, keine: t('none') });
     }
     if (art === 'rtsps' || art === 'bambu6000') {
-      if (!d.host) return 'Kamera nicht eingerichtet: Adresse (host) fehlt';
-      if (!this.code(d.id)) return `Kamera nicht eingerichtet: Zugangscode fehlt (${this.config.envName ? this.config.envName(d.id, 'CODE') : 'DRUCKER_<ID>_CODE'})`;
+      if (!d.host) return t('Camera not set up: address (host) missing');
+      if (!this.code(d.id)) return t('Camera not set up: access code missing ({name})', { name: this.config.envName ? this.config.envName(d.id, 'CODE') : 'PRINTER_<ID>_CODE' });
     }
-    if (art === 'url' && !urlErlaubt(d.kamera_url)) return 'Kamera nicht eingerichtet: kamera_url fehlt oder ist ungültig';
+    if (art === 'url' && !urlErlaubt(d.kamera_url)) return t('Camera not set up: kamera_url missing or invalid');
     return null;
   }
 
@@ -134,7 +135,7 @@ class KameraDienst {
   relayFuer(id) {
     if (this.gestoppt) throw new KameraFehler('Kamera-Dienst beendet', 503);
     const d = this.drucker(id);
-    if (!d) throw new KameraFehler('Unbekannter Drucker', 404);
+    if (!d) throw new KameraFehler(t('Unknown printer'), 404);
     const art = this.art(d);
     if (!art) throw new KameraFehler('Keine Kamera eingerichtet', 404);
     const grund = this.konfigFehler(d, art);
@@ -196,11 +197,11 @@ class KameraDienst {
       .sort((a, b) => a.zuletztBenutzt - b.zuletztBenutzt);
     if (kandidaten.length < zuViel) {
       throw new KameraFehler(fuerLive
-        ? `Zu viele Kameras gleichzeitig (höchstens ${max}) – bitte eine Live-Ansicht schließen`
-        : `Kamera belegt – höchstens ${max} gleichzeitig, eine andere wird gerade angesehen`, 503);
+        ? t('Too many cameras at once (at most {max}) – please close a live view', { max })
+        : t('Camera busy – at most {max} at once, another one is being watched', { max }), 503);
     }
     for (const r of kandidaten.slice(0, zuViel)) {
-      if (this.log && this.log.log) this.log.log(`[kamera] ${r.id} beendet (Limit ${max}, gebraucht für ${relay.id})`);
+      if (this.log && this.log.log) this.log.log(`[camera] ${r.id} ended (limit ${max}, needed for ${relay.id})`);
       r.verdraengen();
     }
     return true;
@@ -239,17 +240,17 @@ class KameraDienst {
   // Warum gerade kein Bild? (kurz, ohne Geheimnisse)
   hinweis(id) {
     const relay = this.relays.get(id);
-    if (!relay) return 'Kein Kamerabild';
-    if (relay.gesperrt) return `Kamera freigegeben – wieder verfügbar in ${relay.sperreRestS()} s`;
-    if (relay.letzterFehler) return `Kein Kamerabild: ${relay.letzterFehler}`;
-    return 'Kein Kamerabild (noch keine Verbindung)';
+    if (!relay) return t('No camera image');
+    if (relay.gesperrt) return t('Camera released – available again in {n} s', { n: relay.sperreRestS() });
+    if (relay.letzterFehler) return t('No camera image: {fehler}', { fehler: relay.letzterFehler });
+    return t('No camera image (no connection yet)');
   }
 
   // Warum gerade kein Bild? Wie hinweis(), aber auch für Konfigurations- und Offline-Fälle
   // und für Abweisungen an der Grenze. Startet nichts und verlängert keine Lease.
   grund(id) {
     const d = this.drucker(id);
-    if (!d) return 'Unbekannter Drucker';
+    if (!d) return t('Unknown printer');
     const art = this.art(d);
     if (!art) return 'Keine Kamera eingerichtet';
     const konfig = this.konfigFehler(d, art);

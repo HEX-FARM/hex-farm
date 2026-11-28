@@ -22,6 +22,7 @@ const { symbol } = require('../symbole');
 const { leiste } = require('../abzeichen');
 const { zahl, datum, datumJahr, datumZeit, tagSchluessel, tagNummer } = require('../format');
 const { lokalZuMs } = require('./protokoll');
+const { t, tx, th, tn } = require('../../sprache');
 
 const STIL = `<style>
   .w-gruppe { margin:0 0 14px; padding:4px 0 4px 14px; border-left:3px solid var(--rot); }
@@ -96,41 +97,41 @@ const STIL = `<style>
   .w-neu > summary { cursor:pointer; font-weight:800; padding:10px 0; }
 </style>`;
 
-const plural = (n, eins, mehr) => `${zahl(n)} ${n === 1 ? eins : mehr}`;
-const intervallText = (h, t) => [h ? `${zahl(h)} h` : '', t ? plural(t, 'Tag', 'Tage') : ''].filter(Boolean).join(' oder ');
+const tage = (n) => tn(n, '{n} day', '{n} days', { n: zahl(n) });
+const intervallText = (h, tg) => [h ? `${zahl(h)} h` : '', tg ? tage(tg) : ''].filter(Boolean).join(` ${t('or')} `);
 const modelleText = (modelle) => {
   const l = String(modelle || '').split(',').map((m) => m.trim()).filter(Boolean);
-  return l.length ? l.map(modellName).join(', ') : 'alle Modelle';
+  return l.length ? l.map(modellName).join(', ') : t('all models');
 };
 
 // geschätzter Termin: „heute", „morgen", „ca. 12.11." (anderes Jahr: „ca. 12.11.2027")
 function terminText(ms, jetzt) {
   if (ms == null || !Number.isFinite(ms)) return '';
-  const tage = tagNummer(ms) - tagNummer(jetzt);
-  if (tage <= 0) return 'heute';
-  if (tage === 1) return 'morgen';
-  return `ca. ${tagSchluessel(ms).slice(0, 4) === tagSchluessel(jetzt).slice(0, 4) ? datum(ms) : datumJahr(ms)}`;
+  const bis = tagNummer(ms) - tagNummer(jetzt);
+  if (bis <= 0) return t('today');
+  if (bis === 1) return t('tomorrow');
+  return t('about {datum}', { datum: tagSchluessel(ms).slice(0, 4) === tagSchluessel(jetzt).slice(0, 4) ? datum(ms) : datumJahr(ms) });
 }
 
 // ab wann gezählt wird – für Zeilen und Titel
 function abText(s) {
-  if (s.art === 'erledigt') return `seit der Wartung am ${datumJahr(s.ab)}`;
-  if (s.art === 'neu') return 'seit neu (alle Druckstunden)';
-  if (s.art === 'live') return `seit den ersten Daten am ${datumJahr(s.ab)}`;
-  return `seit Programmstart ${datumJahr(s.ab)}`;
+  if (s.art === 'erledigt') return t('since the maintenance on {datum}', { datum: datumJahr(s.ab) });
+  if (s.art === 'neu') return t('since new (all print hours)');
+  if (s.art === 'live') return t('since the first data on {datum}', { datum: datumJahr(s.ab) });
+  return t('since the schedule started {datum}', { datum: datumJahr(s.ab) });
 }
 
 // gezählt nach dem Intervall, das weiter ist: „158 h" bzw. „31 Tage"
 // abgerundet: „149 / 150 h" ist noch nicht fällig, „150 / 150 h" schon
-const gezaehltText = (s) => (s.nach === 'tage' ? plural(Math.floor(s.seitT), 'Tag', 'Tage') : `${zahl(Math.floor(s.seitH))} h`);
+const gezaehltText = (s) => (s.nach === 'tage' ? tage(Math.floor(s.seitT)) : `${zahl(Math.floor(s.seitH))} h`);
 
 // „158 h seit … · alle 150 h oder 30 Tage"
-const standText = (s) => `${gezaehltText(s)} ${abText(s)} · alle ${intervallText(s.intervallH, s.intervallT)}`;
+const standText = (s) => `${gezaehltText(s)} ${abText(s)} · ${t('every {intervall}', { intervall: intervallText(s.intervallH, s.intervallT) })}`;
 
 // „noch 22 h" bzw. „noch 4 Tage"
 const restText = (s) => (s.nach === 'tage'
-  ? (s.restT != null ? `noch ${plural(Math.max(0, Math.ceil(s.restT)), 'Tag', 'Tage')}` : '')
-  : (s.restH != null ? `noch ${zahl(Math.max(0, Math.ceil(s.restH)))} h` : ''));
+  ? (s.restT != null ? t('{dauer} left', { dauer: tage(Math.max(0, Math.ceil(s.restT))) }) : '')
+  : (s.restH != null ? t('{dauer} left', { dauer: `${zahl(Math.max(0, Math.ceil(s.restH)))} h` }) : ''));
 
 // Erinnerungen, die der Drucker selbst meldet (nur online, je Code eine) – nur der Text
 function erinnerungen(e) {
@@ -138,7 +139,7 @@ function erinnerungen(e) {
   if (!z.online) return [];
   const je = new Map();
   for (const f of z.fehler || []) {
-    if (f && f.art === 'wartung' && !je.has(f.code)) je.set(f.code, f.text || 'Wartungserinnerung ohne Text');
+    if (f && f.art === 'wartung' && !je.has(f.code)) je.set(f.code, f.text || t('Maintenance reminder without text'));
   }
   return [...je.values()];
 }
@@ -158,7 +159,7 @@ function nachAufgabe(eintraege) {
 // ein Drucker in einer Gruppe: Name + Stand, ein Klick trägt die Aufgabe für ihn als erledigt ein
 function chip({ d, a }, wert, titel) {
   return `<form method="post" action="/wartung/erledigt">${versteckt('drucker', d.id)}${versteckt('aufgabe', a.aufgabe.id)}`
-    + `<button class="klein w-chip" type="submit" title="${esc(titel)}" aria-label="${esc(`${a.aufgabe.name} an ${d.name} erledigt`)}">`
+    + `<button class="klein w-chip" type="submit" title="${esc(titel)}" aria-label="${esc(t('{aufgabe} on {name} done', { aufgabe: a.aufgabe.name, name: d.name }))}">`
     + `<span>${esc(d.name)}</span><span class="w-chip-wert">${esc(wert)}</span>${symbol('haken')}</button></form>`;
 }
 
@@ -168,18 +169,18 @@ const gruppeKopf = (name, unter, aktion = '') => `<div class="w-gruppe-kopf"><b 
 // ---- Jetzt fällig: je Aufgabe eine Runde durch die Farm, dann die Meldungen der Drucker ----
 // faellig: [{ d, a }] · meldet: [{ text, drucker: [d] }]
 function faelligHtml(faellig, meldet) {
-  if (!faellig.length && !meldet.length) return leer({ symbol: 'haken', text: 'Nichts fällig – alle Drucker sind gewartet.' });
+  if (!faellig.length && !meldet.length) return leer({ symbol: 'haken', text: t('Nothing due – all printers are maintained.') });
   const gruppen = nachAufgabe(faellig).map(({ aufgabe, eintraege }) => {
     const n = eintraege.length;
     const alle = n >= 2 ? `<form method="post" action="/wartung/erledigt">${versteckt('ueberall', '1')}${versteckt('aufgabe', aufgabe.id)}`
-      + `<button class="klein haupt" type="submit" aria-label="${esc(`${aufgabe.name} an allen ${n} Druckern erledigt`)}">`
-      + `${symbol('haken')}Alle ${n} erledigt</button></form>` : '';
-    return `<div class="w-gruppe">${gruppeKopf(aufgabe.name, `${n} Drucker · alle ${intervallText(aufgabe.intervall_h, aufgabe.intervall_t)}`, alle)}`
+      + `<button class="klein haupt" type="submit" aria-label="${esc(t('{aufgabe} done on all {n} printers', { aufgabe: aufgabe.name, n }))}">`
+      + `${symbol('haken')}${tx('All {n} done', { n })}</button></form>` : '';
+    return `<div class="w-gruppe">${gruppeKopf(aufgabe.name, `${tn(n, '{n} printer', '{n} printers')} · ${t('every {intervall}', { intervall: intervallText(aufgabe.intervall_h, aufgabe.intervall_t) })}`, alle)}`
       + `${aufgabe.anleitung ? `<p class="klein w-anleitung">${esc(aufgabe.anleitung)}</p>` : ''}`
       + `<div class="w-chips">${eintraege.map((x) => chip(x, gezaehltText(x.a), standText(x.a))).join('')}</div></div>`;
   });
   const meldungen = meldet.map(({ text, drucker }) => `<div class="w-gruppe w-meldet">`
-    + `${gruppeKopf(text, 'meldet der Drucker selbst – nach der Wartung am Drucker bestätigen')}`
+    + `${gruppeKopf(text, t('reported by the printer itself – confirm on the printer after the maintenance'))}`
     + `<div class="w-chips">${drucker.map((d) => `<a class="w-chip" href="#w-${esc(d.id)}">${esc(d.name)}</a>`).join('')}</div></div>`);
   return [...gruppen, ...meldungen].join('');
 }
@@ -187,7 +188,7 @@ function faelligHtml(faellig, meldet) {
 // ---- Bald fällig: wie oben, je Drucker der geschätzte Termin ----
 function baldHtml(bald, jetzt) {
   return nachAufgabe(bald).map(({ aufgabe, eintraege }) => `<div class="w-gruppe w-bald">`
-    + `${gruppeKopf(aufgabe.name, `${eintraege.length} Drucker · alle ${intervallText(aufgabe.intervall_h, aufgabe.intervall_t)}`)}`
+    + `${gruppeKopf(aufgabe.name, `${tn(eintraege.length, '{n} printer', '{n} printers')} · ${t('every {intervall}', { intervall: intervallText(aufgabe.intervall_h, aufgabe.intervall_t) })}`)}`
     + `<div class="w-chips">${eintraege.map((x) => chip(x, terminText(x.a.faelligUm, jetzt) || restText(x.a),
       [restText(x.a), standText(x.a)].filter(Boolean).join(' · '))).join('')}</div></div>`).join('');
 }
@@ -196,18 +197,18 @@ function baldHtml(bald, jetzt) {
 function aufgabeZeile(a, jetzt) {
   // ruht (Tage zählen nicht, der Drucker hat nicht gedruckt): keine Tage zeigen, die nach „überfällig" aussehen
   const wert = a.zustand === 'ohne' || (a.ruht && a.nach === 'tage') ? '–'
-    : a.nach === 'tage' ? `${zahl(Math.floor(a.seitT))} / ${plural(a.intervallT, 'Tag', 'Tage')}`
+    : a.nach === 'tage' ? `${zahl(Math.floor(a.seitT))} / ${tage(a.intervallT)}`
       : `${zahl(Math.floor(a.seitH))} / ${zahl(a.intervallH)} h`;
   let rest;
-  if (a.zustand === 'faellig') rest = 'fällig';
-  else if (a.zustand === 'ohne') rest = 'ohne Live-Daten';
+  if (a.zustand === 'faellig') rest = t('due');
+  else if (a.zustand === 'ohne') rest = t('no live data');
   else if (a.faelligUm != null) rest = terminText(a.faelligUm, jetzt);
-  else rest = 'druckt nicht';
+  else rest = t('not printing');
   const breite = a.anteil == null ? 0 : Math.max(0, Math.min(100, Math.round(a.anteil * 100)));
-  const titel = [a.aufgabe.anleitung, `Zählt ${abText(a)}.`].filter(Boolean).join(' ');
+  const titel = [a.aufgabe.anleitung, t('Counts {ab}.', { ab: abText(a) })].filter(Boolean).join(' ');
   return `<li class="w-a z-${esc(a.zustand)}" title="${esc(titel)}"><span class="w-a-name">${esc(a.aufgabe.name)}</span>`
     + `<span class="w-a-wert">${esc(wert)}</span>`
-    + `<span class="w-a-balken" role="img" aria-label="${esc(`${breite} % des Intervalls`)}"><i style="width:${breite}%"></i></span>`
+    + `<span class="w-a-balken" role="img" aria-label="${esc(t('{n} % of the interval', { n: breite }))}"><i style="width:${breite}%"></i></span>`
     + `<span class="w-a-rest">${esc(rest)}</span></li>`;
 }
 
@@ -215,53 +216,50 @@ function karteHtml(e, s, { meldet, verlauf, jetzt }) {
   const d = e.drucker;
   if (!s) {
     return `<article class="w-karte" id="w-${esc(d.id)}"><div class="w-kopf"><a class="w-name" href="/drucker/${esc(encodeURIComponent(d.id))}">`
-      + `${esc(d.name)}</a></div><p class="klein">Noch keine Zahlen – gleich noch einmal laden.</p></article>`;
+      + `${esc(d.name)}</a></div><p class="klein">${tx('No figures yet – reload in a moment.')}</p></article>`;
   }
   const faellig = s.faellig + meldet.length;
-  const kapsel = faellig ? pill({ ton: 'warn', symbol: 'schraubenschluessel', text: `${faellig} fällig` })
-    : s.bald ? pill({ ton: 'info', symbol: 'uhr', text: `${s.bald} bald` })
-      : pill({ ton: 'ok', symbol: 'haken', text: 'in Ordnung' });
+  const kapsel = faellig ? pill({ ton: 'warn', symbol: 'schraubenschluessel', text: t('{n} due', { n: faellig }) })
+    : s.bald ? pill({ ton: 'info', symbol: 'uhr', text: t('{n} soon', { n: s.bald }) })
+      : pill({ ton: 'ok', symbol: 'haken', text: t('all fine') });
   const zahlen = `<div class="w-zahlen">`
-    + `<div><b>${s.ohneLive && !s.vorherH ? '–' : `${esc(zahl(s.gesamtH))} h`}</b><span>gedruckt${s.vorherH
-      ? ` (${esc(zahl(s.vorherH, s.vorherH % 1 ? 1 : 0))} h vor HEX-FARM)` : ''}</span></div>`
-    + `<div><b>${s.proTagH == null ? '–' : `${esc(zahl(s.proTagH, s.proTagH < 10 && s.proTagH > 0 ? 1 : 0))} h`}</b><span>am Tag (Schnitt 14 Tage)</span></div></div>`
-    + `${s.naechste ? `<p class="w-naechste">Als Nächstes: <b>${esc(s.naechste.aufgabe.name)}</b> · ${esc(terminText(s.naechste.faelligUm, jetzt))}</p>` : ''}`;
+    + `<div><b>${s.ohneLive && !s.vorherH ? '–' : `${esc(zahl(s.gesamtH))} h`}</b><span>${tx('printed')}${s.vorherH
+      ? ` (${tx('{h} h before HEX-FARM', { h: zahl(s.vorherH, s.vorherH % 1 ? 1 : 0) })})` : ''}</span></div>`
+    + `<div><b>${s.proTagH == null ? '–' : `${esc(zahl(s.proTagH, s.proTagH < 10 && s.proTagH > 0 ? 1 : 0))} h`}</b><span>${tx('per day (14-day average)')}</span></div></div>`
+    + `${s.naechste ? `<p class="w-naechste">${th('Next: {aufgabe}', { aufgabe: `<b>${esc(s.naechste.aufgabe.name)}</b>` })} · ${esc(terminText(s.naechste.faelligUm, jetzt))}</p>` : ''}`;
   const aufgaben = s.aufgaben.length ? `<ul class="w-aufgaben">${s.aufgaben.map((a) => aufgabeZeile(a, jetzt)).join('')}</ul>`
-    : '<p class="klein">Für dieses Modell steht keine Aufgabe im Programm.</p>';
+    : `<p class="klein">${tx('There is no task in the schedule for this model.')}</p>`;
   // Drucker für Drucker: alles Fällige an diesem Drucker auf einmal
   const alle = s.faellig ? `<form method="post" action="/wartung/erledigt" class="w-karte-alle">${versteckt('drucker', d.id)}`
-    + `${versteckt('aufgabe', 'alle')}<button class="klein haupt" type="submit" aria-label="${esc(`Alle fälligen Wartungen an ${d.name} erledigt`)}">`
-    + `${symbol('haken')}${s.faellig === 1 ? 'Fällige erledigt' : `${s.faellig} fällige erledigt`}</button></form>` : '';
+    + `${versteckt('aufgabe', 'alle')}<button class="klein haupt" type="submit" aria-label="${esc(t('All due maintenance on {name} done', { name: d.name }))}">`
+    + `${symbol('haken')}${s.faellig === 1 ? tx('Due one done') : tx('{n} due ones done', { n: s.faellig })}</button></form>` : '';
   const heute = tagSchluessel(jetzt);
   // Aufgaben des Programms, danach die ohne Intervall (nur Verlauf, z. B. „Sonstiges" – was genau, in die Notiz)
   const option = (a) => `<option value="${esc(a.id)}">${esc(a.name)}</option>`;
   const nurVerlauf = s.nurVerlauf || [];
   const auswahl = s.aufgaben.map((a) => option(a.aufgabe)).join('')
-    + (nurVerlauf.length ? `<optgroup label="nur Verlauf">${nurVerlauf.map(option).join('')}</optgroup>` : '');
+    + (nurVerlauf.length ? `<optgroup label="${esc(t('history only'))}">${nurVerlauf.map(option).join('')}</optgroup>` : '');
   const eintragen = s.aufgaben.length || nurVerlauf.length ? `<form method="post" action="/wartung/erledigt" class="w-form">${versteckt('drucker', d.id)}`
-    + `<label>Aufgabe<select name="aufgabe">${auswahl}</select></label>`
-    + `${versteckt('heute', heute)}<label>Erledigt am<input type="date" name="datum" value="${esc(heute)}" max="${esc(heute)}" required></label>`
-    + '<label>Notiz<input name="notiz" maxlength="200" placeholder="z. B. Düse 0,4 gehärtet"></label>'
-    + '<button class="klein haupt" type="submit">Eintragen</button></form>' : '';
+    + `<label>${tx('Task')}<select name="aufgabe">${auswahl}</select></label>`
+    + `${versteckt('heute', heute)}<label>${tx('Done on')}<input type="date" name="datum" value="${esc(heute)}" max="${esc(heute)}" required></label>`
+    + `<label>${tx('Note')}<input name="notiz" maxlength="200" placeholder="${esc(t('e.g. nozzle 0.4 hardened'))}"></label>`
+    + `<button class="klein haupt" type="submit">${tx('Enter')}</button></form>` : '';
   // Gesamtzahl vom Display: schon übernommen → vorbelegt mit dem heutigen Stand (zum Vergleich mit dem Display)
   const vorher = `<form method="post" action="/wartung/stunden-display" class="w-form">${versteckt('drucker', d.id)}`
-    + `<label>Druckstunden laut Display<input name="stunden" value="${esc(s.vorherH ? String(Math.round(s.gesamtH)) : '')}"`
-    + ' inputmode="decimal" placeholder="z. B. 1234"></label><button class="klein zweit" type="submit">Übernehmen</button></form>'
-    + '<p class="klein">Die Gesamt-Druckzeit, die der Drucker selbst anzeigt (Bambu: Einstellungen → Gerät). HEX-FARM rechnet heraus,'
-    + ' was es schon selbst gezählt hat, und zählt ab dann weiter – nichts doppelt.</p>';
+    + `<label>${tx('Print hours on the display')}<input name="stunden" value="${esc(s.vorherH ? String(Math.round(s.gesamtH)) : '')}"`
+    + ` inputmode="decimal" placeholder="${esc(t('e.g. 1234'))}"></label><button class="klein zweit" type="submit">${tx('Take over')}</button></form>`
+    + `<p class="klein">${tx('The total print time the printer shows itself (Bambu: Settings → Device). HEX-FARM subtracts what it has already counted itself and keeps counting from there – nothing twice.')}</p>`;
   const eintraege = verlauf.length ? `<ul class="w-verlauf">${verlauf.map((v) => `<li><span>${esc(datumJahr(v.zeit))} · ${esc(v.name)}`
     + `${v.notiz ? ` – ${esc(v.notiz)}` : ''}</span><form method="post" action="/wartung/zuruecknehmen">${versteckt('id', v.id)}`
-    + `<button class="klein zweit" type="submit" aria-label="${esc(`${v.name} vom ${datumJahr(v.zeit)} zurücknehmen`)}">Zurücknehmen</button>`
+    + `<button class="klein zweit" type="submit" aria-label="${esc(t('Undo {name} from {datum}', { name: v.name, datum: datumJahr(v.zeit) }))}">${tx('Undo')}</button>`
     + '</form></li>').join('')}</ul>` : '';
-  const buchLink = `<p class="w-buch"><a href="/wartung/buch/${esc(encodeURIComponent(d.id))}">${symbol('protokoll')}Wartungsbuch: alle Einträge</a></p>`;
+  const buchLink = `<p class="w-buch"><a href="/wartung/buch/${esc(encodeURIComponent(d.id))}">${symbol('protokoll')}${tx('Maintenance log: all entries')}</a></p>`;
   return `<article class="w-karte" id="w-${esc(d.id)}"><div class="w-kopf">`
     + `<a class="w-name" href="/drucker/${esc(encodeURIComponent(d.id))}">${esc(d.name)}</a>`
     + `<span class="klein">${esc(modellText(d))}</span>${kapsel}</div>${zahlen}${aufgaben}${alle}`
-    + `${meldet.length ? `<p class="w-meldet-text">Der Drucker meldet selbst: ${esc([...new Set(meldet)].join(' · '))}</p>` : ''}`
-    + `<details class="w-mehr"><summary>Nachtragen und Verlauf</summary>${eintragen}${vorher}${eintraege}${buchLink}`
-    + '<p class="klein">Nachtragen, was schon gemacht ist – ab dann zählt die Aufgabe neu. Außer der Reihe getauscht oder repariert:'
-    + ' „Sonstiges“ mit Notiz. Ohne Eintrag zählt eine Aufgabe ab Programmstart, Riemen und Düse ab neu: dafür die Druckstunden'
-    + ' laut Display eintragen.</p></details></article>';
+    + `${meldet.length ? `<p class="w-meldet-text">${th('The printer reports itself: {texte}', { texte: esc([...new Set(meldet)].join(' · ')) })}</p>` : ''}`
+    + `<details class="w-mehr"><summary>${tx('Add entries and history')}</summary>${eintragen}${vorher}${eintraege}${buchLink}`
+    + `<p class="klein">${tx('Add what has already been done – from then on the task counts anew. Replaced or repaired out of turn: “Other” with a note. Without an entry a task counts from the start of the schedule, belts and nozzle from new: enter the print hours on the display for that.')}</p></details></article>`;
 }
 
 // ---- Programm ----
@@ -269,30 +267,25 @@ function programmFormular(a = null) {
   const w = (feld) => (a && a[feld] != null ? a[feld] : '');
   const kreuz = (name, an, text) => `<label class="haken"><input type="checkbox" name="${name}" value="1"${an ? ' checked' : ''}>${esc(text)}</label>`;
   return `<form method="post" action="/wartung/aufgabe" class="w-prog-form">${a ? versteckt('id', a.id) : ''}`
-    + `<label class="ganz">Aufgabe<input name="name" value="${esc(w('name'))}" maxlength="60" required></label>`
-    + `<label>Alle … Druckstunden<input name="intervall_h" value="${esc(w('intervall_h'))}" inputmode="numeric" placeholder="leer = ohne"></label>`
-    + `<label>oder alle … Tage<input name="intervall_t" value="${esc(w('intervall_t'))}" inputmode="numeric" placeholder="leer = ohne"></label>`
-    + `<label>Gilt für Modelle<input name="modelle" value="${esc(w('modelle'))}" placeholder="leer = alle, z. B. P2S, A1"></label>`
-    + `<label class="ganz">Anleitung<input name="anleitung" value="${esc(w('anleitung'))}" maxlength="300"></label>`
-    + `${kreuz('verschleiss', a ? a.verschleiss : false, 'Verschleißteil – zählt ab neu')}`
-    + `${kreuz('aktiv', a ? a.aktiv : true, 'Aktiv')}`
-    + `<div><button class="klein haupt" type="submit">${a ? 'Speichern' : 'Aufgabe anlegen'}</button></div></form>`;
+    + `<label class="ganz">${tx('Task')}<input name="name" value="${esc(w('name'))}" maxlength="60" required></label>`
+    + `<label>${tx('Every … print hours')}<input name="intervall_h" value="${esc(w('intervall_h'))}" inputmode="numeric" placeholder="${esc(t('empty = none'))}"></label>`
+    + `<label>${tx('or every … days')}<input name="intervall_t" value="${esc(w('intervall_t'))}" inputmode="numeric" placeholder="${esc(t('empty = none'))}"></label>`
+    + `<label>${tx('Applies to models')}<input name="modelle" value="${esc(w('modelle'))}" placeholder="${esc(t('empty = all, e.g. P2S, A1'))}"></label>`
+    + `<label class="ganz">${tx('Instructions')}<input name="anleitung" value="${esc(w('anleitung'))}" maxlength="300"></label>`
+    + `${kreuz('verschleiss', a ? a.verschleiss : false, t('Wear part – counts from new'))}`
+    + `${kreuz('aktiv', a ? a.aktiv : true, t('Active'))}`
+    + `<div><button class="klein haupt" type="submit">${a ? tx('Save') : tx('Add task')}</button></div></form>`;
 }
 
 function programmHtml(aufgaben) {
-  const intervall = (a) => (a.intervall_h || a.intervall_t ? `alle ${intervallText(a.intervall_h, a.intervall_t)}` : 'nur Verlauf – wird nie fällig');
+  const intervall = (a) => (a.intervall_h || a.intervall_t ? t('every {intervall}', { intervall: intervallText(a.intervall_h, a.intervall_t) }) : t('history only – never due'));
   const zeilen = aufgaben.map((a) => `<details class="w-prog${a.aktiv ? '' : ' aus'}"><summary>`
     + `<span class="w-prog-name">${esc(a.name)}</span>`
     + `<span class="klein">${esc(intervall(a))} · ${esc(modelleText(a.modelle))}`
-    + `${a.verschleiss ? ' · Verschleißteil' : ''}${a.aktiv ? '' : ' · aus'}</span></summary>${programmFormular(a)}</details>`).join('');
-  return `${zeilen}<details class="w-neu"><summary>${symbol('plus')} Neue Aufgabe</summary>${programmFormular()}</details>`
-    + '<p class="klein">Fällig ist, was zuerst erreicht ist: die Druckstunden oder die Tage. Tage zählen nur, wenn der Drucker'
-    + ' seitdem gedruckt hat – ein abgeschalteter Drucker meldet nichts. Druckstunden sind die Zeit im Status „druckt“.'
-    + ' Beide Intervalle leer: die Aufgabe steht nur im Verlauf (Reparaturen, Tausch außer der Reihe).</p>'
-    + '<p class="klein">Startwerte nach Bambu Lab: X/Y-Achsen alle 2 Monate, Z-Achse alle 4 Monate reinigen und schmieren,'
-    + ' Riemen monatlich prüfen – bei 1 bis 5 Druckstunden am Tag. HEX-FARM rechnet mit 5 h am Tag in Druckstunden um'
-    + ' (150, 300, 600 h), so werden Aufgaben zusammen fällig. Düse und Riemen tauschen sind Richtwerte ohne Herstellerangabe:'
-    + ' früher tauschen, wenn die Prüfung Verschleiß zeigt.</p>';
+    + `${a.verschleiss ? ` · ${t('wear part')}` : ''}${a.aktiv ? '' : ` · ${t('off')}`}</span></summary>${programmFormular(a)}</details>`).join('');
+  return `${zeilen}<details class="w-neu"><summary>${symbol('plus')} ${tx('New task')}</summary>${programmFormular()}</details>`
+    + `<p class="klein">${tx('Due is whatever is reached first: the print hours or the days. Days only count if the printer has printed since then – a printer that is switched off reports nothing. Print hours are the time in the status “printing”. Both intervals empty: the task is only in the history (repairs, replacement out of turn).')}</p>`
+    + `<p class="klein">${tx('Starting values after Bambu Lab: clean and lubricate the X/Y axes every 2 months, the Z axis every 4 months, check the belts monthly – at 1 to 5 print hours a day. HEX-FARM converts this into print hours with 5 h a day (150, 300, 600 h), so tasks fall due together. Replacing nozzle and belts are guide values without manufacturer figures: replace earlier if the check shows wear.')}</p>`;
 }
 
 function seiteWartung(ctx = {}, { meldung = '', fehler = '', jetzt = Date.now() } = {}) {
@@ -323,9 +316,9 @@ function seiteWartung(ctx = {}, { meldung = '', fehler = '', jetzt = Date.now() 
     const s = je.get(e.drucker.id) || null;
     const texte = erinnerungen(e);
     meldungen += texte.length;
-    for (const t of texte) {
-      if (!meldet.has(t)) meldet.set(t, []);
-      if (!meldet.get(t).includes(e.drucker)) meldet.get(t).push(e.drucker);
+    for (const tl of texte) {
+      if (!meldet.has(tl)) meldet.set(tl, []);
+      if (!meldet.get(tl).includes(e.drucker)) meldet.get(tl).push(e.drucker);
     }
     const hier = s ? s.aufgaben.filter((a) => a.zustand === 'faellig') : [];
     for (const a of hier) faellig.push({ d: e.drucker, a });
@@ -341,33 +334,33 @@ function seiteWartung(ctx = {}, { meldung = '', fehler = '', jetzt = Date.now() 
   const faelligZahl = faellig.length + meldungen;
 
   const streifen = liste.length ? zusammenfassung([
-    { symbol: 'schraubenschluessel', zahl: faelligZahl, text: 'fällig', ton: faelligZahl ? 'warn' : 'ok', href: '#faellig' },
-    { symbol: 'uhr', zahl: bald.length, text: 'bald fällig', href: bald.length ? '#bald' : '' },
-    { symbol: 'haken', zahl: ok, text: 'Drucker in Ordnung', ton: 'ok' },
-    stand ? { symbol: 'drucker', zahl: `${zahl(stundenSumme)} h`, text: 'gedruckt (alle Drucker)' } : null,
-  ], { label: 'Wartung auf einen Blick' }) : '';
+    { symbol: 'schraubenschluessel', zahl: faelligZahl, text: t('due'), ton: faelligZahl ? 'warn' : 'ok', href: '#faellig' },
+    { symbol: 'uhr', zahl: bald.length, text: t('due soon'), href: bald.length ? '#bald' : '' },
+    { symbol: 'haken', zahl: ok, text: t('printers fine'), ton: 'ok' },
+    stand ? { symbol: 'drucker', zahl: `${zahl(stundenSumme)} h`, text: t('printed (all printers)') } : null,
+  ], { label: t('Maintenance at a glance') }) : '';
 
   const karten = stand ? abschnitt({
-    titel: 'Drucker', id: 'stand',
+    titel: t('Printers'), id: 'stand',
     inhalt: liste.length ? `<div class="w-raster">${liste.map((e) => karteHtml(e, je.get(e.drucker.id) || null, {
       meldet: erinnerungen(e), verlauf: w.verlauf(e.drucker.id, 5), jetzt,
-    })).join('')}</div>` : leer({ symbol: 'drucker', text: 'Noch keine Drucker.' }),
+    })).join('')}</div>` : leer({ symbol: 'drucker', text: t('No printers yet.') }),
   }) : '';
 
   const inhalt = `${STIL}
 ${streifen}
-${stand ? '' : '<div class="info">Das Wartungsprogramm ist nicht aktiv – hier steht nur, was die Drucker selbst melden.</div>'}
+${stand ? '' : `<div class="info">${tx('The maintenance schedule is not active – this only shows what the printers report themselves.')}</div>`}
 ${abschnitt({
-    titel: 'Jetzt fällig', id: 'faellig', anzahl: faelligZahl || null, anzahlTon: 'warn',
+    titel: t('Due now'), id: 'faellig', anzahl: faelligZahl || null, anzahlTon: 'warn',
     inhalt: faelligHtml(faellig, [...meldet].map(([text, drucker]) => ({ text, drucker }))),
   })}
-${bald.length ? abschnitt({ titel: 'Bald fällig', id: 'bald', anzahl: bald.length, inhalt: `<p class="klein">In den nächsten 3 Tagen`
-    + ' oder fast erreicht – beim selben Gang gleich mit erledigen.</p>' + baldHtml(bald, jetzt) }) : ''}
+${bald.length ? abschnitt({ titel: t('Due soon'), id: 'bald', anzahl: bald.length, inhalt: `<p class="klein">${tx('In the next 3 days or almost reached – do it on the same round.')}</p>`
+    + baldHtml(bald, jetzt) }) : ''}
 ${karten}
-${stand ? abschnitt({ titel: 'Wartungsprogramm', id: 'programm', anzahl: stand.aufgaben.filter((a) => a.aktiv).length, inhalt: programmHtml(stand.aufgaben) }) : ''}`;
+${stand ? abschnitt({ titel: t('Maintenance schedule'), id: 'programm', anzahl: stand.aufgaben.filter((a) => a.aktiv).length, inhalt: programmHtml(stand.aufgaben) }) : ''}`;
   return rahmen('wartung', inhalt, {
-    titel: 'HEX-FARM · Wartung', meldung, fehler, ...leiste(ctx, { liste }),
-    kopf: seitenKopf({ symbol: 'wartung', titel: 'Wartung', unterzeile: 'Wartungsprogramm nach Druckstunden – was fällig ist und was bald kommt' }),
+    titel: `HEX-FARM · ${t('Maintenance')}`, meldung, fehler, ...leiste(ctx, { liste }),
+    kopf: seitenKopf({ symbol: 'wartung', titel: t('Maintenance'), unterzeile: t('Maintenance schedule by print hours – what is due and what comes soon') }),
   });
 }
 
@@ -377,26 +370,25 @@ function seiteBuch(ctx, id, { meldung = '', fehler = '' } = {}) {
   const b = w ? w.buch(id) : null;
   if (!b) return null;
   const d = b.drucker;
-  const stunden = (z) => (z.vorHexfarm ? `≤ ${zahl(Math.round(z.stunden))} h (vor HEX-FARM)` : `${zahl(Math.round(z.stunden))} h`);
+  const stunden = (z) => (z.vorHexfarm ? `≤ ${zahl(Math.round(z.stunden))} h (${t('before HEX-FARM')})` : `${zahl(Math.round(z.stunden))} h`);
   const zeilen = b.eintraege.map((z) => `<tr><td>${esc(datumJahr(z.zeit))}</td>`
-    + `<td class="l" data-label="Wartung"><b>${esc(z.name)}</b>${z.notiz ? `<br><span class="klein">${esc(z.notiz)}</span>` : ''}</td>`
-    + `<td data-label="Druckstunden">${esc(stunden(z))}</td>`
-    + `<td class="l" data-label="Eingetragen"><span class="klein">${esc(datumZeit(z.eingetragen))}</span></td>`
+    + `<td class="l" data-label="${esc(t('Maintenance'))}"><b>${esc(z.name)}</b>${z.notiz ? `<br><span class="klein">${esc(z.notiz)}</span>` : ''}</td>`
+    + `<td data-label="${esc(t('Print hours'))}">${esc(stunden(z))}</td>`
+    + `<td class="l" data-label="${esc(t('Entered'))}"><span class="klein">${esc(datumZeit(z.eingetragen))}</span></td>`
     + `<td><form method="post" action="/wartung/zuruecknehmen">${versteckt('id', z.id)}${versteckt('zurueck', 'buch')}`
-    + `<button class="klein zweit" type="submit" aria-label="${esc(`${z.name} vom ${datumJahr(z.zeit)} zurücknehmen`)}">Zurücknehmen</button>`
+    + `<button class="klein zweit" type="submit" aria-label="${esc(t('Undo {name} from {datum}', { name: z.name, datum: datumJahr(z.zeit) }))}">${tx('Undo')}</button>`
     + '</form></td></tr>').join('');
   const inhalt = abschnitt({
-    titel: 'Einträge', id: 'eintraege', anzahl: b.eintraege.length || null,
-    inhalt: b.eintraege.length ? `<div class="breit"><table class="tabelle zeilen-handy"><thead><tr><th>Datum</th><th class="l">Wartung</th>`
-      + `<th>Druckstunden</th><th class="l">Eingetragen</th><th><span class="vh">Zurücknehmen</span></th></tr></thead><tbody>${zeilen}</tbody></table></div>`
-      : leer({ symbol: 'wartung', text: 'Noch keine Wartung eingetragen.', aktion: { href: `/wartung#w-${encodeURIComponent(d.id)}`, text: 'Zur Karte' } }),
-  }) + '<p class="klein">Druckstunden: der Stand an dem Tag – Stunden vor HEX-FARM plus was HEX-FARM bis dahin gezählt hat.'
-    + ' Eintragen geht auf der Karte des Druckers im Wartungs-Tab („Nachtragen und Verlauf“).</p>';
+    titel: t('Entries'), id: 'eintraege', anzahl: b.eintraege.length || null,
+    inhalt: b.eintraege.length ? `<div class="breit"><table class="tabelle zeilen-handy"><thead><tr><th>${tx('Date')}</th><th class="l">${tx('Maintenance')}</th>`
+      + `<th>${tx('Print hours')}</th><th class="l">${tx('Entered')}</th><th><span class="vh">${tx('Undo')}</span></th></tr></thead><tbody>${zeilen}</tbody></table></div>`
+      : leer({ symbol: 'wartung', text: t('No maintenance entered yet.'), aktion: { href: `/wartung#w-${encodeURIComponent(d.id)}`, text: t('To the card') } }),
+  }) + `<p class="klein">${tx('Print hours: the count on that day – hours before HEX-FARM plus what HEX-FARM had counted until then. You enter maintenance on the printer’s card in the maintenance tab (“Add entries and history”).')}</p>`;
   return rahmen('wartung', inhalt, {
-    titel: `HEX-FARM · Wartungsbuch ${d.name}`, meldung, fehler, ...leiste(ctx),
+    titel: `HEX-FARM · ${t('Maintenance log {name}', { name: d.name })}`, meldung, fehler, ...leiste(ctx),
     kopf: seitenKopf({
-      symbol: 'wartung', titel: `Wartungsbuch ${d.name}`, unterzeile: 'Alle eingetragenen Wartungen, Reparaturen und getauschten Teile',
-      zurueck: { href: `/wartung#w-${encodeURIComponent(d.id)}`, text: 'Wartung' },
+      symbol: 'wartung', titel: t('Maintenance log {name}', { name: d.name }), unterzeile: t('All entered maintenance, repairs and replaced parts'),
+      zurueck: { href: `/wartung#w-${encodeURIComponent(d.id)}`, text: t('Maintenance') },
     }),
   });
 }
@@ -413,20 +405,20 @@ function routen(app, ctx) {
 
   app.post('/wartung/erledigt', (req, res) => {
     const w = dienst();
-    if (!w) return zurueck(res, null, 'Das Wartungsprogramm ist nicht aktiv.');
+    if (!w) return zurueck(res, null, t('The maintenance schedule is not active.'));
     const b = req.body || {};
     try {
       // eine Aufgabe an allen Druckern, an denen sie fällig ist (Runde durch die Farm)
       if (b.ueberall === '1') {
         const r = w.aufgabeUeberall(b.aufgabe);
         if (r.drucker.length) auffrischen();
-        return zurueck(res, r.drucker.length ? `${r.aufgabe} erledigt: ${r.drucker.join(', ')}.` : `${r.aufgabe}: nirgends mehr fällig.`);
+        return zurueck(res, r.drucker.length ? t('{aufgabe} done: {drucker}.', { aufgabe: r.aufgabe, drucker: r.drucker.join(', ') }) : t('{aufgabe}: no longer due anywhere.', { aufgabe: r.aufgabe }));
       }
       // alles Fällige an einem Drucker
       if (b.aufgabe === 'alle') {
         const r = w.alleFaelligen(b.drucker);
         if (r.namen.length) auffrischen();
-        return zurueck(res, r.namen.length ? `${r.drucker}: ${r.namen.join(', ')} erledigt.` : `${r.drucker}: nichts mehr fällig.`);
+        return zurueck(res, r.namen.length ? t('{drucker}: {namen} done.', { drucker: r.drucker, namen: r.namen.join(', ') }) : t('{drucker}: nothing due any more.', { drucker: r.drucker }));
       }
       // ohne Datum, heute oder der Tag, an dem die Seite geladen wurde (vorbelegt – nach Mitternacht abgeschickt):
       // jetzt; ein früherer Tag: 12 Uhr an dem Tag
@@ -434,11 +426,12 @@ function routen(app, ctx) {
       const tag = String(b.datum || '').trim();
       if (tag && tag !== tagSchluessel(Date.now()) && tag !== String(b.heute || '').trim()) {
         zeit = /^\d{4}-\d{2}-\d{2}$/.test(tag) ? lokalZuMs(`${tag}T12:00`, tz()) : null;
-        if (zeit == null) throw new Error('Das Datum stimmt nicht.');
+        if (zeit == null) throw new Error(t('The date is not valid.'));
       }
       const r = w.erledigt({ druckerId: b.drucker, aufgabeId: b.aufgabe, zeit, notiz: b.notiz });
       auffrischen();
-      return zurueck(res, `Eingetragen: ${r.aufgabe} an ${r.drucker}${zeit != null ? ` am ${datumJahr(r.zeit)}` : ''}.`);
+      return zurueck(res, zeit != null ? t('Entered: {aufgabe} on {drucker} on {datum}.', { aufgabe: r.aufgabe, drucker: r.drucker, datum: datumJahr(r.zeit) })
+        : t('Entered: {aufgabe} on {drucker}.', { aufgabe: r.aufgabe, drucker: r.drucker }));
     } catch (e) {
       return zurueck(res, null, e.message);
     }
@@ -447,17 +440,17 @@ function routen(app, ctx) {
   // Wartungsbuch eines Druckers (Link auf der Karte)
   app.get('/wartung/buch/:id', (req, res) => {
     const html = seiteBuch(ctx, req.params.id, { meldung: text(req.query.m), fehler: text(req.query.f) });
-    return html ? res.send(html) : zurueck(res, null, 'Unbekannter Drucker.');
+    return html ? res.send(html) : zurueck(res, null, t('Unknown printer.'));
   });
 
   app.post('/wartung/zuruecknehmen', (req, res) => {
     const w = dienst();
-    if (!w) return zurueck(res, null, 'Das Wartungsprogramm ist nicht aktiv.');
+    if (!w) return zurueck(res, null, t('The maintenance schedule is not active.'));
     const b = req.body || {};
     const r = w.zuruecknehmen(b.id);
-    if (!r) return zurueck(res, null, 'Diesen Eintrag gibt es nicht mehr.');
+    if (!r) return zurueck(res, null, t('This entry no longer exists.'));
     auffrischen();
-    const m = `Zurückgenommen: ${r.name} an ${r.drucker}.`;
+    const m = t('Undone: {name} on {drucker}.', { name: r.name, drucker: r.drucker });
     // aus dem Wartungsbuch: dorthin zurück
     if (b.zurueck === 'buch') return res.redirect(`/wartung/buch/${encodeURIComponent(r.drucker_id)}?m=${encodeURIComponent(m)}`);
     return zurueck(res, m);
@@ -465,18 +458,17 @@ function routen(app, ctx) {
 
   app.post('/wartung/stunden-display', (req, res) => {
     const w = dienst();
-    if (!w) return zurueck(res, null, 'Das Wartungsprogramm ist nicht aktiv.');
+    if (!w) return zurueck(res, null, t('The maintenance schedule is not active.'));
     try {
       const b = req.body || {};
       const r = w.stundenLautDisplay(b.drucker, b.stunden);
       auffrischen();
       const h = (n) => `${zahl(n, n % 1 ? 1 : 0)} h`;
       if (r.weniger) {
-        return zurueck(res, `${r.drucker}: Das Display zeigt weniger, als HEX-FARM schon gezählt hat (${h(Math.floor(r.gezaehlt))})`
-          + ' – es bleibt bei HEX-FARMs eigener Zählung.');
+        return zurueck(res, t('{drucker}: the display shows less than HEX-FARM has already counted ({h}) – HEX-FARM keeps its own count.', { drucker: r.drucker, h: h(Math.floor(r.gezaehlt)) }));
       }
-      if (!r.vorher) return zurueck(res, `${r.drucker}: keine Druckstunden vor HEX-FARM – es zählt, was HEX-FARM selbst sieht.`);
-      return zurueck(res, `${r.drucker}: ${h(r.stunden)} laut Display übernommen – davon ${h(r.vorher)} vor HEX-FARM.`);
+      if (!r.vorher) return zurueck(res, t('{drucker}: no print hours before HEX-FARM – what HEX-FARM sees itself counts.', { drucker: r.drucker }));
+      return zurueck(res, t('{drucker}: {h} from the display taken over – {vorher} of it before HEX-FARM.', { drucker: r.drucker, h: h(r.stunden), vorher: h(r.vorher) }));
     } catch (e) {
       return zurueck(res, null, e.message);
     }
@@ -484,11 +476,11 @@ function routen(app, ctx) {
 
   app.post('/wartung/aufgabe', (req, res) => {
     const w = dienst();
-    if (!w) return zurueck(res, null, 'Das Wartungsprogramm ist nicht aktiv.');
+    if (!w) return zurueck(res, null, t('The maintenance schedule is not active.'));
     try {
       const a = w.aufgabeSpeichern(req.body || {});
       auffrischen();
-      return zurueck(res, `Gespeichert: ${a.name}${a.aktiv ? '' : ' (aus)'}.`);
+      return zurueck(res, a.aktiv ? t('Saved: {name}.', { name: a.name }) : t('Saved: {name} (off).', { name: a.name }));
     } catch (e) {
       return zurueck(res, null, e.message);
     }

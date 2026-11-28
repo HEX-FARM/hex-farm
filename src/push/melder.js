@@ -37,6 +37,7 @@ const { ampelFuer, meldungRot } = require('../drucker/normalform');
 const { grundWaehlen, kommtInFrage } = require('../drucker/hms');
 const { gleicherJob } = require('../jobs/erkennung');
 const { fingerabdruck } = require('../jobs/fingerabdruck');
+const { t, T, aktuell } = require('../sprache');
 const texte = require('./texte');
 
 const MIN = 60000;
@@ -49,24 +50,25 @@ const EIGENE_PAUSE = '0300_8013';
 const GEPLANTE_PAUSE = '0300_8001';
 
 // standardAus: erst gemeldet, wenn in den Einstellungen eingeschaltet (push_kategorien_an)
+// Titel mit t() anzeigen
 const KATEGORIEN = [
-  { name: 'fertig', titel: 'Platte abnehmen / Serie fertig / Ende prüfen' },
-  { name: 'abbruch', titel: 'Fehlschlag / Fehlstart' },
-  { name: 'abgebrochen', titel: 'Abgebrochen (eigener Abbruch)', standardAus: true },
-  { name: 'stoerung', titel: 'Störung' },
-  { name: 'pause', titel: 'Pause, Rolle leer, Filament klemmt' },
-  { name: 'offline', titel: 'Offline während eines Drucks (> 2 min)' },
-  { name: 'rolle', titel: 'Rolle fast leer (1× je Tag und Rolle)' },
-  { name: 'nachbestellen', titel: 'Filament nachbestellen (1× am Tag)' },
+  { name: 'fertig', titel: T('Clear plate / series done / check the end') },
+  { name: 'abbruch', titel: T('Failed / failed start') },
+  { name: 'abgebrochen', titel: T('Cancelled (own cancel)'), standardAus: true },
+  { name: 'stoerung', titel: T('Fault') },
+  { name: 'pause', titel: T('Pause, spool empty, filament stuck') },
+  { name: 'offline', titel: T('Offline during a print (> 2 min)') },
+  { name: 'rolle', titel: T('Spool almost empty (once per day and spool)') },
+  { name: 'nachbestellen', titel: T('Reorder filament (once a day)') },
 ];
 
-const kurz = (t, n) => {
-  const s = String(t ?? '').replace(/\s+/g, ' ').trim();
+const kurz = (tl, n) => {
+  const s = String(tl ?? '').replace(/\s+/g, ' ').trim();
   return s.length > n ? `${s.slice(0, n - 1)}…` : s;
 };
 // wie kurz, aber '\n' (Zeile 1 / Zeile 2) bleibt
-const textKurz = (t, n) => {
-  const s = String(t ?? '').split('\n').map((z) => z.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+const textKurz = (tl, n) => {
+  const s = String(tl ?? '').split('\n').map((z) => z.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
   return s.length > n ? `${s.slice(0, n - 1)}…` : s;
 };
 
@@ -151,10 +153,10 @@ function zustandPruefen(merker, drucker, neu, jetzt = Date.now(), info = null) {
     else if (l.pause && !m.pause && !l.eigenePause && !l.rote.length) anlass = 'pause'; // mit rotem Grund: gemeldet
     if (anlass) {
       const k = { ...infoVon(info, drucker, neu), datei: neu.datei || null };
-      const t = anlass === 'stoerung' ? texte.stoerungText(drucker, neu, grundWaehlen(neueRote), k)
+      const tl = anlass === 'stoerung' ? texte.stoerungText(drucker, neu, grundWaehlen(neueRote), k)
         : anlass === 'pause' ? texte.pauseText(drucker, neu, k, { geplant: l.geplant })
           : texte.rolleText(drucker, neu, k, { leer: anlass === 'rolle_leer' });
-      aus.push(ereignis({ kategorie: anlass === 'stoerung' ? 'stoerung' : 'pause', drucker, art: anlass, ...t, zeit: jetzt }));
+      aus.push(ereignis({ kategorie: anlass === 'stoerung' ? 'stoerung' : 'pause', drucker, art: anlass, ...tl, zeit: jetzt }));
     }
   }
   merker.set(id, {
@@ -201,10 +203,10 @@ function nochMelden(zeile, drucker, z) {
 function jobEreignis(job, info, drucker = null, k = {}) {
   if (!job || !info || info.grund !== 'erkennung') return null;
   const d = drucker || { id: job.drucker_id, name: job.drucker_id };
-  const t = texte.jobText(job, d, k);
-  if (!t) return null;
+  const tl = texte.jobText(job, d, k);
+  if (!tl) return null;
   const kategorie = job.ergebnis === 'fertig' ? 'fertig' : job.ergebnis === 'abgebrochen' ? 'abgebrochen' : 'abbruch';
-  return ereignis({ kategorie, drucker: d, ...t, zeit: job.ende, schluessel: job.id != null ? `${d.id}:job:${job.id}` : null });
+  return ereignis({ kategorie, drucker: d, ...tl, zeit: job.ende, schluessel: job.id != null ? `${d.id}:job:${job.id}` : null });
 }
 
 // filament.warnungen() → [ereignis]
@@ -214,13 +216,13 @@ function filamentEreignisse(warnungen) {
     if (!w || typeof w !== 'object') continue;
     if (w.art === 'spule' && w.spule_id != null) {
       aus.push(ereignis({
-        kategorie: 'rolle', titel: 'Rolle fast leer', text: w.text, fenster: FENSTER.tag,
+        kategorie: 'rolle', titel: t('Spool almost empty'), text: w.text, fenster: FENSTER.tag,
         schluessel: `rolle:${w.spule_id}`, tag: `rolle-${w.spule_id}`, url: '/filament', ttl: 12 * 3600,
       }));
     } else if (w.art === 'material') {
       const m = kurz(w.material || '?', 20);
       aus.push(ereignis({
-        kategorie: 'nachbestellen', titel: `${m} nachbestellen`, text: w.text, fenster: FENSTER.tag,
+        kategorie: 'nachbestellen', titel: t('Reorder {material}', { material: m }), text: w.text, fenster: FENSTER.tag,
         schluessel: `nachbestellen:${m}`, tag: `nachbestellen-${m}`, url: '/filament', ttl: 24 * 3600,
       }));
     }
@@ -237,8 +239,8 @@ const zeitMinuten = (hhmm) => {
 function ortsMinuten(jetzt, zeitzone = 'Europe/Berlin') {
   const teile = new Intl.DateTimeFormat('en-GB', { timeZone: zeitzone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     .formatToParts(new Date(jetzt));
-  const h = Number((teile.find((t) => t.type === 'hour') || {}).value);
-  const m = Number((teile.find((t) => t.type === 'minute') || {}).value);
+  const h = Number((teile.find((tl) => tl.type === 'hour') || {}).value);
+  const m = Number((teile.find((tl) => tl.type === 'minute') || {}).value);
   return (h % 24) * 60 + m;
 }
 
@@ -247,8 +249,8 @@ function inRuhezeit(jetzt, von, bis, zeitzone = 'Europe/Berlin') {
   const v = zeitMinuten(von);
   const b = zeitMinuten(bis);
   if (v === null || b === null || v === b) return false;
-  const t = ortsMinuten(jetzt, zeitzone);
-  return v < b ? t >= v && t < b : t >= v || t < b;
+  const tl = ortsMinuten(jetzt, zeitzone);
+  return v < b ? tl >= v && tl < b : tl >= v || tl < b;
 }
 
 // Push-„Topic": ersetzt eine noch nicht zugestellte Meldung mit gleichem Tag
@@ -256,7 +258,7 @@ const thema = (tag) => crypto.createHash('sha256').update(String(tag)).digest('b
 
 // Inhalt, den der Service Worker bekommt (verschlüsselt); zeit = gesendet, ereignis = passiert
 const nutzlast = (ev, jetzt = Date.now()) => ({
-  titel: ev.titel, text: ev.text, tag: ev.tag, url: ev.url, dringend: Boolean(ev.dringend), zeit: jetzt,
+  titel: ev.titel, text: ev.text, tag: ev.tag, url: ev.url, dringend: Boolean(ev.dringend), zeit: jetzt, sprache: aktuell(),
   ereignis: Number.isFinite(ev.zeit) ? ev.zeit : jetzt,
 });
 

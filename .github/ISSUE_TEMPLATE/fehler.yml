@@ -14,7 +14,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Output of `hex-farm version` (or Einstellungen › System) · Ausgabe von `hex-farm version`
+      description: Output of `hex-farm version` (or Settings › System) · Ausgabe von `hex-farm version` (oder Einstellungen › System)
       placeholder: "0.10.1"
     validations:
       required: true

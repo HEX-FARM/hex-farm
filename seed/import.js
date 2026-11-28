@@ -22,6 +22,14 @@
 const fs = require('fs');
 const path = require('path');
 const { csvZeileTeilen, textZeilen } = require('../src/plan/bedarf');
+const { t } = require('../src/sprache');
+
+// Spalten auch englisch (produktmix.example.csv): englischer Name → Spalte
+const SPALTE_EN = {
+  product: 'produkt', part: 'teil', quantity: 'menge', grams_each: 'gramm_stueck', hours_each: 'stunden_stueck', margin_each: 'db_stueck',
+  min_stock: 'mindestbestand', per_plate: 'stueck_platte', grams_plate: 'gramm_platte', minutes_plate: 'minuten_platte', plates: 'platten',
+  models: 'modelle', pattern: 'muster', note: 'hinweis',
+};
 
 const BEISPIEL_DATEI = path.join(__dirname, 'produktmix.beispiel.csv');
 
@@ -41,11 +49,11 @@ const TEIL_FELDER = ['material', 'gramm_stueck', 'stunden_stueck', 'db_stueck', 
 
 // Zahl deutsch oder englisch: 3,5 · 3.5 · 1.234,5 → Number; '' → null; sonst NaN
 function zahlLesen(s) {
-  const t = String(s ?? '').trim().replace(/\s/g, '');
-  if (t === '') return null;
-  if (/^-?\d+(,\d+)?$/.test(t)) return Number(t.replace(',', '.'));
-  if (/^-?\d+(\.\d+)?$/.test(t)) return Number(t);
-  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)) return Number(t.replace(/\./g, '').replace(',', '.'));
+  const tl = String(s ?? '').trim().replace(/\s/g, '');
+  if (tl === '') return null;
+  if (/^-?\d+(,\d+)?$/.test(tl)) return Number(tl.replace(',', '.'));
+  if (/^-?\d+(\.\d+)?$/.test(tl)) return Number(tl);
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(tl)) return Number(tl.replace(/\./g, '').replace(',', '.'));
   return NaN;
 }
 
@@ -53,9 +61,9 @@ function zahlLesen(s) {
 function produktmixLesen(text) {
   const zeilen = textZeilen(text);
   const fehler = [];
-  if (!zeilen.length) return { zeilen: [], fehler: [{ zeile: 0, text: 'Datei ist leer' }] };
-  const kopf = csvZeileTeilen(zeilen[0].text, ';').map((k) => k.toLowerCase());
-  if (!kopf.includes('teil')) return { zeilen: [], fehler: [{ zeile: zeilen[0].nr, text: 'Kopfzeile ohne Spalte „teil"' }] };
+  if (!zeilen.length) return { zeilen: [], fehler: [{ zeile: 0, text: t('File is empty') }] };
+  const kopf = csvZeileTeilen(zeilen[0].text, ';').map((k) => k.toLowerCase()).map((k) => SPALTE_EN[k] || k);
+  if (!kopf.includes('teil')) return { zeilen: [], fehler: [{ zeile: zeilen[0].nr, text: t('Header row without a “part” column') }] };
   const erg = [];
   for (const z of zeilen.slice(1)) {
     const felder = csvZeileTeilen(z.text, ';');
@@ -67,13 +75,13 @@ function produktmixLesen(text) {
     for (const f of ZAHL_FELDER) {
       const n = zahlLesen(roh[f]);
       if (Number.isNaN(n) || (n !== null && n < 0) || (n !== null && GANZ_FELDER.has(f) && !Number.isInteger(n))) {
-        fehler.push({ zeile: z.nr, text: `${f} „${roh[f]}" ist keine gültige Zahl` });
+        fehler.push({ zeile: z.nr, text: t('{feld} “{wert}” is not a valid number', { feld: f, wert: roh[f] }) });
         ok = false;
       }
       zeile[f] = Number.isNaN(n) ? null : n;
     }
     if (!zeile.teil) {
-      fehler.push({ zeile: z.nr, text: 'Teil fehlt' });
+      fehler.push({ zeile: z.nr, text: t('Part missing') });
       ok = false;
     }
     if (ok) erg.push(zeile);
@@ -97,9 +105,9 @@ function aktualisieren(db, tabelle, schluessel, wert, alt, neu) {
 function teileSammeln(zeilen) {
   const teile = new Map();
   for (const z of zeilen) {
-    const t = teile.get(z.teil) || { name: z.teil };
-    for (const f of TEIL_FELDER) if (t[f] == null && z[f] != null) t[f] = z[f];
-    teile.set(z.teil, t);
+    const tl = teile.get(z.teil) || { name: z.teil };
+    for (const f of TEIL_FELDER) if (tl[f] == null && z[f] != null) tl[f] = z[f];
+    teile.set(z.teil, tl);
   }
   return teile;
 }
@@ -131,41 +139,41 @@ function importieren(db, text) {
   db.transaction(() => {
     const teilIds = new Map();
     // ---- Teile ----
-    for (const t of teile.values()) {
-      const alt = db.prepare('SELECT * FROM teil WHERE name = ?').get(t.name);
+    for (const tl of teile.values()) {
+      const alt = db.prepare('SELECT * FROM teil WHERE name = ?').get(tl.name);
       const werte = {
-        material: t.material ? t.material.toUpperCase() : undefined,
-        db_stueck: t.db_stueck ?? undefined,
-        mindestbestand: t.mindestbestand ?? undefined,
+        material: tl.material ? tl.material.toUpperCase() : undefined,
+        db_stueck: tl.db_stueck ?? undefined,
+        mindestbestand: tl.mindestbestand ?? undefined,
       };
       if (!alt) {
         const id = db.prepare('INSERT INTO teil (name, material, db_stueck, mindestbestand) VALUES (?, ?, ?, ?)')
-          .run(t.name, werte.material ?? null, werte.db_stueck ?? null, werte.mindestbestand ?? 0).lastInsertRowid;
-        teilIds.set(t.name, Number(id));
+          .run(tl.name, werte.material ?? null, werte.db_stueck ?? null, werte.mindestbestand ?? 0).lastInsertRowid;
+        teilIds.set(tl.name, Number(id));
         erg.teile.neu += 1;
       } else {
-        teilIds.set(t.name, alt.id);
+        teilIds.set(tl.name, alt.id);
         if (aktualisieren(db, 'teil', 'id', alt.id, alt, werte)) erg.teile.geaendert += 1;
       }
     }
 
     // ---- Druckdateien (eine je Teil mit Werten) ----
-    for (const t of teile.values()) {
-      const stueck = t.stueck_platte || 1;
-      const gramm = t.gramm_platte ?? (t.gramm_stueck != null ? Math.round(t.gramm_stueck * stueck * 10) / 10 : null);
-      const minuten = t.minuten_platte ?? (t.stunden_stueck != null ? Math.round(t.stunden_stueck * 60 * stueck) : null);
+    for (const tl of teile.values()) {
+      const stueck = tl.stueck_platte || 1;
+      const gramm = tl.gramm_platte ?? (tl.gramm_stueck != null ? Math.round(tl.gramm_stueck * stueck * 10) / 10 : null);
+      const minuten = tl.minuten_platte ?? (tl.stunden_stueck != null ? Math.round(tl.stunden_stueck * 60 * stueck) : null);
       if (gramm == null && minuten == null) continue;
-      const teilId = teilIds.get(t.name);
-      const alt = db.prepare('SELECT * FROM druckdatei WHERE name = ? ORDER BY id LIMIT 1').get(t.name);
+      const teilId = teilIds.get(tl.name);
+      const alt = db.prepare('SELECT * FROM druckdatei WHERE name = ? ORDER BY id LIMIT 1').get(tl.name);
       if (alt && GESCHUETZT.has(alt.werte_quelle)) { erg.druckdateien.geschuetzt += 1; continue; }
       const werte = {
-        platten: t.platten ?? undefined,
+        platten: tl.platten ?? undefined,
         minuten_platte: minuten ?? undefined,
         gramm_platte: gramm ?? undefined,
-        material: t.material ? t.material.toUpperCase() : undefined,
-        modelle: t.modelle ?? undefined,
+        material: tl.material ? tl.material.toUpperCase() : undefined,
+        modelle: tl.modelle ?? undefined,
         // Muster nur setzen, solange die Druckdatei keins hat – gelernte/bearbeitete Muster bleiben
-        muster: t.muster && !(alt && String(alt.muster || '').trim()) ? t.muster : undefined,
+        muster: tl.muster && !(alt && String(alt.muster || '').trim()) ? tl.muster : undefined,
         werte_quelle: 'produktmix',
       };
       let ddId;
@@ -173,7 +181,7 @@ function importieren(db, text) {
       if (!alt) {
         ddId = Number(db.prepare(`INSERT INTO druckdatei (name, muster, platten, minuten_platte, gramm_platte, material, modelle, werte_quelle)
           VALUES (?, ?, ?, ?, ?, ?, ?, 'produktmix')`).run(
-          t.name, werte.muster ?? '', werte.platten ?? 1, werte.minuten_platte ?? null, werte.gramm_platte ?? null,
+          tl.name, werte.muster ?? '', werte.platten ?? 1, werte.minuten_platte ?? null, werte.gramm_platte ?? null,
           werte.material ?? null, werte.modelle ?? null,
         ).lastInsertRowid);
         erg.druckdateien.neu += 1;
@@ -185,8 +193,8 @@ function importieren(db, text) {
       if (!dt) {
         db.prepare('INSERT INTO druckdatei_teil (druckdatei_id, teil_id, stueck_platte) VALUES (?, ?, ?)').run(ddId, teilId, stueck);
         geaendert = geaendert || Boolean(alt);
-      } else if (t.stueck_platte != null && dt.stueck_platte !== t.stueck_platte) {
-        db.prepare('UPDATE druckdatei_teil SET stueck_platte = ? WHERE druckdatei_id = ? AND teil_id = ?').run(t.stueck_platte, ddId, teilId);
+      } else if (tl.stueck_platte != null && dt.stueck_platte !== tl.stueck_platte) {
+        db.prepare('UPDATE druckdatei_teil SET stueck_platte = ? WHERE druckdatei_id = ? AND teil_id = ?').run(tl.stueck_platte, ddId, teilId);
         geaendert = true;
       }
       if (geaendert) erg.druckdateien.geaendert += 1;
@@ -226,15 +234,15 @@ function importierenDatei(db, datei) {
 }
 
 function zusammenfassung(erg) {
-  const t = [
-    `Teile: ${erg.teile.neu} neu, ${erg.teile.geaendert} geändert`,
-    `Druckdateien: ${erg.druckdateien.neu} neu, ${erg.druckdateien.geaendert} geändert`
-      + `${erg.druckdateien.geschuetzt ? `, ${erg.druckdateien.geschuetzt} geschützt (gemessen/manuell)` : ''}`,
-    `Artikel: ${erg.artikel.neu} neu, ${erg.artikel.geaendert} geändert`,
+  const tl = [
+    t('Parts: {neu} new, {geaendert} changed', erg.teile),
+    t('Print files: {neu} new, {geaendert} changed', erg.druckdateien)
+      + `${erg.druckdateien.geschuetzt ? `, ${t('{n} protected (measured/manual)', { n: erg.druckdateien.geschuetzt })}` : ''}`,
+    t('Products: {neu} new, {geaendert} changed', erg.artikel),
   ];
-  if (erg.ohneSku.length) t.push(`${erg.ohneSku.length} Produkt(e) ohne SKU – keine Stückliste`);
-  if (erg.fehler.length) t.push(`${erg.fehler.length} Zeile(n) mit Fehlern übersprungen`);
-  return t.join(' · ');
+  if (erg.ohneSku.length) tl.push(t('{n} product(s) without SKU – no bill of materials', { n: erg.ohneSku.length }));
+  if (erg.fehler.length) tl.push(t('{n} row(s) with errors skipped', { n: erg.fehler.length }));
+  return tl.join(' · ');
 }
 
 if (require.main === module) {
@@ -242,18 +250,18 @@ if (require.main === module) {
   const dbModul = require('../src/db');
   const gefunden = dateiFinden(config.DATEN_DIR);
   if (!process.argv[2] && !gefunden) {
-    console.error(`Keine produktmix.csv im Datenordner (${config.DATEN_DIR}) – Datei angeben oder dort ablegen (Vorlage: seed/produktmix.beispiel.csv).`);
+    console.error(`No produktmix.csv in the data folder (${config.DATEN_DIR}) – give a file or put it there (template: seed/produktmix.example.csv).`);
     process.exit(2);
   }
   const datei = path.resolve(process.argv[2] || gefunden.datei);
-  const dbDatei = process.env.DB_DATEI || path.join(config.DATEN_DIR, 'hexfarm.db');
+  const dbDatei = process.env.DB_FILE || process.env.DB_DATEI || path.join(config.DATEN_DIR, 'hexfarm.db');
   const db = dbModul.oeffnen(dbDatei);
   try {
     const erg = importierenDatei(db, datei);
-    console.log(`Import aus ${datei} in ${dbDatei}`);
+    console.log(`Import from ${datei} into ${dbDatei}`);
     console.log(zusammenfassung(erg));
-    for (const f of erg.fehler) console.log(`  Zeile ${f.zeile}: ${f.text}`);
-    if (erg.ohneSku.length) console.log(`  Ohne SKU: ${erg.ohneSku.join(', ')}`);
+    for (const f of erg.fehler) console.log(`  Row ${f.zeile}: ${f.text}`);
+    if (erg.ohneSku.length) console.log(`  Without SKU: ${erg.ohneSku.join(', ')}`);
   } finally {
     db.close();
   }

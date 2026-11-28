@@ -2,6 +2,29 @@
 
 **English** · [Deutsch](#deutsch)
 
+## 0.11.0 – English interface
+
+The interface is now English, with German as a choice. One language per installation.
+
+- **Language:** *Settings → Appearance → Language* (English or German), or fixed with `UI_LANGUAGE=en|de` in the `.env`.
+  A new installation starts in English, with English maintenance tasks and English demo data. An installation that existed
+  before 0.11.0 stays German – nothing changes after the update.
+- **Everything translated:** pages, push notifications, messages in the browser, the installer, the `hex-farm` command,
+  the tools and the log (always English).
+- **`.env` names in English** (`DATA_DIR`, `DEMAND_SOURCE_URL`, `PRINTER_<ID>_CODE`, `CAMERA_RTSPS_MODE=still` …). The
+  earlier German names keep working; if both are set, the English one wins. Switches also accept `yes` and `on`.
+  Table: [Configuration](docs/configuration.md#env-values).
+- **Installer:** options `--file`, `--dry-run`, `--rollback`, `--uninstall`, `--older`, `--from-source`,
+  `--skip-signature`, `--skip-checksum`; folders `versions/`, `current`, `previous`, `backups/`; data in `~/hex-farm-data`;
+  command `hex-farm access` (was `hex-farm zugang`). No release installation existed yet, so there are no aliases here.
+- **Catalog:** English example [`seed/produktmix.example.csv`](seed/produktmix.example.csv); the import takes English or
+  German column names.
+- **Tools:** `tools/pruefung.js` also takes `--days`/`--since`, `tools/drucker-finden.js` `--seconds`, `tools/zugang-notfall.js`
+  `--setup-only` (the German options keep working). The publication check also knows the new secret names.
+- **Docs and screenshots** in both languages (`docs/bilder/`, `docs/bilder/de/`, `npm run screenshots -- --sprache de`).
+- For developers: texts in the code are English inside `t('…')`, the German wording is in `src/sprache/de.json`;
+  `npm test` fails on a missing or unused entry and on German leftovers in the English pages.
+
 ## 0.10.1 – first public pre-release
 
 HEX-FARM monitors a 3D print farm – read-only – and runs self-hosted, e.g. on a Raspberry Pi.
@@ -36,6 +59,31 @@ fixes and a final review before the first push:
 ---
 
 ## Deutsch
+
+### 0.11.0 – Oberfläche auf Englisch
+
+Die Oberfläche ist jetzt englisch, Deutsch ist wählbar. Eine Sprache je Installation.
+
+- **Sprache:** *Einstellungen → Darstellung → Sprache* (Englisch oder Deutsch) oder fest mit `UI_LANGUAGE=en|de` in der
+  `.env`. Neue Installationen starten auf Englisch, mit englischen Wartungsaufgaben und englischen Demo-Daten. Eine
+  Installation von vor 0.11.0 bleibt deutsch – nach dem Update ändert sich nichts.
+- **Alles übersetzt:** Seiten, Push-Meldungen, Meldungen im Browser, Installer, Befehl `hex-farm`, Werkzeuge und Log
+  (immer englisch).
+- **`.env`-Namen englisch** (`DATA_DIR`, `DEMAND_SOURCE_URL`, `PRINTER_<ID>_CODE`, `CAMERA_RTSPS_MODE=still` …). Die
+  früheren deutschen Namen gelten weiter; steht beides da, gilt der englische. Schalter verstehen auch `yes` und `on`.
+  Tabelle: [Konfiguration](docs/de/konfiguration.md#werte-in-der-env).
+- **Installer:** Optionen `--file`, `--dry-run`, `--rollback`, `--uninstall`, `--older`, `--from-source`,
+  `--skip-signature`, `--skip-checksum`; Ordner `versions/`, `current`, `previous`, `backups/`; Daten in `~/hex-farm-data`;
+  Befehl `hex-farm access` (vorher `hex-farm zugang`). Eine Installation aus einem Release gab es noch nicht, deshalb hier
+  keine alten Namen.
+- **Katalog:** englisches Beispiel [`seed/produktmix.example.csv`](seed/produktmix.example.csv); der Import versteht
+  englische und deutsche Spaltennamen.
+- **Werkzeuge:** `tools/pruefung.js` versteht auch `--days`/`--since`, `tools/drucker-finden.js` `--seconds`,
+  `tools/zugang-notfall.js` `--setup-only` (die deutschen Optionen gelten weiter). Die Veröffentlichungs-Prüfung kennt auch
+  die neuen Namen der Geheimnisse.
+- **Doku und Screenshots** in beiden Sprachen (`docs/bilder/`, `docs/bilder/de/`, `npm run screenshots -- --sprache de`).
+- Für Entwickler: Texte stehen englisch in `t('…')`, der deutsche Wortlaut in `src/sprache/de.json`; `npm test` schlägt bei
+  fehlenden oder übrigen Einträgen und bei deutschen Resten in den englischen Seiten fehl.
 
 ### 0.10.1 – erste öffentliche Vorabversion
 

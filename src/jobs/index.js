@@ -74,7 +74,7 @@ class JobsDienst extends EventEmitter {
       zeilen = this.db.prepare(`SELECT z.drucker_id, z.norm_json, z.zeit, d.seriennummer, d.id
         FROM zustand_letzt z JOIN drucker d ON d.id = z.drucker_id`).all();
     } catch (e) {
-      this.log.warn(`[jobs] zustand_letzt nicht lesbar: ${e.message}`);
+      this.log.warn(`[jobs] zustand_letzt not readable: ${e.message}`);
     }
     for (const r of zeilen) {
       let z = null;
@@ -147,7 +147,7 @@ class JobsDienst extends EventEmitter {
       for (const e of ereignisse) this.senden(e.art, e.job, e.info);
       return ereignisse;
     } catch (e) {
-      this.log.error(`[jobs ${drucker.id}] Verarbeitung fehlgeschlagen: ${e.message}`);
+      this.log.error(`[jobs ${drucker.id}] processing failed: ${e.message}`);
       return [];
     }
   }
@@ -162,7 +162,7 @@ class JobsDienst extends EventEmitter {
     try {
       this.protokoll.speichern(jetzt);
     } catch (e) {
-      this.log.error(`[jobs] Zwischenstand speichern fehlgeschlagen: ${e.message}`);
+      this.log.error(`[jobs] saving the interim state failed: ${e.message}`);
     }
   }
 
@@ -172,7 +172,7 @@ class JobsDienst extends EventEmitter {
       try {
         fn.call(this, job, info);
       } catch (e) {
-        this.log.error(`[jobs] Zuhörer für '${art}' fehlgeschlagen: ${e.message}`);
+        this.log.error(`[jobs] listener for '${art}' failed: ${e.message}`);
       }
     }
   }
@@ -222,7 +222,7 @@ class JobsDienst extends EventEmitter {
     try {
       this.protokoll.speichern(this.uhr(), { alle: true });
     } catch (e) {
-      this.log.error(`[jobs] Speichern beim Stopp fehlgeschlagen: ${e.message}`);
+      this.log.error(`[jobs] saving on stop failed: ${e.message}`);
     }
   }
 }

@@ -20,6 +20,7 @@
 // ============================================================
 const zlib = require('zlib');
 const { crc32 } = require('../util/crc32');
+const { t } = require('../sprache');
 
 const SIG_EOCD = 0x06054b50;
 const SIG_EOCD64 = 0x06064b50;
@@ -51,7 +52,7 @@ const kurz = (name) => String(name).replace(/[\u0000-\u001f\u007f]/g, '?').slice
 
 function bereichPruefen(buf, ab, laenge, was, grenze = buf.length) {
   if (!Number.isSafeInteger(ab) || !Number.isSafeInteger(laenge) || ab < 0 || laenge < 0 || ab + laenge > grenze) {
-    throw new ZipFehler(`${was} liegt außerhalb der Datei – ZIP beschädigt oder abgeschnitten`);
+    throw new ZipFehler(t('{was} lies outside the file – ZIP damaged or cut off', { was }));
   }
 }
 
@@ -59,13 +60,13 @@ function bereichPruefen(buf, ab, laenge, was, grenze = buf.length) {
 function u64(buf, ab) {
   const lo = buf.readUInt32LE(ab);
   const hi = buf.readUInt32LE(ab + 4);
-  if (hi > 0x1fffff) throw new ZipFehler('ZIP64-Wert zu groß');
+  if (hi > 0x1fffff) throw new ZipFehler(t('ZIP64 value too large'));
   return hi * 0x100000000 + lo;
 }
 
 function grenzeLesen(wert, vorgabe, was) {
   if (wert == null) return vorgabe;
-  if (!Number.isSafeInteger(wert) || wert < 1) throw new TypeError(`${was} muss eine positive Ganzzahl sein`);
+  if (!Number.isSafeInteger(wert) || wert < 1) throw new TypeError(`${was} must be a positive integer`);
   return wert;
 }
 
@@ -75,7 +76,7 @@ function eocdFinden(buf) {
     if (buf.readUInt32LE(i) !== SIG_EOCD) continue;
     if (i + EOCD_LAENGE + buf.readUInt16LE(i + 20) <= buf.length) return i;
   }
-  throw new ZipFehler('Kein ZIP-Inhaltsverzeichnis gefunden – Datei abgeschnitten oder keine ZIP/.3mf');
+  throw new ZipFehler(t('No ZIP directory found – file cut off or not a ZIP/.3mf'));
 }
 
 // Inhaltsverzeichnis-Eckdaten aus EOCD bzw. EOCD64
@@ -92,11 +93,11 @@ function verzeichnisEnde(buf) {
   const loc = e - LOCATOR64_LAENGE;
   if (loc >= 0 && buf.readUInt32LE(loc) === SIG_LOCATOR64) {
     if (buf.readUInt32LE(loc + 4) !== 0 || buf.readUInt32LE(loc + 16) > 1) {
-      throw new ZipFehler('Mehrteilige ZIP-Archive werden nicht unterstützt');
+      throw new ZipFehler(t('Multi-part ZIP archives are not supported'));
     }
     const e64 = u64(buf, loc + 8);
     bereichPruefen(buf, e64, EOCD64_MIN, 'ZIP64-Verzeichnisende', loc);
-    if (buf.readUInt32LE(e64) !== SIG_EOCD64) throw new ZipFehler('ZIP64-Verzeichnisende beschädigt');
+    if (buf.readUInt32LE(e64) !== SIG_EOCD64) throw new ZipFehler(t('ZIP64 end of directory damaged'));
     disk = buf.readUInt32LE(e64 + 16);
     cdDisk = buf.readUInt32LE(e64 + 20);
     anzahlDisk = u64(buf, e64 + 24);
@@ -105,9 +106,9 @@ function verzeichnisEnde(buf) {
     cdOffset = u64(buf, e64 + 48);
     ende = e64;
   } else if (anzahl === MAX16 || cdGroesse === MAX32 || cdOffset === MAX32) {
-    throw new ZipFehler('ZIP64-Verzeichnisende fehlt');
+    throw new ZipFehler(t('ZIP64 end of directory missing'));
   }
-  if (disk !== 0 || cdDisk !== 0 || anzahlDisk !== anzahl) throw new ZipFehler('Mehrteilige ZIP-Archive werden nicht unterstützt');
+  if (disk !== 0 || cdDisk !== 0 || anzahlDisk !== anzahl) throw new ZipFehler(t('Multi-part ZIP archives are not supported'));
   return { anzahl, cdGroesse, cdOffset, ende };
 }
 
@@ -126,19 +127,19 @@ function zip64Feld(buf, ab, laenge) {
 }
 
 function eintraege(buf, { maxEintraege } = {}) {
-  if (!Buffer.isBuffer(buf)) throw new ZipFehler('Keine Daten');
+  if (!Buffer.isBuffer(buf)) throw new ZipFehler(t('No data'));
   const maxE = grenzeLesen(maxEintraege, MAX_EINTRAEGE, 'maxEintraege');
   const v = verzeichnisEnde(buf);
-  if (v.anzahl > maxE) throw new ZipFehler(`Zu viele Einträge im ZIP (${v.anzahl}, erlaubt ${maxE})`);
-  if (v.anzahl * ZENTRAL_MIN > v.cdGroesse) throw new ZipFehler('ZIP-Inhaltsverzeichnis zu klein für die angegebene Zahl an Einträgen');
+  if (v.anzahl > maxE) throw new ZipFehler(t('Too many entries in the ZIP ({n}, allowed {max})', { n: v.anzahl, max: maxE }));
+  if (v.anzahl * ZENTRAL_MIN > v.cdGroesse) throw new ZipFehler(t('ZIP directory too small for the stated number of entries'));
   bereichPruefen(buf, v.cdOffset, v.cdGroesse, 'ZIP-Inhaltsverzeichnis', v.ende);
 
   const cdEnde = v.cdOffset + v.cdGroesse;
   const liste = [];
   let p = v.cdOffset;
   for (let i = 0; i < v.anzahl; i += 1) {
-    if (p + ZENTRAL_MIN > cdEnde) throw new ZipFehler('ZIP-Inhaltsverzeichnis abgeschnitten');
-    if (buf.readUInt32LE(p) !== SIG_ZENTRAL) throw new ZipFehler('ZIP-Inhaltsverzeichnis beschädigt');
+    if (p + ZENTRAL_MIN > cdEnde) throw new ZipFehler(t('ZIP directory cut off'));
+    if (buf.readUInt32LE(p) !== SIG_ZENTRAL) throw new ZipFehler(t('ZIP directory damaged'));
     const flags = buf.readUInt16LE(p + 8);
     const methode = buf.readUInt16LE(p + 10);
     const crc = buf.readUInt32LE(p + 16);
@@ -150,17 +151,17 @@ function eintraege(buf, { maxEintraege } = {}) {
     let diskStart = buf.readUInt16LE(p + 34);
     let lokalOffset = buf.readUInt32LE(p + 42);
     const naechster = p + ZENTRAL_MIN + nameLaenge + extraLaenge + kommentarLaenge;
-    if (naechster > cdEnde) throw new ZipFehler('ZIP-Inhaltsverzeichnis abgeschnitten');
+    if (naechster > cdEnde) throw new ZipFehler(t('ZIP directory cut off'));
     // Bit 11 = UTF-8, sonst CP437 – für den reinen Vergleich mit ASCII-Namen genügt latin1
     const name = buf.toString(flags & 0x800 ? 'utf8' : 'latin1', p + ZENTRAL_MIN, p + ZENTRAL_MIN + nameLaenge);
 
     if (groesse === MAX32 || gepackt === MAX32 || lokalOffset === MAX32 || diskStart === MAX16) {
       const feld = zip64Feld(buf, p + ZENTRAL_MIN + nameLaenge, extraLaenge);
-      if (!feld) throw new ZipFehler(`ZIP64-Angaben fehlen bei „${kurz(name)}“`);
+      if (!feld) throw new ZipFehler(t('ZIP64 data missing for “{name}”', { name: kurz(name) }));
       let q = feld.ab;
       const qEnde = feld.ab + feld.laenge;
       const lies64 = () => {
-        if (q + 8 > qEnde) throw new ZipFehler(`ZIP64-Zusatzfeld zu kurz bei „${kurz(name)}“`);
+        if (q + 8 > qEnde) throw new ZipFehler(t('ZIP64 extra field too short for “{name}”', { name: kurz(name) }));
         const w = u64(buf, q);
         q += 8;
         return w;
@@ -170,11 +171,11 @@ function eintraege(buf, { maxEintraege } = {}) {
       if (gepackt === MAX32) gepackt = lies64();
       if (lokalOffset === MAX32) lokalOffset = lies64();
       if (diskStart === MAX16) {
-        if (q + 4 > qEnde) throw new ZipFehler(`ZIP64-Zusatzfeld zu kurz bei „${kurz(name)}“`);
+        if (q + 4 > qEnde) throw new ZipFehler(t('ZIP64 extra field too short for “{name}”', { name: kurz(name) }));
         diskStart = buf.readUInt32LE(q);
       }
     }
-    if (diskStart !== 0) throw new ZipFehler('Mehrteilige ZIP-Archive werden nicht unterstützt');
+    if (diskStart !== 0) throw new ZipFehler(t('Multi-part ZIP archives are not supported'));
     liste.push({ name, methode, flags, crc, gepackt, groesse, lokalOffset });
     p = naechster;
   }
@@ -184,22 +185,22 @@ function eintraege(buf, { maxEintraege } = {}) {
 function eintragEntpacken(buf, eintrag, { maxEntpackt } = {}) {
   const maxB = grenzeLesen(maxEntpackt, MAX_ENTPACKT, 'maxEntpackt');
   const { name, methode, flags, gepackt, groesse, lokalOffset } = eintrag;
-  if (flags & 0x41) throw new ZipFehler(`„${kurz(name)}“ ist verschlüsselt`);
+  if (flags & 0x41) throw new ZipFehler(t('“{name}” is encrypted', { name: kurz(name) }));
   if (methode !== 0 && methode !== 8) {
-    throw new ZipFehler(`„${kurz(name)}“ nutzt Kompressionsmethode ${methode} – unterstützt sind nur 0 und 8 (Deflate)`);
+    throw new ZipFehler(t('“{name}” uses compression method {methode} – only 0 and 8 (deflate) are supported', { name: kurz(name), methode }));
   }
-  if (groesse > maxB) throw new ZipFehler(`„${kurz(name)}“ ist entpackt zu groß (${groesse} Bytes, erlaubt ${maxB})`);
+  if (groesse > maxB) throw new ZipFehler(t('“{name}” is too large unpacked ({n} bytes, allowed {max})', { name: kurz(name), n: groesse, max: maxB }));
 
   bereichPruefen(buf, lokalOffset, LOKAL_MIN, 'Lokaler ZIP-Kopf');
-  if (buf.readUInt32LE(lokalOffset) !== SIG_LOKAL) throw new ZipFehler(`Lokaler ZIP-Kopf von „${kurz(name)}“ beschädigt`);
-  if (buf.readUInt16LE(lokalOffset + 6) & 0x41) throw new ZipFehler(`„${kurz(name)}“ ist verschlüsselt`);
+  if (buf.readUInt32LE(lokalOffset) !== SIG_LOKAL) throw new ZipFehler(t('Local ZIP header of “{name}” damaged', { name: kurz(name) }));
+  if (buf.readUInt16LE(lokalOffset + 6) & 0x41) throw new ZipFehler(t('“{name}” is encrypted', { name: kurz(name) }));
   const datenAb = lokalOffset + LOKAL_MIN + buf.readUInt16LE(lokalOffset + 26) + buf.readUInt16LE(lokalOffset + 28);
-  bereichPruefen(buf, datenAb, gepackt, `Inhalt von „${kurz(name)}“`);
+  bereichPruefen(buf, datenAb, gepackt, t('content of “{name}”', { name: kurz(name) }));
   const roh = buf.subarray(datenAb, datenAb + gepackt);
 
   let daten;
   if (methode === 0) {
-    if (gepackt !== groesse) throw new ZipFehler(`Größenangaben von „${kurz(name)}“ widersprechen sich`);
+    if (gepackt !== groesse) throw new ZipFehler(t('The sizes of “{name}” contradict each other', { name: kurz(name) }));
     daten = Buffer.from(roh); // Kopie: hält den großen Upload nicht fest
   } else {
     try {
@@ -207,13 +208,13 @@ function eintragEntpacken(buf, eintrag, { maxEntpackt } = {}) {
       daten = zlib.inflateRawSync(roh, { maxOutputLength: Math.max(1, groesse) });
     } catch (e) {
       if (e && e.code === 'ERR_BUFFER_TOO_LARGE') {
-        throw new ZipFehler(`„${kurz(name)}“ entpackt sich größer als angegeben (Zip-Bombe?)`);
+        throw new ZipFehler(t('“{name}” unpacks larger than stated (zip bomb?)', { name: kurz(name) }));
       }
-      throw new ZipFehler(`„${kurz(name)}“ lässt sich nicht entpacken (${(e && e.code) || 'Daten beschädigt'})`);
+      throw new ZipFehler(t('“{name}” cannot be unpacked ({grund})', { name: kurz(name), grund: (e && e.code) || t('data damaged') }));
     }
   }
-  if (daten.length !== groesse) throw new ZipFehler(`Entpackte Größe von „${kurz(name)}“ stimmt nicht`);
-  if (crc32(daten) !== eintrag.crc) throw new ZipFehler(`CRC-Prüfsumme von „${kurz(name)}“ stimmt nicht – Datei beschädigt`);
+  if (daten.length !== groesse) throw new ZipFehler(t('The unpacked size of “{name}” is wrong', { name: kurz(name) }));
+  if (crc32(daten) !== eintrag.crc) throw new ZipFehler(t('The CRC checksum of “{name}” is wrong – file damaged', { name: kurz(name) }));
   return daten;
 }
 

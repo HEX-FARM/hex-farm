@@ -21,6 +21,7 @@ const { leiste } = require('../abzeichen');
 const auth = require('../auth');
 const passkey = require('../passkey');
 const { zugang } = require('../../config');
+const { t, tx, th } = require('../../sprache');
 
 const sitzungsBindung = (req, config) => {
   const c = auth.sitzungsCookie(req, config);
@@ -38,20 +39,20 @@ function seiteGeraete(ctx, req, { meldung = '', fehler = '' } = {}) {
     const letzter = liste.length === 1;
     const transports = (() => { try { return JSON.parse(p.transports || '[]'); } catch (e) { return []; } })();
     // Spalten am Handy als Karte beschriftet (data-label); der Name steht oben
-    const angaben = `<td class="l" data-label="angelegt">${esc(datumZeit(p.created))}</td>
-      <td class="l" data-label="zuletzt benutzt">${p.last_used ? esc(datumZeit(p.last_used)) : '–'}</td>
-      <td class="l klein" data-label="Art">${esc(transports.join(', ') || '–')}</td>`;
+    const angaben = `<td class="l" data-label="${esc(t('created'))}">${esc(datumZeit(p.created))}</td>
+      <td class="l" data-label="${esc(t('last used'))}">${p.last_used ? esc(datumZeit(p.last_used)) : '–'}</td>
+      <td class="l klein" data-label="${esc(t('Type'))}">${esc(transports.join(', ') || '–')}</td>`;
     if (einrichtung) return `<tr><td>${esc(p.name)}</td>${angaben}<td class="leer-zelle"></td></tr>`;
     return `<tr>
       <td><form method="post" action="/geraete/${p.id}/umbenennen" class="inline">
-        <input name="name" value="${esc(p.name)}" maxlength="40" aria-label="Name" required>
-        <button class="klein zweit" type="submit">Umbenennen</button></form>
-        ${s.passkey === p.id ? '<span class="klein">· diese Sitzung</span>' : ''}</td>
+        <input name="name" value="${esc(p.name)}" maxlength="40" aria-label="${esc(t('Name'))}" required>
+        <button class="klein zweit" type="submit">${tx('Rename')}</button></form>
+        ${s.passkey === p.id ? `<span class="klein">· ${tx('this session')}</span>` : ''}</td>
       ${angaben}
       <td class="l aktionen-zelle"><form method="post" action="/geraete/${p.id}/entfernen"${stufeNoetig ? ' data-stufe="1"' : ''}
-          data-bestaetigen="${esc(letzter ? `Das ist der LETZTE Passkey. Danach geht die Anmeldung wieder einmalig mit ${auth.mitPasswort(ctx.config) ? 'Passwort' : 'Einrichtungscode (hex-farm zugang)'}. Wirklich entfernen?` : `Passkey „${p.name}" entfernen?`)}">
-        ${letzter ? '<label class="haken klein"><input type="checkbox" name="letzten" value="ja" required> letzten Passkey entfernen</label>' : ''}
-        <button class="klein aus" type="submit">Entfernen</button></form></td>
+          data-bestaetigen="${esc(letzter ? t('This is the LAST passkey. After that, signing in works once again with {weg}. Really remove it?', { weg: auth.mitPasswort(ctx.config) ? t('the password') : t('a setup code ({befehl})', { befehl: auth.ZUGANG_BEFEHL }) }) : t('Remove passkey “{name}”?', { name: p.name }))}">
+        ${letzter ? `<label class="haken klein"><input type="checkbox" name="letzten" value="ja" required> ${tx('remove the last passkey')}</label>` : ''}
+        <button class="klein aus" type="submit">${tx('Remove')}</button></form></td>
     </tr>`;
   };
 
@@ -70,41 +71,38 @@ function seiteGeraete(ctx, req, { meldung = '', fehler = '' } = {}) {
   }
 </style>
 ${abschnitt({
-    titel: 'Passkeys', anzahl: liste.length, id: 'geraete',
+    titel: t('Passkeys'), anzahl: liste.length, id: 'geraete',
     attribute: { 'data-origin': z.origin, 'data-stufe': stufeNoetig ? '1' : '0', 'data-einrichtung': einrichtung ? '1' : '0' },
     inhalt: `
-  ${einrichtung ? `<div class="info"><b>Jetzt einen Passkey anlegen.</b> Erst danach ist HEX-FARM nutzbar – die Anmeldung
-    läuft ab dann mit Touch ID. Diese ${s.art === 'notfall' ? 'Notfall-' : 'Einrichtungs-'}Sitzung gilt ${auth.EINRICHTUNG_MIN} Minuten.
-    ${s.art === 'notfall' ? 'Verlorene Geräte kannst du danach hier entfernen.' : ''}</div>` : ''}
-  ${config.LOGIN_AUS ? '<div class="info">LOGIN_AUS=1 (Entwicklung): Anmeldung und Bestätigungen sind aus. Passkeys lassen sich trotzdem anlegen und ausprobieren.</div>' : ''}
+  ${einrichtung ? `<div class="info"><b>${tx('Create a passkey now.')}</b> ${tx('Only then can HEX-FARM be used – from then on you sign in with Touch ID.')}
+    ${s.art === 'notfall' ? tx('This emergency session is valid for {n} minutes.', { n: auth.EINRICHTUNG_MIN }) : tx('This setup session is valid for {n} minutes.', { n: auth.EINRICHTUNG_MIN })}
+    ${s.art === 'notfall' ? tx('You can remove lost devices here afterwards.') : ''}</div>` : ''}
+  ${config.LOGIN_AUS ? `<div class="info">${tx('LOGIN_OFF=1 (development): sign-in and confirmations are off. You can still create and try passkeys.')}</div>` : ''}
   ${z.fehler ? `<div class="warn">${esc(z.fehler)}</div>` : ''}
-  <div class="warn" id="passkey-unsicher" hidden>Passkeys brauchen eine sichere Verbindung und die richtige Adresse:
-    <a class="mono" href="${esc(z.origin)}/geraete">${esc(z.origin)}</a>. Über <span class="mono">http://100.x…</span> oder eine andere Adresse geht es nicht.</div>
-  <p class="klein">Anmelden nur mit Passkey (Touch ID/Face ID). Jeder Passkey gehört zu einem Gerät bzw. Schlüsselbund
-    (iCloud, Google). Wird ein Passkey entfernt, endet auch jede Sitzung, die damit angemeldet wurde.
-    Adresse: <span class="mono">${esc(z.origin)}</span> · Passkey-Domain (rpId): <span class="mono">${esc(z.rpId)}</span></p>
-  ${liste.length ? `<div class="breit"><table class="tabelle karten-handy geraete-tabelle"><thead><tr><th>Name</th><th class="l">angelegt</th><th class="l">zuletzt benutzt</th>
-    <th class="l">Art</th><th class="l"><span class="vh">Aktion</span></th></tr></thead><tbody>${liste.map(zeile).join('')}</tbody></table></div>`
-    : leer({ symbol: 'schluessel', text: 'Noch kein Passkey angelegt.' })}
-  ${mikroLabel('Neuer Passkey', { ebene: 3 })}
+  <div class="warn" id="passkey-unsicher" hidden>${th('Passkeys need a secure connection and the right address: {adresse}. It does not work via {beispiel} or another address.', { adresse: `<a class="mono" href="${esc(z.origin)}/geraete">${esc(z.origin)}</a>`, beispiel: '<span class="mono">http://100.x…</span>' })}</div>
+  <p class="klein">${tx('Sign in only with a passkey (Touch ID/Face ID). Each passkey belongs to a device or keychain (iCloud, Google). If a passkey is removed, every session signed in with it ends too.')}
+    ${th('Address: {adresse} · passkey domain (rpId): {rpid}', { adresse: `<span class="mono">${esc(z.origin)}</span>`, rpid: `<span class="mono">${esc(z.rpId)}</span>` })}</p>
+  ${liste.length ? `<div class="breit"><table class="tabelle karten-handy geraete-tabelle"><thead><tr><th>${tx('Name')}</th><th class="l">${tx('created')}</th><th class="l">${tx('last used')}</th>
+    <th class="l">${tx('Type')}</th><th class="l"><span class="vh">${tx('Action')}</span></th></tr></thead><tbody>${liste.map(zeile).join('')}</tbody></table></div>`
+    : leer({ symbol: 'schluessel', text: t('No passkey created yet.') })}
+  ${mikroLabel(t('New passkey'), { ebene: 3 })}
   <form id="passkey-neu">
-    <label>Name des Geräts<input name="name" value="Mac · Chrome" maxlength="40" required></label>
-    <button class="gold" type="submit">Passkey hinzufügen (Touch ID)</button>
+    <label>${tx('Name of the device')}<input name="name" value="Mac · Chrome" maxlength="40" required></label>
+    <button class="gold" type="submit">${tx('Add passkey (Touch ID)')}</button>
   </form>
   <p id="passkey-meldung" class="klein" role="status" aria-live="polite"></p>
-  ${stufeNoetig ? '<p class="klein">Hinzufügen und Entfernen verlangen eine frische Bestätigung mit einem vorhandenen Passkey (gilt 5 Minuten).</p>' : ''}`,
+  ${stufeNoetig ? `<p class="klein">${tx('Adding and removing need a fresh confirmation with an existing passkey (valid for 5 minutes).')}</p>` : ''}`,
   })}
 ${einrichtung ? '' : abschnitt({
-    titel: 'Notfall', id: 'notfall',
-    inhalt: `<p class="klein">Kein Gerät mit Passkey zur Hand (z. B. neuer Mac)? Auf dem HEX-FARM-Rechner
-  <span class="mono">hex-farm zugang</span> (bzw. im HEX-FARM-Ordner <span class="mono">node tools/zugang-notfall.js</span>) ausführen. Der Code gilt 15 Minuten und einmal${auth.mitPasswort(ctx.config) ? ', zusammen mit dem Passwort' : ''}. Danach auf dem neuen Gerät einen Passkey anlegen und alte, verlorene Passkeys hier entfernen.</p>
-  <p><a class="knopf klein zweit" href="/einstellungen">${symbol('zurueck')}Einstellungen</a></p>`,
+    titel: t('Emergency'), id: 'notfall',
+    inhalt: `<p class="klein">${th('No device with a passkey at hand (e.g. a new Mac)? On the HEX-FARM computer run {befehl} (or in the HEX-FARM folder {werkzeug}).', { befehl: `<span class="mono">${esc(auth.ZUGANG_BEFEHL)}</span>`, werkzeug: '<span class="mono">node tools/zugang-notfall.js</span>' })} ${auth.mitPasswort(ctx.config) ? tx('The code is valid for 15 minutes and once, together with the password.') : tx('The code is valid for 15 minutes and once.')} ${tx('Then create a passkey on the new device and remove old, lost passkeys here.')}</p>
+  <p><a class="knopf klein zweit" href="/einstellungen">${symbol('zurueck')}${tx('Settings')}</a></p>`,
   })}`;
   return rahmen('geraete', inhalt, {
-    titel: 'HEX-FARM · Geräte & Passkeys', meldung, fehler, skripte: ['passkey.js'], ...leiste(ctx),
+    titel: `HEX-FARM · ${t('Devices & passkeys')}`, meldung, fehler, skripte: ['passkey.js'], ...leiste(ctx),
     kopf: seitenKopf({
-      symbol: 'schluessel', titel: 'Geräte & Passkeys', zurueck: { href: '/einstellungen', text: 'Einstellungen' },
-      unterzeile: 'Anmelden mit Touch ID oder Face ID – je Gerät oder Schlüsselbund ein Passkey',
+      symbol: 'schluessel', titel: t('Devices & passkeys'), zurueck: { href: '/einstellungen', text: t('Settings') },
+      unterzeile: t('Sign in with Touch ID or Face ID – one passkey per device or keychain'),
     }),
   });
 }
@@ -114,15 +112,15 @@ function routen(app, ctx) {
   const log = ctx.log || console;
   const challenges = new passkey.Herausforderungen();
   const z = zugang(config);
-  if (z.fehler) log.warn(`[zugang] ${z.fehler}`);
+  if (z.fehler) log.warn(`[access] ${z.fehler}`);
   if (!config.LOGIN_AUS && z.origin.startsWith('http:') && !['localhost', '127.0.0.1', '[::1]'].includes(z.rpId)) {
-    log.warn(`[zugang] PUBLIC_URL ist ${z.origin} – Passkeys brauchen https (tailscale serve) oder localhost.`);
+    log.warn(`[access] PUBLIC_URL is ${z.origin} – passkeys need https (tailscale serve) or localhost.`);
   }
 
   const antwortFehler = (res, e, status = 400) => {
     if (!(e instanceof passkey.PasskeyFehler)) {
       log.error(`[passkey] ${e && e.stack ? e.stack : e}`);
-      return res.status(500).json({ ok: false, meldung: 'Interner Fehler – siehe Log.' });
+      return res.status(500).json({ ok: false, meldung: t('Internal error – see the log.') });
     }
     return res.status(status).json({ ok: false, meldung: e.message });
   };
@@ -141,17 +139,17 @@ function routen(app, ctx) {
     return false;
   };
   app.post('/api/passkey/anmelden/start', (req, res) => {
-    if (!config.LOGIN_AUS && !auth.eingerichtet(config)) return res.status(503).json({ ok: false, meldung: 'Anmeldung nicht bereit (kein Sitzungsschlüssel – siehe Log).' });
-    if (auth.gebremst(req.ip)) return res.status(429).json({ ok: false, meldung: 'Zu viele Fehlversuche. Bitte 10 Minuten warten.' });
-    if (startGebremst(req.ip)) return res.status(429).json({ ok: false, meldung: 'Zu viele Anmeldeversuche. Bitte kurz warten.' });
-    if (!passkey.anzahl(db)) return res.status(409).json({ ok: false, meldung: `Noch kein Passkey angelegt – erst ${auth.mitPasswort(config) ? 'einmal mit Passwort' : 'mit dem Einrichtungscode'} anmelden.` });
+    if (!config.LOGIN_AUS && !auth.eingerichtet(config)) return res.status(503).json({ ok: false, meldung: t('Sign-in not ready (no session key – see the log).') });
+    if (auth.gebremst(req.ip)) return res.status(429).json({ ok: false, meldung: t('Too many failed attempts. Please wait 10 minutes.') });
+    if (startGebremst(req.ip)) return res.status(429).json({ ok: false, meldung: t('Too many sign-in attempts. Please wait a moment.') });
+    if (!passkey.anzahl(db)) return res.status(409).json({ ok: false, meldung: auth.mitPasswort(config) ? t('No passkey created yet – first sign in once with the password.') : t('No passkey created yet – first sign in with the setup code.') });
     const challenge = challenges.neu('anmelden');
     return res.json({ ok: true, optionen: passkey.anmeldeOptionen({ rpId: optionenBasis().rpId, challenge }) });
   });
 
   app.post('/api/passkey/anmelden/ende', (req, res) => {
     const ip = req.ip;
-    if (auth.gebremst(ip)) return res.status(429).json({ ok: false, meldung: 'Zu viele Fehlversuche. Bitte 10 Minuten warten.' });
+    if (auth.gebremst(ip)) return res.status(429).json({ ok: false, meldung: t('Too many failed attempts. Please wait 10 minutes.') });
     try {
       const erg = passkey.anmeldungPruefen(req.body, {
         db, ...optionenBasis(), challengeEinloesen: (c) => challenges.einloesen(c, 'anmelden'),
@@ -161,7 +159,7 @@ function routen(app, ctx) {
       return res.json({ ok: true, weiter: auth.sichererPfad(req.body && req.body.weiter) });
     } catch (e) {
       // Eine abgelaufene/fremde Challenge ist kein Rateversuch – nicht als Fehlversuch zählen
-      if (e instanceof passkey.PasskeyFehler && !/^Challenge unbekannt/.test(e.message)) auth.fehlversuch(ip);
+      if (e instanceof passkey.PasskeyFehler && e.code !== 'challenge') auth.fehlversuch(ip);
       return antwortFehler(res, e, 401);
     }
   });
@@ -170,14 +168,14 @@ function routen(app, ctx) {
   const registrierenErlaubt = (req) => {
     const s = req.sitzung || {};
     if (config.LOGIN_AUS || auth.nurEinrichten(s.art)) return null;
-    if (s.art !== 'voll') return 'Nicht angemeldet';
+    if (s.art !== 'voll') return t('Not signed in');
     if (passkey.anzahl(db) > 0 && !auth.stufeGueltig(req, config)) return 'stufe';
     return null;
   };
 
   app.post('/api/passkey/registrieren/start', (req, res) => {
     const nein = registrierenErlaubt(req);
-    if (nein === 'stufe') return res.status(403).json({ ok: false, stufe: true, meldung: 'Bitte zuerst mit Touch ID bestätigen.' });
+    if (nein === 'stufe') return res.status(403).json({ ok: false, stufe: true, meldung: t('Please confirm with Touch ID first.') });
     if (nein) return res.status(401).json({ ok: false, meldung: nein });
     const challenge = challenges.neu('registrieren', { sitzung: sitzungsBindung(req, config) });
     return res.json({ ok: true, optionen: passkey.registrierungsOptionen(db, { rpId: optionenBasis().rpId, challenge }) });
@@ -190,12 +188,12 @@ function routen(app, ctx) {
         ...optionenBasis(), challengeEinloesen: (c) => challenges.einloesen(c, 'registrieren', { sitzung: sitzungsBindung(req, config) }),
       });
       const id = passkey.speichern(db, { ...erg, name: req.body && req.body.name });
-      log.log(`[zugang] Passkey #${id} angelegt.`);
+      log.log(`[access] Passkey #${id} created.`);
       // Einrichtung abgeschlossen → volle Sitzung, gebunden an den neuen Passkey
       const einrichtung = auth.nurEinrichten(s.art);
       if (einrichtung) auth.zugangSitzungBeenden(db); // die Einrichtungs-/Notfall-Sitzung gilt nur für diesen einen Passkey
       if (einrichtung && auth.eingerichtet(config)) auth.sitzungSetzen(res, config, { art: 'voll', passkey: id, nonce: passkey.sitzungNonce(db, id) });
-      const weiter = einrichtung ? '/?m=Passkey%20angelegt%20%E2%80%93%20willkommen!' : '/geraete?m=Passkey%20angelegt.';
+      const weiter = einrichtung ? `/?m=${encodeURIComponent(t('Passkey created – welcome!'))}` : `/geraete?m=${encodeURIComponent(t('Passkey created.'))}`;
       return res.json({ ok: true, id, weiter: typeof ctx.meldungsZiel === 'function' ? ctx.meldungsZiel(weiter) : weiter });
     } catch (e) {
       return antwortFehler(res, e);
@@ -206,9 +204,9 @@ function routen(app, ctx) {
   app.post('/api/passkey/bestaetigen/start', (req, res) => {
     const s = req.sitzung || {};
     if (config.LOGIN_AUS) return res.json({ ok: true, frisch: true });
-    if (s.art !== 'voll') return res.status(401).json({ ok: false, meldung: 'Nicht angemeldet' });
+    if (s.art !== 'voll') return res.status(401).json({ ok: false, meldung: t('Not signed in') });
     if (auth.stufeGueltig(req, config)) return res.json({ ok: true, frisch: true });
-    if (auth.gebremst(req.ip)) return res.status(429).json({ ok: false, meldung: 'Zu viele Fehlversuche. Bitte 10 Minuten warten.' });
+    if (auth.gebremst(req.ip)) return res.status(429).json({ ok: false, meldung: t('Too many failed attempts. Please wait 10 minutes.') });
     const challenge = challenges.neu('bestaetigen', { sitzung: sitzungsBindung(req, config) });
     return res.json({ ok: true, optionen: passkey.bestaetigungsOptionen(db, { rpId: optionenBasis().rpId, challenge }) });
   });
@@ -216,7 +214,7 @@ function routen(app, ctx) {
   app.post('/api/passkey/bestaetigen/ende', (req, res) => {
     const s = req.sitzung || {};
     if (config.LOGIN_AUS) return res.json({ ok: true });
-    if (s.art !== 'voll') return res.status(401).json({ ok: false, meldung: 'Nicht angemeldet' });
+    if (s.art !== 'voll') return res.status(401).json({ ok: false, meldung: t('Not signed in') });
     try {
       const erg = passkey.anmeldungPruefen(req.body, {
         db, ...optionenBasis(), challengeEinloesen: (c) => challenges.einloesen(c, 'bestaetigen', { sitzung: sitzungsBindung(req, config) }),
@@ -240,29 +238,29 @@ function routen(app, ctx) {
 
   app.post('/geraete/:id/umbenennen', (req, res) => {
     const ok = passkey.umbenennen(db, Number(req.params.id), req.body.name);
-    return ok ? zurueck(res, 'Umbenannt.') : zurueck(res, null, 'Passkey nicht gefunden.');
+    return ok ? zurueck(res, t('Renamed.')) : zurueck(res, null, t('Passkey not found.'));
   });
 
   app.post('/geraete/:id/entfernen', (req, res) => {
     const id = Number(req.params.id);
-    if (!auth.stufeGueltig(req, config)) return zurueck(res, null, 'Entfernen braucht eine frische Bestätigung mit Touch ID – bitte erneut tippen.');
+    if (!auth.stufeGueltig(req, config)) return zurueck(res, null, t('Removing needs a fresh confirmation with Touch ID – please tap again.'));
     const pk = passkey.holen(db, id);
-    if (!pk) return zurueck(res, null, 'Passkey nicht gefunden.');
+    if (!pk) return zurueck(res, null, t('Passkey not found.'));
     const anzahl = passkey.anzahl(db);
     if (anzahl <= 1 && req.body.letzten !== 'ja') {
-      return zurueck(res, null, 'Das ist der letzte Passkey. Zum Entfernen das Häkchen „letzten Passkey entfernen" setzen.');
+      return zurueck(res, null, t('This is the last passkey. To remove it, tick “remove the last passkey”.'));
     }
     passkey.entfernen(db, id);
     db.prepare('DELETE FROM push_abo WHERE passkey_id = ?').run(id); // Push an dieses Gerät beenden
     if (ctx.sse && typeof ctx.sse.sitzungenPruefen === 'function') ctx.sse.sitzungenPruefen(); // offene Live-Verbindungen
     if (typeof ctx.kameraSitzungenPruefen === 'function') ctx.kameraSitzungenPruefen(); // und Kamera-Streams
-    log.warn(`[zugang] Passkey #${id} entfernt.`);
+    log.warn(`[access] Passkey #${id} removed.`);
     const s = req.sitzung || {};
     if (!config.LOGIN_AUS && s.passkey === id) {
       auth.cookieLoeschen(res, config);
-      return res.redirect(`/login?m=${encodeURIComponent('Passkey entfernt – diese Sitzung ist beendet.')}`);
+      return res.redirect(`/login?m=${encodeURIComponent(t('Passkey removed – this session has ended.'))}`);
     }
-    return zurueck(res, anzahl <= 1 ? `Letzter Passkey entfernt. Die Anmeldung geht jetzt wieder einmalig mit ${auth.mitPasswort(config) ? 'Passwort' : 'einem Einrichtungscode (hex-farm zugang)'} – gleich einen neuen Passkey anlegen.` : 'Passkey entfernt.');
+    return zurueck(res, anzahl <= 1 ? t('Last passkey removed. Signing in now works once again with {weg} – create a new passkey right away.', { weg: auth.mitPasswort(config) ? t('the password') : t('a setup code ({befehl})', { befehl: auth.ZUGANG_BEFEHL }) }) : t('Passkey removed.'));
   });
 }
 

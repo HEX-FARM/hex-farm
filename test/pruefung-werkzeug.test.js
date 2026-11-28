@@ -48,14 +48,14 @@ test('Prüfwerkzeug: neue Prüfungen schlagen an, Datenbank bleibt unverändert'
     });
     assert.strictEqual(r.status, 0, r.stderr);
     const zeile = (titel) => r.stdout.split('\n').find((z) => z.includes(titel)) || '';
-    assert.match(zeile('Start geschätzt, Ende beobachtet'), /!!.*: 1$/);
-    assert.match(zeile('Fehlercode ist kein Grund'), /!!.*: 1$/);
-    assert.match(r.stdout, /Code 0501_0400_0003_0002 Gewindestangen schmieren \(Wartung fällig\)\./);
-    assert.match(zeile('eigentlich abgebrochen'), /!!.*: 1$/);
-    assert.match(zeile('Nachtrag ohne Verbindungsereignis'), /!!.*: 1$/);
-    assert.match(zeile('Drucker druckt, aber ohne laufenden Job'), /!!.*: 1$/);
-    assert.match(r.stdout, /P2S-6: druckt seit/);
-    assert.match(r.stdout, /Version \d+\.\d+\.\d+/);
+    assert.match(zeile('Start estimated, end observed'), /!!.*: 1$/);
+    assert.match(zeile('Error code is not a reason'), /!!.*: 1$/);
+    assert.match(r.stdout, /code 0501_0400_0003_0002 Gewindestangen schmieren \(Wartung fällig\)\./);
+    assert.match(zeile('actually cancelled'), /!!.*: 1$/);
+    assert.match(zeile('Late entry without a connection event'), /!!.*: 1$/);
+    assert.match(zeile('Printer is printing, but without a running job'), /!!.*: 1$/);
+    assert.match(r.stdout, /P2S-6: druckt since/);
+    assert.match(r.stdout, /version \d+\.\d+\.\d+/);
     assert.strictEqual(crypto.createHash('sha256').update(fs.readFileSync(datei)).digest('hex'), vorher, 'nur lesend');
 
     const falsch = spawnSync(process.execPath, [WERKZEUG, '--tage', '0'], { encoding: 'utf8' });
@@ -104,8 +104,8 @@ test('Prüfwerkzeug: nach Zeiten von Hand behaltene Buchungen gelten als Absicht
       encoding: 'utf8', env: { ...process.env, TZ: 'Europe/Berlin', HOME: tmp },
     });
     assert.strictEqual(r.status, 0, r.stderr);
-    assert.match(r.stdout, new RegExp(`#${a} P2S-1 Tasse fertig: Tasse soll 2, gebucht 1 \\(später gezählt – Absicht\\)`));
-    assert.match(r.stdout, new RegExp(`#${b} P2S-1 Tasse: Protokoll 300 g, Rolle 150 g \\(Rolle danach gewogen oder leer – Absicht\\)`));
+    assert.match(r.stdout, new RegExp(`#${a} P2S-1 Tasse fertig: Tasse expected 2, booked 1 \\(counted later – on purpose\\)`));
+    assert.match(r.stdout, new RegExp(`#${b} P2S-1 Tasse: log 300 g, spool 150 g \\(spool weighed or empty afterwards – on purpose\\)`));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -160,41 +160,41 @@ test('Prüfwerkzeug: Überlappung gegen das späteste Ende (auch laufende Jobs),
     const zeile = (r, titel) => r.stdout.split('\n').find((z) => z.includes(titel)) || '';
     let r = lauf();
     assert.strictEqual(r.status, 0, r.stderr);
-    assert.match(zeile(r, 'Überlappende Drucke'), /\(P2S-1 2 · P2S-2 1 · Ender-5 Max 1 · Ender-5 Max 2\. 14\): 18$/);
-    assert.match(r.stdout, new RegExp(`P2S-1: #${a} .+ und #${c} `), 'C liegt ganz in A');
-    assert.match(r.stdout, new RegExp(`P2S-2: #${v} .+ und #${l} .+–läuft`), 'laufender Job zählt bis jetzt');
-    assert.ok(!r.stdout.includes('weitere'), 'alle Paare, nicht nach 12 abgeschnitten');
+    assert.match(zeile(r, 'Overlapping prints'), /\(P2S-1 2 · P2S-2 1 · Ender-5 Max 1 · Ender-5 Max 2\. 14\): 18$/);
+    assert.match(r.stdout, new RegExp(`P2S-1: #${a} .+ and #${c} `), 'C liegt ganz in A');
+    assert.match(r.stdout, new RegExp(`P2S-2: #${v} .+ and #${l} .+–running`), 'laufender Job zählt bis jetzt');
+    assert.ok(!/… and \d+ more/.test(r.stdout), 'alle Paare, nicht nach 12 abgeschnitten');
     assert.match(r.stdout, / Ender-5 Max 2\. {3}Tasse/, 'Druckerspalte 16 Zeichen: der Name bleibt ganz');
     assert.match(r.stdout, / Ender-5 Max 2\. {3}0300_8016/, 'ebenso bei den letzten Fehlern');
-    assert.match(zeile(r, 'Erkennung – Nachträge'), new RegExp(`: 1 \\(P2S-1 1; ungesehen 1; Jobs #${a}\\)$`));
-    assert.match(zeile(r, 'Erkennung – Wieder geöffnet'), new RegExp(`: 2 \\(P2S-1 2; ruecknahme 1 · unbekannt 1; Jobs #${c}, #${a}\\)$`),
+    assert.match(zeile(r, 'Detection – Late entries'), new RegExp(`: 1 \\(P2S-1 1; ungesehen 1; Jobs #${a}\\)$`));
+    assert.match(zeile(r, 'Detection – Reopened'), new RegExp(`: 2 \\(P2S-1 2; ruecknahme 1 · unbekannt 1; Jobs #${c}, #${a}\\)$`),
       'Gründe in der Reihenfolge von SPUREN, Jobs nach Zeit');
-    assert.match(zeile(r, 'Erkennung – Fortgesetzt'), new RegExp(`: 3 \\(P2S-2 3; strom 1 · fortschritt 1 · – 1; Jobs #${l}, #99999\\)$`));
-    const spurZeilen = r.stdout.split('\n').filter((z) => z.startsWith('  i   Erkennung – '));
+    assert.match(zeile(r, 'Detection – Resumed'), new RegExp(`: 3 \\(P2S-2 3; strom 1 · fortschritt 1 · – 1; Jobs #${l}, #99999\\)$`));
+    const spurZeilen = r.stdout.split('\n').filter((z) => z.startsWith('  i   Detection – '));
     assert.strictEqual(spurZeilen.length, Object.keys(SPUREN).length, 'eine Zeile je Art aus SPUREN');
-    assert.ok(spurZeilen.every((z) => /^ {2}i {3}Erkennung – [A-ZÄÖÜ]/.test(z)), `jede Art mit Titel: ${spurZeilen.join(' | ')}`);
-    assert.match(zeile(r, 'Spur der Erkennung ohne Job'), /!!.*: 1$/);
-    assert.match(r.stdout, / P2S-2 fortgesetzt Job 99999$/m);
-    assert.match(zeile(r, 'Fehlercode ist kein Grund'), /!!.*Lade-Dialog – vor 0\.5\.0\): 1$/);
-    assert.match(r.stdout, /Code 07FF_7000_0002_0003 Kommt Filament aus der Düse\?/);
-    assert.match(r.stdout, /-- Gegenprobe 7 Tage: /);
-    assert.match(r.stdout, /==== Ereignisse \(7 Tage\) ====/);
-    assert.match(r.stdout, /Abgang 7 Tage: /);
+    assert.ok(spurZeilen.every((z) => /^ {2}i {3}Detection – [A-Z]/.test(z)), `jede Art mit Titel: ${spurZeilen.join(' | ')}`);
+    assert.match(zeile(r, 'Detection trace without a job'), /!!.*: 1$/);
+    assert.match(r.stdout, / P2S-2 fortgesetzt job 99999$/m);
+    assert.match(zeile(r, 'Error code is not a reason'), /!!.*loading dialog – before 0\.5\.0\): 1$/);
+    assert.match(r.stdout, /code 07FF_7000_0002_0003 Kommt Filament aus der Düse\?/);
+    assert.match(r.stdout, /-- cross-check 7 days: /);
+    assert.match(r.stdout, /==== Events \(7 days\) ====/);
+    assert.match(r.stdout, /outgoing 7 days: /);
 
     // --seit TT.MM.JJJJ: nur Jobs, die danach beginnen oder enden – hier bleibt nur P2S-2; Spuren und Fehler ab da
     const gestern = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(jetzt - 26 * H));
     r = lauf('--seit', gestern);
     assert.strictEqual(r.status, 0, r.stderr);
-    const ab = `ab ${gestern.slice(0, 6)} 00:00`;
-    for (const text of [`Zeitraum ${ab} ·`, `Protokoll (${ab}, laufende zuerst`, `Gegenprobe ${ab}: `, `Ereignisse (${ab})`, `Abgang ${ab}: `]) assert.ok(r.stdout.includes(text), text);
-    assert.match(r.stdout, /Drucke: 2 /);
-    assert.match(zeile(r, 'Überlappende Drucke'), /\(P2S-2 1\): 1$/);
-    assert.match(zeile(r, 'Erkennung – Nachträge'), /: 0$/);
-    assert.match(zeile(r, 'Erkennung – Wieder geöffnet'), /: 0$/);
-    assert.match(zeile(r, 'Erkennung – Fortgesetzt'), /: 3 /);
-    assert.match(zeile(r, 'Fehlercode ist kein Grund'), /^ {2}ok /);
+    const ab = `since ${gestern.slice(0, 2)}/${gestern.slice(3, 5)} 00:00`; // Ausgabe englisch: TT/MM
+    for (const text of [`period ${ab} ·`, `Log (${ab}, running first`, `cross-check ${ab}: `, `Events (${ab})`, `outgoing ${ab}: `]) assert.ok(r.stdout.includes(text), text);
+    assert.match(r.stdout, /Prints: 2 /);
+    assert.match(zeile(r, 'Overlapping prints'), /\(P2S-2 1\): 1$/);
+    assert.match(zeile(r, 'Detection – Late entries'), /: 0$/);
+    assert.match(zeile(r, 'Detection – Reopened'), /: 0$/);
+    assert.match(zeile(r, 'Detection – Resumed'), /: 3 /);
+    assert.match(zeile(r, 'Error code is not a reason'), /^ {2}ok /);
     assert.ok(!r.stdout.includes('0300_8016'), 'letzte Fehler erst ab --seit');
-    const zeitraum = (x) => (/Zeitraum (ab [^·]+)·/.exec(x.stdout) || [])[1];
+    const zeitraum = (x) => (/period (since [^·]+)·/.exec(x.stdout) || [])[1];
     assert.strictEqual(zeitraum(lauf('--seit', gestern.split('.').reverse().join('-'))), zeitraum(r), 'JJJJ-MM-TT wie TT.MM.JJJJ');
     // derselbe Zeitpunkt (vor 3 h, auf die Minute) mit Z, mit +02:00 und als Wandzeit in TZ. Die Wandzeit muss genau
     // einen Zeitpunkt meinen: die doppelte Stunde der Herbst-Umstellung gibt es zweimal (das Werkzeug nimmt die spätere;
@@ -206,7 +206,7 @@ test('Prüfwerkzeug: Überlappung gegen das späteste Ende (auch laufende Jobs),
     let vor3 = Math.floor((jetzt - 3 * H) / MIN) * MIN;
     while (wandzeit(vor3 - H) === wandzeit(vor3) || wandzeit(vor3 + H) === wandzeit(vor3)) vor3 -= H;
     const mitZ = lauf('--seit', `${new Date(vor3).toISOString().slice(0, 16)}Z`);
-    assert.match(mitZ.stdout, /Drucke: 2 /, 'ISO mit Z');
+    assert.match(mitZ.stdout, /Prints: 2 /, 'ISO mit Z');
     assert.strictEqual(zeitraum(lauf('--seit', `${new Date(vor3 + 2 * H).toISOString().slice(0, 16)}+02:00`)), zeitraum(mitZ), '±HH:MM');
     assert.strictEqual(zeitraum(lauf('--seit', wandzeit(vor3))), zeitraum(mitZ), 'Wandzeit in TZ');
     assert.strictEqual(crypto.createHash('sha256').update(fs.readFileSync(datei)).digest('hex'), vorher, 'nur lesend');
@@ -222,16 +222,18 @@ test('Prüfwerkzeug: --seit falsch, in der Zukunft, mehr als 365 Tage zurück od
     const isoTag = (ms) => new Date(ms).toISOString().slice(0, 10);
     const datum = isoTag(jetzt - 26 * H);
     for (const [args, meldung] of [
-      [['--seit', '31.02.2026'], /--seit braucht ein Datum/],
-      [['--seit', `${datum.slice(0, 4)}-02-30`], /--seit braucht ein Datum/],
-      [['--seit', 'gestern'], /--seit braucht ein Datum/],
-      [['--seit'], /--seit braucht ein Datum/],
-      [['--seit', `${datum}T24:00`], /--seit braucht ein Datum/],
-      [['--seit', `${datum}T10:00+0100`], /--seit braucht ein Datum/],
-      [['--tage', '3', '--seit', datum], /--tage und --seit nicht zusammen/],
-      [['--seit', datum, '--tage', '3'], /--tage und --seit nicht zusammen/],
-      [['--seit', isoTag(jetzt + 48 * H)], /--seit liegt in der Zukunft/],
-      [['--seit', isoTag(jetzt - 400 * 24 * H)], /--seit höchstens 365 Tage zurück/],
+      [['--seit', '31.02.2026'], /--since needs a date/],
+      [['--seit', `${datum.slice(0, 4)}-02-30`], /--since needs a date/],
+      [['--seit', 'gestern'], /--since needs a date/],
+      [['--seit'], /--since needs a date/],
+      [['--seit', `${datum}T24:00`], /--since needs a date/],
+      [['--seit', `${datum}T10:00+0100`], /--since needs a date/],
+      [['--tage', '3', '--seit', datum], /--days and --since cannot be combined/],
+      [['--days', '3', '--since', datum], /--days and --since cannot be combined/],
+      [['--since', 'yesterday'], /--since needs a date/],
+      [['--seit', datum, '--tage', '3'], /--days and --since cannot be combined/],
+      [['--seit', isoTag(jetzt + 48 * H)], /--since lies in the future/],
+      [['--seit', isoTag(jetzt - 400 * 24 * H)], /--since at most 365 days back/],
     ]) {
       const r = spawnSync(process.execPath, [WERKZEUG, '--db', path.join(tmp, 'gibtsnicht.db'), ...args], {
         encoding: 'utf8', env: { ...process.env, TZ: 'Europe/Berlin', HOME: tmp },

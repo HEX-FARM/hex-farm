@@ -10,6 +10,7 @@
 //  Farben: CSS-Variablen in VZ_CSS (hell/dunkel getrennt gewählt und geprüft).
 // ============================================================
 const { esc } = require('../web/rahmen');
+const { tx } = require('../sprache');
 
 const runde = (n) => Math.round(n * 10) / 10;
 const MIN_SAEULE_PX = 6; // 4 px Säule + 2 px Lücke – darunter wird waagerecht gescrollt (90 Tage am Handy)
@@ -39,11 +40,11 @@ const rolle = (beschreibung) => (beschreibung ? ` role="img" aria-label="${esc(b
 // Die Reserve richtet sich nur nach Zeilen mit Balken – ein Text hinter einem leeren
 // Balken (z. B. „ohne Live-Daten") steht direkt an der Achse und braucht keine.
 function balkenH(daten, { max = null, ziel = null, zielText = '', format = (v) => String(v), beschreibung = '' } = {}) {
-  if (!daten.length) return '<p class="leer">Keine Daten.</p>';
+  if (!daten.length) return `<p class="leer">${tx('No data.')}</p>`;
   const m = max || Math.max(...daten.map((d) => d.wert), ziel || 0) || 1;
   const texte = daten.map((d) => String(d.text ?? format(d.wert)));
-  const mitBalken = texte.filter((t, i) => anteil(daten[i].wert, m) > 0);
-  const reserve = `${(Math.max(0, ...mitBalken.map((t) => t.length)) * 0.62 + 0.8).toFixed(1)}em`;
+  const mitBalken = texte.filter((tl, i) => anteil(daten[i].wert, m) > 0);
+  const reserve = `${(Math.max(0, ...mitBalken.map((tl) => tl.length)) * 0.62 + 0.8).toFixed(1)}em`;
   const stil = `--reserve:${reserve}${ziel != null ? `; --ziel:${anteil(ziel, m).toFixed(4)}` : ''}`;
   const kopf = ziel != null
     ? `<span class="vz-hb-leer"></span><span class="vz-hb-zielkopf"><span>${esc(zielText)}</span></span>`
@@ -67,13 +68,13 @@ function balkenH(daten, { max = null, ziel = null, zielText = '', format = (v) =
 // weniger als n Säulen vor der letzten entfällt (sonst überlappen „KW43" und „KW44").
 // Die letzte steht rechtsbündig an ihrer Säule (CSS) – mittig ragte sie über den Rand.
 function saeulen(daten, { format = (v) => String(v), einheit = '', hoehe = 180, labelJede = null, beschreibung = '' } = {}) {
-  if (!daten.length) return '<p class="leer">Keine Daten.</p>';
+  if (!daten.length) return `<p class="leer">${tx('No data.')}</p>`;
   const { max, ticks } = achse(Math.max(...daten.map((d) => d.wert)));
   const n = daten.length;
   const jede = labelJede || Math.ceil(n / 8);
   const beschriftet = (i) => i === n - 1 || (i % jede === 0 && n - 1 - i >= jede);
-  const raster = ticks.map((t) => `<div class="vz-raster${t === 0 ? ' basis' : ''}" style="bottom:${(anteil(t, max) * 100).toFixed(2)}%">`
-    + `<span>${esc(format(t))}</span></div>`).join('');
+  const raster = ticks.map((tl) => `<div class="vz-raster${tl === 0 ? ' basis' : ''}" style="bottom:${(anteil(tl, max) * 100).toFixed(2)}%">`
+    + `<span>${esc(format(tl))}</span></div>`).join('');
   const saeulenHtml = daten.map((d, i) => {
     const titel = esc(d.titel || `${d.label}: ${format(d.wert)}${einheit}`);
     return `<div class="vz-sl vz-mark" title="${titel}"><div class="vz-sl-saeule" style="height:${(anteil(d.wert, max) * 100).toFixed(2)}%"></div>`

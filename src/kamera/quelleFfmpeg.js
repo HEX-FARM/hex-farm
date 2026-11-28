@@ -23,6 +23,7 @@ const { EventEmitter } = require('events');
 const { spawn } = require('child_process');
 const { JpegTrenner } = require('./jpegTrenner');
 const { TlsProxy } = require('./tlsProxy');
+const { t } = require('../sprache');
 
 const STDERR_MAX = 2048;
 
@@ -86,10 +87,10 @@ function urlErlaubt(url) {
   }
 }
 function urlEingabe({ url, modus = 'standbild' }) {
-  if (!urlErlaubt(url)) throw new Error('Kamera-URL ungültig (erlaubt: http, https, rtsp, rtsps)');
+  if (!urlErlaubt(url)) throw new Error(t('Camera URL invalid (allowed: http, https, rtsp, rtsps)'));
   const u = new URL(url);
   // ffmpeg bekommt die von Node normalisierte Form – keine Leer-/Steuerzeichen, kein „\", die ffmpeg anders lesen könnte
-  if (/[\s\\\u0000-\u001f\u007f]/.test(String(url))) throw new Error('Kamera-URL ungültig (Leer- oder Steuerzeichen)');
+  if (/[\s\\\u0000-\u001f\u007f]/.test(String(url))) throw new Error(t('Camera URL invalid (spaces or control characters)'));
   const args = [];
   if (u.protocol === 'rtsp:' || u.protocol === 'rtsps:') {
     // nur Netzwerk-Protokolle – nie file:, pipe: o. Ä. (auch nicht über Wiedergabelisten)
@@ -119,7 +120,7 @@ class QuelleFfmpeg extends EventEmitter {
   } = {}) {
     super();
     const mitProxy = eingabe && eingabe.tlsProxy && typeof eingabe.argsFuer === 'function';
-    if (!eingabe || (!Array.isArray(eingabe.args) && !mitProxy)) throw new Error('eingabe fehlt');
+    if (!eingabe || (!Array.isArray(eingabe.args) && !mitProxy)) throw new Error('input missing');
     this.ffmpeg = ffmpeg;
     this.eingabe = eingabe;
     this.geheimnisse = [...(eingabe.geheimnisse || [])];
@@ -182,7 +183,7 @@ class QuelleFfmpeg extends EventEmitter {
       port = await proxy.starten();
     } catch (e) {
       if (!this.beendet && !this.gestoppt) {
-        this.fehler(new Error(`Kamera-Proxy nicht startbar: ${e.message}`), 'PROXY');
+        this.fehler(new Error(t('Camera proxy cannot start: {fehler}', { fehler: e.message })), 'PROXY');
       }
       this.abschliessen();
       return;
@@ -204,7 +205,7 @@ class QuelleFfmpeg extends EventEmitter {
         stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: { PATH: process.env.PATH || '/usr/local/bin:/usr/bin:/bin', LC_ALL: 'C' },
       });
     } catch (e) {
-      this.fehler(new Error(`ffmpeg nicht startbar: ${maskieren(e.message, this.geheimnisse)}`), e.code);
+      this.fehler(new Error(t('ffmpeg cannot start: {fehler}', { fehler: maskieren(e.message, this.geheimnisse) })), e.code);
       this.abschliessen();
       return;
     }
@@ -230,7 +231,7 @@ class QuelleFfmpeg extends EventEmitter {
     });
     kind.on('error', (e) => {
       // ENOENT = ffmpeg nicht installiert
-      const text = e.code === 'ENOENT' ? `ffmpeg nicht gefunden (${this.ffmpeg})` : `ffmpeg-Fehler: ${e.message}`;
+      const text = e.code === 'ENOENT' ? t('ffmpeg not found ({pfad})', { pfad: this.ffmpeg }) : t('ffmpeg error: {fehler}', { fehler: e.message });
       this.fehler(new Error(maskieren(text, this.geheimnisse)), e.code);
       this.abschliessen();
     });
@@ -257,7 +258,7 @@ class QuelleFfmpeg extends EventEmitter {
         ? jetzt - this.gestartet > this.ersteBildMs
         : jetzt - Math.max(this.letztesBild, this.letzterEmpfang) > this.stilleMs;
       if (zuLangsam && !this.gestoppt) {
-        this.fehler(new Error(this.bilder === 0 ? 'Kein Kamerabild (Zeitüberschreitung)' : 'Kamera liefert keine Bilder mehr'), 'ZEIT');
+        this.fehler(new Error(this.bilder === 0 ? t('No camera image (timeout)') : t('The camera no longer delivers images')), 'ZEIT');
         this.beenden();
       }
     }, 1000);

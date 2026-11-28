@@ -23,7 +23,7 @@ test('Werkzeug zugang-notfall.js: eine Datenbank mit Trigger oder View (legt HEX
     roh.close();
     const r = werkzeug(datei);
     assert.strictEqual(r.status, 1, r.stdout + r.stderr);
-    assert.match(r.stderr, /Trigger oder Views, die HEX-FARM nie anlegt\) – nichts geändert/);
+    assert.match(r.stderr, /triggers or views that HEX-FARM never creates\) – nothing changed/);
     assert.doesNotMatch(r.stdout, /code:/i);
     const nachher = new Database(datei, { readonly: true });
     assert.strictEqual(nachher.prepare('SELECT count(*) AS n FROM sqlite_master').get().n, vorher, 'Schema unverändert');
@@ -34,7 +34,7 @@ test('Werkzeug zugang-notfall.js: eine Datenbank mit Trigger oder View (legt HEX
   db.oeffnen(datei).close();
   const r = werkzeug(datei);
   assert.strictEqual(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /Einrichtungscode:/);
+  assert.match(r.stdout, /Setup code:/);
 });
 
 test('Datenbank neuer als die Version (z. B. nach --zurueck): läuft weiter, Warnung im Log', () => {
@@ -52,7 +52,7 @@ test('Datenbank neuer als die Version (z. B. nach --zurueck): läuft weiter, War
     console.warn = alt;
   }
   assert.strictEqual(warnungen.length, 1);
-  assert.match(warnungen[0], /Datenbank ist neuer \(Stand 999\) als diese Version/);
+  assert.match(warnungen[0], /The database is newer \(version 999\) than this release/);
 });
 
 test('Doku: kein Hinweis mehr, der Einrichtungscode stehe im Log', () => {

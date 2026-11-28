@@ -60,18 +60,18 @@ app on your phone too and sign in with the same account.
 
 ```bash
 curl -fsSLO https://github.com/HEX-FARM/hex-farm/releases/latest/download/install.sh
-bash install.sh --probe       # only shows what would happen
+bash install.sh --dry-run     # only shows what would happen
 bash install.sh --tailscale   # installs and sets up HTTPS in your tailnet
 ```
 
 The installer
 
 - checks that the download is genuine (signature and checksum) – if anything does not match, it stops;
-- puts the program into `~/hex-farm`, your data into `~/hex-farm-daten` and starts the service `hex-farm`;
+- puts the program into `~/hex-farm`, your data into `~/hex-farm-data` and starts the service `hex-farm`;
 - sets up `tailscale serve`, so HEX-FARM is reachable at `https://<pi-name>.<your-tailnet>.ts.net`;
 - prints a **setup code** at the end (valid for 60 minutes, once).
 
-Lost the code or it expired? `hex-farm zugang` prints a new one.
+Lost the code or it expired? `hex-farm access` prints a new one.
 
 ## Step 4 – Sign in for the first time
 
@@ -79,11 +79,13 @@ Lost the code or it expired? `hex-farm zugang` prints a new one.
 2. Enter the **setup code**.
 3. Create a **passkey** right away. From now on you sign in with it – no password.
 
-More devices (a second phone, the Mac): *Einstellungen → Geräte & Passkeys* (Settings → Devices & passkeys).
+More devices (a second phone, the Mac): *Settings → Devices & passkeys*.
+
+The interface is in English. To switch it to German: *Settings → Appearance → Language*.
 
 ## Step 5 – Add your printers
 
-Open *Einstellungen → Drucker → Drucker hinzufügen* (Settings → Printers → Add printer) and fill in:
+Open *Settings → Printers → Add printer* and fill in:
 
 - an **ID** (short, e.g. `p2s-1`) and a **name** you like,
 - the **model** and the **connection** (Bambu, Moonraker, Creality),
@@ -102,23 +104,23 @@ that printer.
 
 Within a few seconds the printers appear on the overview.
 
-## Step 6 – Turn on push messages
+## Step 6 – Turn on push notifications
 
-*Einstellungen → Push-Meldungen → auf diesem Gerät einschalten* (Settings → Push messages → turn on for this device).
+*Settings → Push notifications → Switch on push on this device*.
 
 On an **iPhone**, first open HEX-FARM in Safari, tap *Share → Add to Home Screen*, open it from the home screen, and turn
-on push there. You will get a message when a plate is ready, when a printer stops with an error or runs out of filament,
+on push there. You will get a notification when a plate is ready, when a printer stops with a fault or runs out of filament,
 when a printer goes offline, and when filament is running low.
 
 ## Everyday use
 
 ![The overview: cards that need you are bright, running printers are dark](bilder/uebersicht-desktop.webp)
 
-- **Bright cards need you:** a plate to clear, a pause, a free printer. **Dark cards** are printing quietly.
-  **Amber** means a real problem: an error, offline, a roll running empty.
-- After clearing a plate, tap **Platte ist leer** (plate is empty) on the card.
-- **Druckplan** (print plan) tells you what to print next; **Filament** shows how long your rolls last;
-  **Wartung** (maintenance) shows what is due.
+- **Bright cards need you:** a plate to clear, a pause, an idle printer. **Dark cards** are printing quietly.
+  **Amber** means a real problem: a fault, offline, a spool running empty.
+- After clearing a plate, tap **Plate is clear** on the card.
+- **Print plan** tells you what to print next; **Filament** shows how long your spools last;
+  **Maintenance** shows what is due.
 
 Each page is explained in [Using HEX-FARM](using.md).
 
@@ -126,8 +128,8 @@ Each page is explained in [Using HEX-FARM](using.md).
 
 - **Update:** `hex-farm update`. Your data stays; the installer backs up the database first and switches back by itself if
   the new version does not start.
-- **Back to the previous version:** `bash ~/hex-farm/install.sh --zurueck`.
-- **Backups:** HEX-FARM saves a copy of its database every day (the last 14) in `~/hex-farm-daten/backup`.
+- **Back to the previous version:** `bash ~/hex-farm/install.sh --rollback`.
+- **Backups:** HEX-FARM saves a copy of its database every day (the last 14) in `~/hex-farm-data/backup`.
 
 ## If something does not work
 

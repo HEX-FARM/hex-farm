@@ -27,6 +27,7 @@
 //  Druckende, beginnt die Messung neu (ein ganzer Druck kann in der Lücke gelaufen sein).
 // ============================================================
 const { einstellung, einstellungSetzen } = require('../db');
+const { t } = require('../sprache');
 
 const GRENZE_VORGABE = 35; // °C – Bambu: Raumtemperatur, ≤ 35 °C; Erfahrungswerte 30–40 °C
 const MAX_VORGABE = 45; // min – danach meldet die Push trotzdem (mit Hinweis)
@@ -63,10 +64,10 @@ function einstellungenSpeichern(db, b = {}) {
   const grenze = ganzzahl(b.abnehmen_bett_c);
   const max = ganzzahl(b.abnehmen_max_min);
   if (grenze == null || grenze < GRENZE_BEREICH[0] || grenze > GRENZE_BEREICH[1]) {
-    throw new Error(`Abnehmen ab: Bett-Temperatur als ganze Zahl von ${GRENZE_BEREICH[0]} bis ${GRENZE_BEREICH[1]} °C.`);
+    throw new Error(t('Clear from: bed temperature as a whole number from {von} to {bis} °C.', { von: GRENZE_BEREICH[0], bis: GRENZE_BEREICH[1] }));
   }
   if (max == null || max < MAX_BEREICH[0] || max > MAX_BEREICH[1]) {
-    throw new Error(`Höchstens warten: ganze Minuten von ${MAX_BEREICH[0]} bis ${MAX_BEREICH[1]}.`);
+    throw new Error(t('Wait at most: whole minutes from {von} to {bis}.', { von: MAX_BEREICH[0], bis: MAX_BEREICH[1] }));
   }
   db.transaction(() => {
     einstellungSetzen(db, 'abnehmen_bett_c', String(grenze));
@@ -119,7 +120,7 @@ function erstellen(ctx) {
     try {
       einstellungSetzen(db, `abkuehlzeiten:${id}`, liste.map((v) => `${v.grenze}:${v.min}`).join(','));
     } catch (e) {
-      log.warn(`[abkühlen] ${id}: ${e.message}`);
+      log.warn(`[cool-down] ${id}: ${e.message}`);
     }
   }
 
@@ -244,7 +245,7 @@ function erstellen(ctx) {
     try {
       beobachten(drucker, neu, alt);
     } catch (e) {
-      log.error(`[abkühlen] ${e.message}`);
+      log.error(`[cool-down] ${e.message}`);
     }
   };
   if (manager && typeof manager.on === 'function') manager.on('zustand', hoerer);

@@ -14,13 +14,16 @@ const PI = path.join(__dirname, '..', 'deploy', 'pi');
 const lesen = (datei) => fs.readFileSync(path.join(PI, datei), 'utf8');
 const werte = (text) => Object.fromEntries(text.split('\n').filter((z) => /^[A-Z_0-9]+=/.test(z)).map((z) => [z.slice(0, z.indexOf('=')), z.slice(z.indexOf('=') + 1)]));
 
-test('env.beispiel: nur lokal lauschen, Kameras schonend, Bedarfsquelle leer (von Hand setzen), kein LOGIN_AUS/SIM_ALLE', () => {
+test('env.beispiel: nur lokal lauschen, Kameras schonend, Bedarfsquelle leer (von Hand setzen), kein LOGIN_OFF/SIM_ALL, englische Namen', () => {
   const w = werte(lesen('env.beispiel'));
   assert.strictEqual(w.HOST, '127.0.0.1');
-  assert.strictEqual(w.PACKSTATION_URL, '', 'in der Vorlage leer – erst setzen, wenn die Bedarfsquelle läuft');
-  assert.strictEqual(w.KAMERA_MAX_PARALLEL, '1');
-  assert.strictEqual(w.KAMERA_RTSPS_MODUS, 'standbild');
-  assert.ok(!('LOGIN_AUS' in w) && !('SIM_ALLE' in w));
+  assert.strictEqual(w.DEMAND_SOURCE_URL, '', 'in der Vorlage leer – erst setzen, wenn die Bedarfsquelle läuft');
+  assert.strictEqual(w.CAMERA_MAX_PARALLEL, '1');
+  assert.strictEqual(w.CAMERA_RTSPS_MODE, 'still');
+  assert.ok(!('LOGIN_OFF' in w) && !('SIM_ALL' in w) && !('LOGIN_AUS' in w) && !('SIM_ALLE' in w));
+  // nur die englischen Namen (die früheren gelten weiter, stehen aber nicht in der Vorlage)
+  const { FRUEHER } = require('../src/config');
+  for (const alt of Object.values(FRUEHER)) assert.ok(!(alt in w), alt);
   for (const [k, v] of Object.entries(w)) {
     if (/CODE|HASH|SECRET|VAPID/.test(k)) assert.strictEqual(v, '', `${k} ohne Wert in der Vorlage`);
   }
@@ -28,11 +31,11 @@ test('env.beispiel: nur lokal lauschen, Kameras schonend, Bedarfsquelle leer (vo
 
 test('env.beispiel: ab Werk keine Druckerliste, keine echten Drucker oder Adressen; eigene Druckerliste nicht im Repo', () => {
   const w = werte(lesen('env.beispiel'));
-  assert.strictEqual(w.DRUCKER_DATEI, '', 'Drucker legt man unter ⚙ Einstellungen an');
+  assert.strictEqual(w.PRINTERS_FILE, '', 'Drucker legt man unter ⚙ Einstellungen an');
   assert.ok(!fs.existsSync(path.join(PI, 'drucker.json')), 'echte Druckerliste liegt privat, nicht im Repo');
-  assert.ok('DRUCKER_P2S_1_CODE' in w, 'ein Beispiel für den Namen der Code-Variablen');
-  assert.strictEqual(envName('p2s-1', 'CODE'), 'DRUCKER_P2S_1_CODE');
-  assert.ok(!/https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.ts\.net/i.test(lesen('env.beispiel')), 'nur der Platzhalter <rechner>.<tailnet>.ts.net');
+  assert.ok('PRINTER_P2S_1_CODE' in w, 'ein Beispiel für den Namen der Code-Variablen');
+  assert.strictEqual(envName('p2s-1', 'CODE'), 'PRINTER_P2S_1_CODE');
+  assert.ok(!/https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.ts\.net/i.test(lesen('env.beispiel')), 'nur der Platzhalter <computer>.<tailnet>.ts.net');
 });
 
 test('Druckerliste: nur beim ersten Start übernommen; ohne Code verbindet sich kein Drucker', () => {
@@ -79,7 +82,7 @@ test('uebertragen.sh: erst sichern (ohne Sicherung keine Übertragung), dann kop
   const sichern = s.indexOf("ssh \"$ZIEL\" 'bash -s' < deploy/pi/sichern.sh");
   assert.ok(sichern > 0, 'sichern.sh wird auf dem Pi ausgeführt');
   assert.ok(sichern < s.indexOf('rsync -av --delete'), 'vor dem rsync');
-  assert.match(s, /Sicherung fehlgeschlagen – nichts übertragen\.[\s\S]*exit 1/);
+  assert.match(s, /Backup failed – nothing transferred\.[\s\S]*exit 1/);
 });
 
 test('uebertragen.sh: Ziel aus ZIEL oder deploy/pi/lokal.env (nie im Repo), ohne Ziel nichts; PROBE=1 sichert nicht und kopiert nicht', () => {
@@ -101,7 +104,7 @@ test('uebertragen.sh: Ziel aus ZIEL oder deploy/pi/lokal.env (nie im Repo), ohne
     };
     let r = lauf();
     assert.strictEqual(r.status, 2);
-    assert.match(r.stderr, /Kein Ziel/);
+    assert.match(r.stderr, /No target/);
     assert.deepStrictEqual(r.aufrufe, [], 'ohne Ziel kein ssh, kein rsync');
 
     fs.writeFileSync(path.join(tmp, 'code', 'deploy', 'pi', 'lokal.env'), '# mein Pi\nZIEL=meinpi\n');
@@ -110,7 +113,7 @@ test('uebertragen.sh: Ziel aus ZIEL oder deploy/pi/lokal.env (nie im Repo), ohne
     assert.deepStrictEqual(r.aufrufe.map((a) => a.split(' ').slice(0, 4).join(' ')), ['ssh meinpi bash -s', 'rsync -av --delete -n']);
     assert.ok(r.aufrufe[0].endsWith('bash -s -- --probe'), 'Sicherung nur als Probe');
     assert.ok(r.aufrufe[1].includes('--exclude /deploy/pi/lokal.env') && r.aufrufe[1].endsWith('./ meinpi:hex-farm/'));
-    assert.match(r.stdout, /Probe fertig – nichts übertragen/);
+    assert.match(r.stdout, /Dry run done – nothing transferred/);
 
     r = lauf({ ZIEL: 'anderer' });
     assert.strictEqual(r.status, 0, r.stderr);
@@ -172,7 +175,7 @@ test('sichern.sh: Code ohne node_modules/.env und Datenbank, die letzten 3 Stän
     fs.writeFileSync(path.join(code, 'src', 'x.js'), 'module.exports = 2;\n');
     r = lauf('zurueck.sh', [staende[2], '--mit-db', '--probe']);
     assert.strictEqual(r.status, 0, r.stderr);
-    assert.match(r.stdout, /== Probe fertig – nichts geändert\./);
+    assert.match(r.stdout, /== Dry run done – nothing changed\./);
     assert.strictEqual(fs.readFileSync(path.join(code, 'src', 'x.js'), 'utf8'), 'module.exports = 2;\n', 'Probe spielt nichts zurück');
     assert.strictEqual(lauf('zurueck.sh', ['20990101-000000']).status, 2, 'unbekannter Stempel');
   } finally {
@@ -257,7 +260,7 @@ test('Skripte: Syntax in Ordnung; Installation als Trockenlauf ändert nichts', 
   try {
     const r = spawnSync('bash', [path.join(PI, 'installieren.sh'), '--probe'], { encoding: 'utf8', env: { ...process.env, HEXFARM_DATEN: path.join(daten, 'neu') } });
     assert.strictEqual(r.status, 0, r.stderr);
-    assert.match(r.stdout, /== Probe fertig – nichts geändert\./);
+    assert.match(r.stdout, /== Dry run done – nothing changed\./);
     assert.ok(!fs.existsSync(path.join(daten, 'neu')), 'kein Datenordner angelegt');
   } finally {
     fs.rmSync(daten, { recursive: true, force: true });

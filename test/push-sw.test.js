@@ -30,6 +30,7 @@ function serviceWorker({ fenster = [], vorhanden = null, getNotifications = null
   if (getNotifications) registration.getNotifications = getNotifications;
   const self = {
     location: { origin: ORIGIN },
+    navigator: { language: 'de-DE' }, // Meldungen ohne „sprache": wie ein deutscher Browser
     addEventListener: (t, fn) => { hoerer[t] = fn; },
     skipWaiting() {},
     registration,

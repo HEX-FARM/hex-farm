@@ -27,6 +27,8 @@ test('Simulation mit SIM_VORGABE: fester Zustand je Drucker, eingefroren (kein T
   c.stop();
 });
 
+const bilder = require('../tools/screenshots');
+
 test('Demo-Daten: erfundene Drucker und Produkte, Verlauf, Rollen, Bedarf, Warteschlange, Wartung – nur in eine frische Datenbank', () => {
   const d = db.oeffnen(':memory:');
   const jetzt = Date.UTC(2026, 10, 20, 12);
@@ -46,8 +48,25 @@ test('Demo-Daten: erfundene Drucker und Produkte, Verlauf, Rollen, Bedarf, Warte
   // Lager: kleiner Bestand je Teil, kein negativer
   const bestand = d.prepare('SELECT t.name, SUM(l.menge) AS n FROM teil t JOIN lagerbuchung l ON l.teil_id = t.id GROUP BY t.id').all();
   assert.ok(bestand.every((b) => b.n >= 0 && b.n < 20), JSON.stringify(bestand));
-  assert.throws(() => demoDatenAnlegen(d, { jetzt }), /nur in eine frische Datenbank/);
+  assert.throws(() => demoDatenAnlegen(d, { jetzt }), /only into a fresh database/);
   d.close();
+  // englische Demo-Daten (Screenshots für docs/bilder): gleicher Aufbau, englische Namen, passende Dateinamen
+  const en = db.oeffnen(':memory:');
+  const r2 = demoDatenAnlegen(en, { jetzt, sprache: 'en' });
+  assert.deepStrictEqual([r2.drucker, r2.jobs, r2.rollen], [r.drucker, r.jobs, r.rollen]);
+  assert.deepStrictEqual(en.prepare('SELECT name FROM teil ORDER BY name').all().map((x) => x.name),
+    ['Cable clips 10-pack', 'Plant labels 5-pack', 'Shelf box large', 'Shelf box lid', 'Tool holder']);
+  assert.strictEqual(en.prepare("SELECT COUNT(*) AS n FROM druckauftrag WHERE status = 'geplant'").get().n, 2);
+  assert.strictEqual(en.prepare('SELECT COUNT(*) AS n FROM bedarf_manuell').get().n, 3);
+  assert.ok(!en.prepare("SELECT 1 FROM spule WHERE marke = 'Beispiel' OR farbe IN ('Schwarz', 'Weiß')").get(), 'Rollen englisch');
+  // die Dateinamen der Screenshot-Zustände finden ihre Druckdatei im Katalog der Sprache
+  const zuordnung = require('../src/katalog/zuordnung');
+  for (const [, z] of bilder.zustaende('en').filter(([, z]) => z.datei)) assert.ok(zuordnung.finden(en, z.datei), z.datei);
+  en.close();
+  const de = db.oeffnen(':memory:');
+  demoDatenAnlegen(de, { jetzt, sprache: 'de' });
+  for (const [, z] of bilder.zustaende('de').filter(([, z]) => z.datei)) assert.ok(zuordnung.finden(de, z.datei), z.datei);
+  de.close();
 });
 
 test('sim-verlauf: gleicher Startwert → gleicher Verlauf; als Werkzeug geladen startet nichts', () => {

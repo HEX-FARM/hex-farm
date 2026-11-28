@@ -46,7 +46,7 @@ function naechsteSequenz() {
 
 function anfrageTopic(seriennummer) {
   if (!SERIENNUMMER_MUSTER.test(String(seriennummer || ''))) {
-    throw new Error('Nur-Lesen: ungültige Seriennummer');
+    throw new Error('Read-only: invalid serial number');
   }
   return `device/${seriennummer}/request`;
 }
@@ -54,7 +54,7 @@ function anfrageTopic(seriennummer) {
 // Baut die Nutzlast für einen erlaubten Befehl. Alles andere wirft.
 function anfrageBauen(befehl) {
   if (!ERLAUBTE_BEFEHLE.includes(befehl)) {
-    throw new Error(`Nur-Lesen: Befehl „${String(befehl)}" ist nicht erlaubt`);
+    throw new Error(`Read-only: command “${String(befehl)}” is not allowed`);
   }
   if (befehl === 'pushing.pushall') {
     return { pushing: { sequence_id: naechsteSequenz(), command: 'pushall', version: 1, push_target: 1 } };
@@ -70,7 +70,7 @@ function anfrageBauen(befehl) {
 function sendeNurLesen(client, seriennummer, befehl, melden) {
   const inhalt = anfrageBauen(befehl);
   const ziel = anfrageTopic(seriennummer);
-  if (!client || typeof client.publish !== 'function') throw new Error('Nur-Lesen: kein MQTT-Client');
+  if (!client || typeof client.publish !== 'function') throw new Error('Read-only: no MQTT client');
   const eintrag = { zeit: Date.now(), ziel, inhalt };
   if (typeof melden === 'function') melden(eintrag);
   client.publish(ziel, JSON.stringify(inhalt), { qos: 0, retain: false });
@@ -81,17 +81,17 @@ function sendeNurLesen(client, seriennummer, befehl, melden) {
 
 // Prüft Methode und Pfad; gibt die fertige URL zurück oder wirft.
 function moonrakerUrl(basisUrl, pfad, methode = 'GET') {
-  if (methode !== 'GET') throw new Error(`Nur-Lesen: Methode ${String(methode)} ist nicht erlaubt (nur GET)`);
+  if (methode !== 'GET') throw new Error(`Read-only: method ${String(methode)} is not allowed (only GET)`);
   const basis = new URL(String(basisUrl));
-  if (basis.protocol !== 'http:' && basis.protocol !== 'https:') throw new Error('Nur-Lesen: nur http/https');
+  if (basis.protocol !== 'http:' && basis.protocol !== 'https:') throw new Error('Read-only: only http/https');
   const p = String(pfad || '');
   // nur relative Pfade ab „/", keine fremden Hosts („//x", „http://x"), keine Kodier-/Pfadtricks
   if (!p.startsWith('/') || p.startsWith('//') || p.includes('\\') || p.includes('..') || p.includes('%') || p.includes('#')) {
-    throw new Error(`Nur-Lesen: Moonraker-Pfad „${p}" ist nicht erlaubt`);
+    throw new Error(`Read-only: Moonraker path “${p}” is not allowed`);
   }
   const url = new URL(p, basis);
   if (url.origin !== basis.origin || !ERLAUBTE_MOONRAKER_PFADE.includes(url.pathname)) {
-    throw new Error(`Nur-Lesen: Moonraker-Pfad „${url.pathname}" ist nicht erlaubt`);
+    throw new Error(`Read-only: Moonraker path “${url.pathname}” is not allowed`);
   }
   return url;
 }
@@ -104,14 +104,14 @@ async function textMitGrenze(antwort, maxBytes) {
   const laenge = Number(antwort.headers.get('content-length'));
   if (Number.isFinite(laenge) && laenge > maxBytes) {
     if (antwort.body) await antwort.body.cancel().catch(() => {});
-    throw new Error(`Moonraker-Antwort zu groß (${laenge} Bytes)`);
+    throw new Error(`Moonraker response too large (${laenge} bytes)`);
   }
   if (!antwort.body) return '';
   const teile = [];
   let summe = 0;
   for await (const teil of antwort.body) {
     summe += teil.length;
-    if (summe > maxBytes) throw new Error(`Moonraker-Antwort zu groß (über ${maxBytes} Bytes)`);
+    if (summe > maxBytes) throw new Error(`Moonraker response too large (over ${maxBytes} bytes)`);
     teile.push(Buffer.from(teil));
   }
   return Buffer.concat(teile).toString('utf8');
@@ -129,7 +129,7 @@ async function moonrakerAnfrage(basisUrl, pfad, { methode = 'GET', timeoutMs = 5
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!antwort.ok) {
-    const err = new Error(`Moonraker antwortet mit HTTP ${antwort.status}`);
+    const err = new Error(`Moonraker answers with HTTP ${antwort.status}`);
     err.status = antwort.status;
     throw err;
   }
@@ -154,9 +154,9 @@ const MAX_KOPF = 16384;
 // Ping wird nicht beantwortet, Close nicht bestätigt (die Verbindung wird einfach getrennt).
 function crealityVerbinden(host, { port = CREALITY_PORT, timeoutMs = 5000, maxNachricht = 1 << 20, melden } = {}) {
   const h = String(host || '').trim();
-  if (!HOST_MUSTER.test(h)) throw new Error('Nur-Lesen: ungültige Creality-Adresse');
+  if (!HOST_MUSTER.test(h)) throw new Error('Read-only: invalid Creality address');
   const p = Number(port);
-  if (!Number.isInteger(p) || p < 1 || p > 65535) throw new Error('Nur-Lesen: ungültiger Port');
+  if (!Number.isInteger(p) || p < 1 || p > 65535) throw new Error('Read-only: invalid port');
   const schluessel = crypto.randomBytes(16).toString('base64');
   const handshake = `GET / HTTP/1.1\r\nHost: ${h}:${p}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n`
     + `Sec-WebSocket-Key: ${schluessel}\r\nSec-WebSocket-Version: 13\r\n\r\n`;
@@ -169,7 +169,7 @@ function crealityVerbinden(host, { port = CREALITY_PORT, timeoutMs = 5000, maxNa
   let beendet = false;
 
   const socket = net.connect({ host: h, port: p });
-  const timer = setTimeout(() => ende('Zeitüberschreitung beim Verbinden', new Error('Creality: keine Antwort auf den Verbindungsaufbau')), timeoutMs);
+  const timer = setTimeout(() => ende('Timeout while connecting', new Error('Creality: no response to the connection request')), timeoutMs);
   function ende(grund, fehler = null) {
     if (beendet) return;
     beendet = true;
@@ -183,7 +183,7 @@ function crealityVerbinden(host, { port = CREALITY_PORT, timeoutMs = 5000, maxNa
   function kopfPruefen() {
     const i = puffer.indexOf('\r\n\r\n');
     if (i < 0) {
-      if (puffer.length > MAX_KOPF) throw new Error('Creality: Antwort auf den Verbindungsaufbau zu lang');
+      if (puffer.length > MAX_KOPF) throw new Error('Creality: response to the connection request too long');
       return false;
     }
     const zeilen = puffer.subarray(0, i).toString('latin1').split('\r\n');
@@ -191,7 +191,7 @@ function crealityVerbinden(host, { port = CREALITY_PORT, timeoutMs = 5000, maxNa
     if (!/^HTTP\/1\.[01] 101\b/.test(zeilen[0])) throw new Error(`Creality: Verbindungsaufbau abgelehnt (${zeilen[0].slice(0, 80)})`);
     const accept = zeilen.find((z) => /^sec-websocket-accept\s*:/i.test(z));
     const erwartet = crypto.createHash('sha1').update(schluessel + WS_GUID).digest('base64');
-    if (accept && accept.slice(accept.indexOf(':') + 1).trim() !== erwartet) throw new Error('Creality: Sec-WebSocket-Accept passt nicht');
+    if (accept && accept.slice(accept.indexOf(':') + 1).trim() !== erwartet) throw new Error('Creality: Sec-WebSocket-Accept does not match');
     offen = true;
     clearTimeout(timer);
     v.emit('offen');
@@ -212,11 +212,11 @@ function crealityVerbinden(host, { port = CREALITY_PORT, timeoutMs = 5000, maxNa
         pos = 4;
       } else if (laenge === 127) {
         if (puffer.length < 10) return;
-        if (puffer.readUInt32BE(2) !== 0) throw new Error('Creality: Nachricht zu groß');
+        if (puffer.readUInt32BE(2) !== 0) throw new Error('Creality: message too large');
         laenge = puffer.readUInt32BE(6);
         pos = 10;
       }
-      if (laenge > maxNachricht) throw new Error('Creality: Nachricht zu groß');
+      if (laenge > maxNachricht) throw new Error('Creality: message too large');
       const maskePos = pos;
       if (maskiert) pos += 4;
       if (puffer.length < pos + laenge) return;
@@ -227,7 +227,7 @@ function crealityVerbinden(host, { port = CREALITY_PORT, timeoutMs = 5000, maxNa
         for (let k = 0; k < nutz.length; k += 1) nutz[k] ^= m[k & 3];
       }
       puffer = puffer.subarray(pos + laenge);
-      if (op === 0x8) { ende('vom Drucker geschlossen'); return; }
+      if (op === 0x8) { ende('closed by the printer'); return; }
       if (op === 0x9 || op === 0xa) continue; // Ping/Pong: bewusst keine Antwort
       if (op === 0x1 || op === 0x2) {
         teile = [nutz];
@@ -235,7 +235,7 @@ function crealityVerbinden(host, { port = CREALITY_PORT, timeoutMs = 5000, maxNa
       } else if (op === 0x0 && teile.length) {
         teile.push(nutz);
         teileLaenge += nutz.length;
-        if (teileLaenge > maxNachricht) throw new Error('Creality: Nachricht zu groß');
+        if (teileLaenge > maxNachricht) throw new Error('Creality: message too large');
       } else {
         throw new Error(`Creality: unerwarteter Rahmen (Typ ${op})`);
       }

@@ -9,15 +9,16 @@
 // ============================================================
 const { einstellung } = require('../db');
 const { standLesen } = require('../packstation');
-const { NAME } = require('../packstation/name');
+const { name: quelleName } = require('../packstation/name');
 const { datumJahr } = require('../web/format');
+const { t } = require('../sprache');
 
 const VORGABE_TAGE = 14;
 const MAX_TAGE = 90;
 const ALT_TAGE = 7; // älter: Hinweis, aber noch rechnen (Bestseller ändern sich langsam)
 const ZU_ALT_TAGE = 30; // älter: nicht mehr rechnen
 const TAG = 86400000;
-const AUFFRISCHEN = `bei der ${NAME} den Stand auffrischen, dann kommen neue Zahlen.`;
+const AUFFRISCHEN = () => t('refresh the data at the {quelle}, then new figures come in.', { quelle: quelleName() });
 
 function vorratTage(db) {
   const n = Number(einstellung(db, 'bestseller_vorrat_tage', String(VORGABE_TAGE)));
@@ -32,17 +33,18 @@ function lesen(db, jetzt = Date.now()) {
   if (!s) return leer(); // keine Bedarfsquelle angebunden – Stufe 4 still aus
   const v = (s.daten && s.daten.verkauf) || {};
   const stand = v.stand ? Date.parse(v.stand) : NaN;
-  if (!Number.isFinite(stand)) return leer(`Bestseller-Vorrat: Die ${NAME} hat noch keine Verkaufszahlen – ${AUFFRISCHEN}`);
+  if (!Number.isFinite(stand)) return leer(t('Best-seller stock: the {quelle} has no sales figures yet – {weiter}', { quelle: quelleName(), weiter: AUFFRISCHEN() }));
   const alter = (jetzt - stand) / TAG;
   if (alter > ZU_ALT_TAGE) {
-    return leer(`Bestseller-Vorrat: Die Verkaufszahlen vom ${datumJahr(stand)} sind älter als ${ZU_ALT_TAGE} Tage – ${AUFFRISCHEN}`);
+    return leer(t('Best-seller stock: the sales figures from {datum} are older than {tage} days – {weiter}', { datum: datumJahr(stand), tage: ZU_ALT_TAGE, weiter: AUFFRISCHEN() }));
   }
   const jeSku = Array.isArray(v.je_sku) ? v.je_sku : [];
-  let hinweis = alter > ALT_TAGE ? `Bestseller-Vorrat rechnet mit Verkaufszahlen vom ${datumJahr(stand)} – ${AUFFRISCHEN}` : '';
+  let hinweis = alter > ALT_TAGE ? t('Best-seller stock uses sales figures from {datum} – {weiter}', { datum: datumJahr(stand), weiter: AUFFRISCHEN() }) : '';
   // wie beim Bedarf: die Quelle hat bei ihrem Abruf einen Fehler gemeldet (Stand = Zeit des Versuchs)
   if (v.fehler) {
-    hinweis = `Bestseller-Vorrat: Die ${NAME} meldet einen Fehler beim Abruf der Verkäufe („${v.fehler}“) – `
-      + `${jeSku.length ? 'es gelten die zuletzt geladenen Zahlen' : 'noch keine Zahlen'}; dort später noch einmal auffrischen.`;
+    hinweis = t('Best-seller stock: the {quelle} reports an error while fetching the sales (“{fehler}”) – {stand}; refresh again there later.', {
+      quelle: quelleName(), fehler: v.fehler, stand: jeSku.length ? t('the last loaded figures apply') : t('no figures yet'),
+    });
   }
   return { tage, stand, je_sku: jeSku, hinweis };
 }

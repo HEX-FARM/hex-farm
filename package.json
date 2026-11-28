@@ -1,6 +1,6 @@
 {
   "name": "hex-farm",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "private": true,
   "license": "Apache-2.0",
   "repository": {
@@ -16,8 +16,8 @@
   },
   "scripts": {
     "start": "node src/server.js",
-    "dev": "SIM_ALLE=1 LOGIN_AUS=1 DATEN_DIR=./data-dev DRUCKER_DATEI=./seed/demo-drucker.json node --watch src/server.js",
-    "test": "node --test test/*.test.js",
+    "dev": "SIM_ALL=1 LOGIN_OFF=1 DATA_DIR=./data-dev PRINTERS_FILE=./seed/demo-drucker.json node --watch src/server.js",
+    "test": "node --test --require ./test/helfer/deutsch.js test/*.test.js",
     "passwort": "node tools/passwort-hash.js",
     "screenshots": "node tools/screenshots.js",
     "vapid": "node tools/vapid-schluessel.js",

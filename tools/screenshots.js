@@ -8,7 +8,8 @@
 //  Desktop und am Handy. Chrome läuft mit einem eigenen, leeren Profil (danach gelöscht) und
 //  wird über das DevTools-Protokoll per Pipe gesteuert (tools/ui-pruefung.js, keine Zusatzpakete).
 //
-//  npm run screenshots   bzw.   node tools/screenshots.js [--aus docs/bilder] [--chrome /pfad/zu/chrome]
+//  npm run screenshots   bzw.   node tools/screenshots.js [--sprache en|de] [--aus <ordner>] [--chrome /pfad/zu/chrome]
+//  Englisch (Vorgabe) nach docs/bilder/, Deutsch nach docs/bilder/de/.
 // ============================================================
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -16,6 +17,7 @@ const os = require('os');
 const path = require('path');
 const db = require('../src/db');
 const { demoDatenAnlegen } = require('./demo-daten');
+const sprache = require('../src/sprache');
 const { Cdp, chromeFinden, warte } = require('./ui-pruefung');
 
 const WURZEL = path.join(__dirname, '..');
@@ -36,23 +38,35 @@ const ANSICHTEN = {
 
 // feste Zustände der Demo-Drucker (SIM_VORGABE, src/drucker/adapter/sim.js): druckt, Platte abnehmen,
 // PrintFlow druckt, Pause, frei – eingefroren, jedes Bild gleich
-const ZUSTAENDE = [
-  ['p2s-1', { phase: 'druckt', datei: 'Werkzeughalter.gcode.3mf', minuten: 300, anteil: 0.64 }],
-  ['p2s-2', { phase: 'fertig', datei: 'Regalbox_L.gcode.3mf', minuten: 540, anteil: 1 }],
-  ['a1-1', { phase: 'druckt', datei: 'Kabelclip.gcode.3mf', minuten: 75, anteil: 0.35 }],
-  ['a2l-1', { phase: 'pause', datei: 'Werkzeughalter.gcode.3mf', minuten: 300, anteil: 0.22 }],
-  ['e5m-1', { phase: 'bereit' }],
-];
+// Dateinamen passen zu den Mustern des Beispiel-Katalogs der Sprache (tools/demo-daten.js)
+const DATEIEN = {
+  en: { halter: 'Tool_holder.gcode.3mf', box: 'Shelf_box_L.gcode.3mf', clip: 'Cable_clips.gcode.3mf' },
+  de: { halter: 'Werkzeughalter.gcode.3mf', box: 'Regalbox_L.gcode.3mf', clip: 'Kabelclip.gcode.3mf' },
+};
+const zustaende = (s = 'de') => {
+  const f = DATEIEN[s] || DATEIEN.en;
+  return [
+    ['p2s-1', { phase: 'druckt', datei: f.halter, minuten: 300, anteil: 0.64 }],
+    ['p2s-2', { phase: 'fertig', datei: f.box, minuten: 540, anteil: 1 }],
+    ['a1-1', { phase: 'druckt', datei: f.clip, minuten: 75, anteil: 0.35 }],
+    ['a2l-1', { phase: 'pause', datei: f.halter, minuten: 300, anteil: 0.22 }],
+    ['e5m-1', { phase: 'bereit' }],
+  ];
+};
+const ZUSTAENDE = zustaende('de');
 
 function argumente(argv) {
   const wert = (name, vorgabe) => { const i = argv.indexOf(name); return i >= 0 && argv[i + 1] ? argv[i + 1] : vorgabe; };
-  return { aus: path.resolve(wert('--aus', path.join(WURZEL, 'docs', 'bilder'))), chrome: wert('--chrome', process.env.CHROME) };
+  const s = sprache.lesen(wert('--sprache', 'en'));
+  if (!s) throw new Error('--sprache: en or de');
+  const vorgabe = s === 'en' ? path.join(WURZEL, 'docs', 'bilder') : path.join(WURZEL, 'docs', 'bilder', s);
+  return { sprache: s, aus: path.resolve(wert('--aus', vorgabe)), chrome: wert('--chrome', process.env.CHROME) };
 }
 
 // Hinweise, die es nur in der Simulation gibt, gehören nicht ins Bild
 function simHinweiseWeg() {
   document.querySelectorAll('.info, .warn').forEach((e) => {
-    if (/^\s*(Simulation|SIM_ALLE|PUBLIC_URL)/.test(e.textContent)) e.remove();
+    if (/^\s*(Simulation|SIM_ALL|PUBLIC_URL)/.test(e.textContent)) e.remove();
   });
 }
 
@@ -72,7 +86,7 @@ async function foto(cdp, basis, aus, [pfad, name, nurOben], ansicht, v) {
       });
     });
     await s('Page.navigate', { url: `${basis}${pfad}` });
-    if (!(await geladen)) throw new Error(`${pfad} lädt nicht`);
+    if (!(await geladen)) throw new Error(`${pfad} does not load`);
     await warte(1500); // Live-Daten (SSE) und Kamerabilder
     await s('Runtime.evaluate', { expression: `(${simHinweiseWeg.toString()})()` });
     await warte(200);
@@ -95,23 +109,23 @@ async function main() {
   const a = argumente(process.argv.slice(2));
   const chrome = chromeFinden(a.chrome);
   if (!chrome) {
-    console.error('Chrome nicht gefunden – mit CHROME=/pfad/zu/chrome oder --chrome angeben.');
+    console.error('Chrome not found – give it with CHROME=/path/to/chrome or --chrome.');
     process.exit(2);
   }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hexfarm-bilder-'));
   const dbDatei = path.join(tmp, 'hexfarm.db');
   const d = db.oeffnen(dbDatei);
-  const daten = demoDatenAnlegen(d);
+  const daten = demoDatenAnlegen(d, { sprache: a.sprache });
   d.close();
-  console.log(`Demo-Daten: ${daten.drucker} Drucker, ${daten.jobs} Drucke, ${daten.rollen} Rollen`);
+  console.log(`Demo data (${a.sprache}): ${daten.drucker} printers, ${daten.jobs} prints, ${daten.rollen} spools`);
 
   // Demo-Zugangscodes nur in diesem Prozess (die Simulation verbindet sich nirgends): Einstellungen zeigt „in der .env“
-  for (const id of ['p2s-1', 'p2s-2', 'a1-1', 'a2l-1']) process.env[`DRUCKER_${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_CODE`] = 'demo'.repeat(2);
+  for (const id of ['p2s-1', 'p2s-2', 'a1-1', 'a2l-1']) process.env[`PRINTER_${id.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_CODE`] = 'demo'.repeat(2);
   const still = { log() {}, warn() {}, error: (...x) => console.error(...x) };
   const { starten } = require('../src/server');
   const laufend = starten({
     PORT: 0, HOST: '127.0.0.1', DATEN_DIR: tmp, DB_DATEI: dbDatei, DRUCKER_DATEI: '',
-    SIM_ALLE: true, SIM_VORGABE: Object.fromEntries(ZUSTAENDE), LOGIN_AUS: true, PUBLIC_URL: '', PACKSTATION_URL: '', HMS_TEXTE: '',
+    UI_LANGUAGE: a.sprache, SIM_ALLE: true, SIM_VORGABE: Object.fromEntries(zustaende(a.sprache)), LOGIN_AUS: true, PUBLIC_URL: '', PACKSTATION_URL: '', HMS_TEXTE: '',
     log: still,
   });
   await new Promise((ok) => (laufend.server.listening ? ok() : laufend.server.once('listening', ok)));
@@ -153,4 +167,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { ZUSTAENDE, SEITEN_DESKTOP, SEITEN_HANDY };
+module.exports = { ZUSTAENDE, zustaende, SEITEN_DESKTOP, SEITEN_HANDY };

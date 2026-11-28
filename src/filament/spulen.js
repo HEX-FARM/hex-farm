@@ -6,7 +6,8 @@
 
 const { einstellung } = require('../db');
 const vorgaben = require('../vorgaben');
-const { datum, datumJahr, tagSchluessel } = require('../web/format');
+const { datum, datumJahr, tagSchluessel, zahl } = require('../web/format');
+const { t, locale } = require('../sprache');
 const bestellungen = require('./bestellungen');
 
 const KLEIN_G = 100; // Warnschwelle je Spule
@@ -27,17 +28,17 @@ const zahlOderNull = (v) => {
   const n = Number(String(v).replace(',', '.'));
   return Number.isFinite(n) ? n : NaN;
 };
-const ganzeGramm = (g) => Math.round(g).toLocaleString('de-DE'); // 11500 → „11.500"
+const ganzeGramm = (g) => Math.round(g).toLocaleString(locale()); // 11500 → „11,500" bzw. „11.500"
 const druckerNameVon = (db, id) => (db.prepare('SELECT name FROM drucker WHERE id = ?').get(id) || {}).name || id;
 
 // Leergewicht (Wareneingang, „für alle eintragen/ändern"): ganze Gramm von 50 bis 3.000 g –
 // eine leere Spule wiegt nie 0 g und nie mehr als eine Rolle Filament
 function taraPruefen(wert) {
   const tara = zahlOderNull(wert);
-  if (tara === null || Number.isNaN(tara) || Math.abs(tara) >= 1e6) throw new Error('Leergewicht (Tara) ungültig');
+  if (tara === null || Number.isNaN(tara) || Math.abs(tara) >= 1e6) throw new Error(t('Empty weight (tare) invalid'));
   const g = Math.round(tara) || 0; // -0 → 0
   if (g < TARA_MIN_G || g > TARA_MAX_G) {
-    throw new Error(`Leergewicht wäre ${ganzeGramm(g)} g – bitte das Gewicht prüfen (erlaubt ${TARA_MIN_G} bis ${ganzeGramm(TARA_MAX_G)} g).`);
+    throw new Error(t('The empty weight would be {g} g – please check the weight (allowed {min} to {max} g).', { g: ganzeGramm(g), min: TARA_MIN_G, max: ganzeGramm(TARA_MAX_G) }));
   }
   return g;
 }
@@ -143,10 +144,10 @@ function summenAus(db, aktiv, jetzt = Date.now()) {
   });
 }
 
-// Tag für Warnungen: „11.02." – in einem anderen Jahr „11.02.2027"
+// Tag für Warnungen: „11 Feb" / „11.02." – in einem anderen Jahr mit Jahr
 const tagText = (ms, jetzt) => (tagSchluessel(ms).slice(0, 4) === tagSchluessel(jetzt).slice(0, 4) ? datum(ms) : datumJahr(ms));
 const lueckeWarnung = (m) => m.ampel !== 'rot' && m.luecke_tage >= 1;
-const satzEnde = (t) => (t.endsWith('.') ? t : `${t}.`); // „… kommt ca. 26.11." – kein zweiter Punkt
+const satzEnde = (s) => (s.endsWith('.') ? s : `${s}.`); // „… kommt ca. 26.11." – kein zweiter Punkt
 
 // Rolle fast leer: Schwelle 5 % der Rolle, mindestens 100 g (5-kg-Rolle → 250 g)
 const fastLeer = (s) => s.rest_g < Math.max(KLEIN_G, (s.netto_g || 0) * 0.05);
@@ -155,15 +156,16 @@ const fastLeer = (s) => s.rest_g < Math.max(KLEIN_G, (s.netto_g || 0) * 0.05);
 // Spulen fast leer. art 'material' → tägliche Meldung „nachbestellen" (push/melder.js), 'engpass' nur hier
 function warnungen(db, jetzt = Date.now()) {
   const erg = [];
-  const kg = (g) => (g / 1000).toFixed(1).replace('.', ',');
+  const kg = (g) => zahl(g / 1000, 1);
   const { lieferzeit, grenze } = nachbestellTage(db);
   const aktiv = liste(db, { status: 'aktiv' });
   for (const m of summenAus(db, aktiv, jetzt)) {
     const luecke = m.luecke_tage >= 1
-      ? ` Der Bestand reicht bis ca. ${tagText(jetzt + m.reichweite_tage * TAG, jetzt)}, die Bestellung kommt ca. `
-        + `${tagText(m.lieferung, jetzt)} – etwa ${Math.ceil(m.luecke_tage)} Tage ohne ${m.code}.` : '';
+      ? ` ${t('The stock lasts until about {bis}, the order arrives about {lieferung} – about {n} days without {material}.', {
+        bis: tagText(jetzt + m.reichweite_tage * TAG, jetzt), lieferung: tagText(m.lieferung, jetzt), n: Math.ceil(m.luecke_tage), material: m.code,
+      })}` : '';
     if (lueckeWarnung(m)) {
-      erg.push({ art: 'engpass', material: m.code, stufe: 'gelb', text: `${m.code}:${luecke} Lieferung beschleunigen oder etwas überbrücken.` });
+      erg.push({ art: 'engpass', material: m.code, stufe: 'gelb', text: `${m.code}:${luecke} ${t('Speed up the delivery or bridge the gap.')}` });
       continue;
     }
     if (m.ampel !== 'rot') continue;
@@ -172,28 +174,30 @@ function warnungen(db, jetzt = Date.now()) {
     if (!zuKurz && m.bestellt_g > 0) {
       erg.push({
         art: 'engpass', material: m.code, stufe: 'rot',
-        text: `${m.code}: nur noch ${kg(m.rest_g)} kg auf Rollen – unter der Mindestmenge ${m.mindest_kg} kg. `
-          + `Die Bestellung (${kg(m.bestellt_g)} kg) kommt ca. ${satzEnde(tagText(m.lieferung, jetzt))}${luecke}`,
+        text: `${m.code}: ${t('only {kg} kg left on spools – below the minimum amount of {mindest} kg.', { kg: kg(m.rest_g), mindest: m.mindest_kg })} `
+          + `${t('The order ({kg} kg) arrives about {datum}', { kg: kg(m.bestellt_g), datum: satzEnde(tagText(m.lieferung, jetzt)) })}${luecke}`,
       });
       continue;
     }
     let text;
-    if (!m.spulen && !m.bestellt_g) text = `${m.code}: keine Rolle erfasst${m.mindest_kg ? ` – Mindestmenge ${m.mindest_kg} kg` : ''}.`;
+    if (!m.spulen && !m.bestellt_g) text = `${m.code}: ${t('no spool recorded')}${m.mindest_kg ? ` – ${t('minimum amount {kg} kg', { kg: m.mindest_kg })}` : ''}.`;
     else if (zuKurz) {
       text = m.bestellt_g > 0
-        ? `${m.code}: ${kg(m.rest_g)} kg und ${kg(m.bestellt_g)} kg bestellt reichen beim aktuellen Verbrauch (${kg(m.verbrauch_tag_g)} kg/Tag) `
-          + `noch ca. ${Math.floor(m.reichweite_mit_tage)} Tage – Lieferzeit ${lieferzeit} Tage. Mehr nachbestellen.${luecke}`
-        : `${m.code}: ${kg(m.rest_g)} kg reichen beim aktuellen Verbrauch (${kg(m.verbrauch_tag_g)} kg/Tag) noch ca. `
-          + `${Math.floor(m.reichweite_tage)} Tage – Lieferzeit ${lieferzeit} Tage. Jetzt nachbestellen.`;
-    } else text = `${m.code}: nur noch ${kg(m.rest_g)} kg auf Rollen – Mindestmenge ${m.mindest_kg} kg. Nachbestellen.`;
+        ? `${m.code}: ${t('{kg} kg and {bestellt} kg on order last about {n} more days at the current use ({tag} kg/day) – delivery time {liefer} days. Order more.', {
+          kg: kg(m.rest_g), bestellt: kg(m.bestellt_g), tag: kg(m.verbrauch_tag_g), n: Math.floor(m.reichweite_mit_tage), liefer: lieferzeit,
+        })}${luecke}`
+        : `${m.code}: ${t('{kg} kg last about {n} more days at the current use ({tag} kg/day) – delivery time {liefer} days. Reorder now.', {
+          kg: kg(m.rest_g), tag: kg(m.verbrauch_tag_g), n: Math.floor(m.reichweite_tage), liefer: lieferzeit,
+        })}`;
+    } else text = `${m.code}: ${t('only {kg} kg left on spools – minimum amount {mindest} kg. Reorder.', { kg: kg(m.rest_g), mindest: m.mindest_kg })}`;
     erg.push({ art: 'material', material: m.code, stufe: 'rot', text });
   }
   const druckerName = new Map(db.prepare('SELECT id, name FROM drucker').all().map((d) => [d.id, d.name]));
   for (const s of aktiv) {
     if (fastLeer(s)) {
       erg.push({ art: 'spule', spule_id: s.id, material: s.material, stufe: 'gelb',
-        text: `Rolle #${s.id} (${[s.material, s.marke, s.farbe].filter(Boolean).join(' ')}) hat nur noch ca. ${Math.max(0, Math.round(s.rest_g))} g`
-          + `${s.drucker_id ? ` – steckt in ${druckerName.get(s.drucker_id) || s.drucker_id}. Neue Rolle bereitlegen.` : '.'}` });
+        text: `${t('Spool #{id} ({sorte}) has only about {g} g left', { id: s.id, sorte: [s.material, s.marke, s.farbe].filter(Boolean).join(' '), g: Math.max(0, Math.round(s.rest_g)) })}`
+          + `${s.drucker_id ? ` – ${t('it is in {name}. Get a new spool ready.', { name: druckerName.get(s.drucker_id) || s.drucker_id })}` : '.'}` });
     }
   }
   return erg;
@@ -215,17 +219,17 @@ function warnungenAnzahl(db, jetzt = Date.now()) {
 
 function anlegen(db, eingabe = {}, jetzt = Date.now()) {
   const material = leerZuNull(eingabe.material);
-  if (!material) throw new Error('Material fehlt');
+  if (!material) throw new Error(t('Material missing'));
   const netto = zahlOderNull(eingabe.netto_g);
   const preis = zahlOderNull(eingabe.preis);
-  if (netto !== null && !(netto > 0)) throw new Error('Nettogewicht muss > 0 sein');
+  if (netto !== null && !(netto > 0)) throw new Error(t('Net weight must be > 0'));
   const tara = leerZuNull(eingabe.tara_g) === null ? null : taraPruefen(eingabe.tara_g); // leer = ohne Tara
-  if (Number.isNaN(preis) || (preis !== null && preis < 0)) throw new Error('Preis ungültig');
+  if (Number.isNaN(preis) || (preis !== null && preis < 0)) throw new Error(t('Price invalid'));
   let hex = leerZuNull(eingabe.farbe_hex);
   if (hex && !hex.startsWith('#')) hex = `#${hex}`;
-  if (hex && !HEX.test(hex)) throw new Error('Farbe (Hex) muss #RRGGBB sein');
+  if (hex && !HEX.test(hex)) throw new Error(t('Colour (hex) must be #RRGGBB'));
   const rfid = leerZuNull(eingabe.rfid);
-  if (rfid && db.prepare('SELECT id FROM spule WHERE rfid = ?').get(rfid)) throw new Error('Diese RFID ist schon einer Spule zugeordnet');
+  if (rfid && db.prepare('SELECT id FROM spule WHERE rfid = ?').get(rfid)) throw new Error(t('This RFID is already assigned to a spool'));
   const id = Number(db.prepare(`INSERT INTO spule (material, marke, farbe, farbe_hex, netto_g, tara_g, rfid, status, eingang, preis)
     VALUES (?, ?, ?, ?, ?, ?, ?, 'aktiv', ?, ?)`).run(
     material.toUpperCase(), leerZuNull(eingabe.marke), leerZuNull(eingabe.farbe), hex ? hex.toUpperCase() : null,
@@ -263,11 +267,11 @@ function wechseln(db, druckerId, slot = 'ext', jetzt = Date.now(), { altErwartet
   return db.transaction(() => {
     const alt = db.prepare("SELECT * FROM spule WHERE drucker_id = ? AND slot = ? AND status = 'aktiv'").get(druckerId, slot);
     if (altErwartet !== undefined && (alt ? alt.id : null) !== altErwartet) {
-      throw new Error('Die Rolle wurde inzwischen schon gewechselt – bitte die Seite neu laden.');
+      throw new Error(t('The spool has been changed in the meantime – please reload the page.'));
     }
     const material = alt ? alt.material : vorgaben.material(db);
     const neu = naechsteLagerRolle(db, alt || { material });
-    if (!neu) throw new Error(`Keine ${material}-Rolle mehr im Lager – bitte Wareneingang buchen.`);
+    if (!neu) throw new Error(t('No {material} spool left in storage – please book goods in.', { material }));
     const laeuft = druckLaeuft(db, druckerId);
     if (alt && laeuft) {
       db.prepare("UPDATE spule SET status = 'leer', drucker_id = NULL, slot = NULL WHERE id = ?").run(alt.id);
@@ -285,11 +289,11 @@ function wechseln(db, druckerId, slot = 'ext', jetzt = Date.now(), { altErwartet
 // Gramm) und keine Vorgängerin mehr – die gehört zu einem Wechsel am alten Platz.
 function zuordnen(db, spuleId, druckerId, slot, jetzt = Date.now()) {
   const s = spule(db, spuleId);
-  if (!s) throw new Error('Spule nicht gefunden');
-  if (s.status !== 'aktiv') throw new Error('Nur aktive Spulen können zugeordnet werden');
+  if (!s) throw new Error(t('Spool not found'));
+  if (s.status !== 'aktiv') throw new Error(t('Only active spools can be assigned'));
   const platz = String(slot || '').trim();
-  if (!SLOT.test(platz)) throw new Error('Slot muss z. B. A1…D4 oder ext sein');
-  if (!db.prepare('SELECT id FROM drucker WHERE id = ?').get(druckerId)) throw new Error('Drucker nicht gefunden');
+  if (!SLOT.test(platz)) throw new Error(t('Slot must be e.g. A1…D4 or ext'));
+  if (!db.prepare('SELECT id FROM drucker WHERE id = ?').get(druckerId)) throw new Error(t('Printer not found'));
   db.transaction(() => {
     db.prepare(`UPDATE spule SET drucker_id = NULL, slot = NULL, vorgaenger_id = NULL
       WHERE drucker_id = ? AND slot = ? AND status = 'aktiv' AND id <> ?`).run(druckerId, platz, s.id);
@@ -335,12 +339,12 @@ function taraNachtragen(db, { material, marke = null, netto_g }, taraGramm, { ue
 // Die Buchung entsteht auch bei 0 g – ihr Zeitpunkt sperrt spät gelieferte Gramm älterer Drucke.
 function wiegen(db, spuleId, bruttoGramm, jetzt = Date.now()) {
   const s = spule(db, spuleId);
-  if (!s) throw new Error('Spule nicht gefunden');
+  if (!s) throw new Error(t('Spool not found'));
   const brutto = zahlOderNull(bruttoGramm);
-  if (brutto === null || Number.isNaN(brutto) || brutto < 0) throw new Error('Gewicht ungültig');
-  if (s.tara_g == null) throw new Error('Leergewicht (Tara) der Spule fehlt – ohne Tara kein Nachwiegen');
+  if (brutto === null || Number.isNaN(brutto) || brutto < 0) throw new Error(t('Weight invalid'));
+  if (s.tara_g == null) throw new Error(t('The empty weight (tare) of the spool is missing – without tare no re-weighing'));
   if (s.drucker_id && druckLaeuft(db, s.drucker_id)) {
-    throw new Error(`${druckerNameVon(db, s.drucker_id)} druckt gerade – bitte nach dem Druck wiegen, sonst zählt der laufende Druck doppelt.`);
+    throw new Error(t('{name} is printing right now – please weigh after the print, otherwise the running print counts twice.', { name: druckerNameVon(db, s.drucker_id) }));
   }
   const ziel = Math.max(0, brutto - s.tara_g);
   const differenz = Math.round((ziel - s.rest_g) * 10) / 10 || 0; // -0 → 0
@@ -352,7 +356,7 @@ function wiegen(db, spuleId, bruttoGramm, jetzt = Date.now()) {
 // bleibt für einen späteren Abgleich sichtbar, wie viel beim Wechsel noch in den Büchern stand.
 function leerMarkieren(db, spuleId, jetzt = Date.now(), grund = 'korrektur') {
   const s = spule(db, spuleId);
-  if (!s) throw new Error('Spule nicht gefunden');
+  if (!s) throw new Error(t('Spool not found'));
   db.transaction(() => {
     if (s.rest_g !== 0) {
       db.prepare('INSERT INTO spulenbuchung (spule_id, zeit, gramm, grund) VALUES (?, ?, ?, ?)').run(s.id, jetzt, -s.rest_g, grund);

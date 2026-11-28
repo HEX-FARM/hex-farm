@@ -223,7 +223,7 @@ test('Dienst: ohne VAPID/PUSH_KONTAKT nicht bereit (mit Grund), Abos werden dann
   assert.match(d.grund, /VAPID_PRIVAT/);
   assert.throws(() => d.aboSpeichern(geraet()), /nicht eingerichtet/);
   const d2 = pushDienst.erstellen({ db, config: { VAPID_PRIVAT: webpush.vapidErzeugen().privat }, log: stillesLog, dienste: {} }, { taktMs: 0 });
-  assert.match(d2.grund, /PUSH_KONTAKT/);
+  assert.match(d2.grund, /PUSH_CONTACT/);
   const d3 = pushDienst.erstellen({ db, config: { VAPID_PRIVAT: 'kaputt', PUSH_KONTAKT: 'mailto:a@example.org' }, log: stillesLog, dienste: {} }, { taktMs: 0 });
   assert.match(d3.grund, /ungültig/);
 });

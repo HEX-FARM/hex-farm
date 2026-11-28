@@ -325,7 +325,7 @@ test('Notfall-Code: Werkzeug erzeugt Code, Code + Passwort → Einrichtung, nur 
       encoding: 'utf8', env: { ...process.env, PUBLIC_URL },
     });
     assert.strictEqual(aus.status, 0, aus.stderr);
-    const code = (/Notfall-Code:\s+([A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4})/.exec(aus.stdout) || [])[1];
+    const code = (/Emergency code:\s+([A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4})/.exec(aus.stdout) || [])[1];
     assert.ok(code, aus.stdout);
     assert.match(aus.stdout, /hexfarm\.test\.ts\.net\/login/);
 
@@ -454,7 +454,7 @@ test('LOGIN_AUS=1: Step-up entfällt, Passkeys lassen sich trotzdem anlegen (Ent
     assert.ok(!html.includes('data-stufe="1"'), 'keine Bestätigung ohne Login');
     const r = await b.get('/geraete');
     assert.strictEqual(r.status, 200);
-    assert.match(await r.text(), /LOGIN_AUS=1/);
+    assert.match(await r.text(), /LOGIN_OFF=1/);
   } finally {
     await app.stoppen();
   }
@@ -519,7 +519,7 @@ test('Warnung beim Start: PUBLIC_URL über http (außer localhost) – Passkeys 
     const warnungen = [];
     const app = appStarten({ PUBLIC_URL: url, log: { ...still, warn: (t) => warnungen.push(t) } });
     try {
-      assert.strictEqual(warnungen.some((w) => w.includes('Passkeys brauchen https')), warnt, `${url}: ${warnungen.join(' | ')}`);
+      assert.strictEqual(warnungen.some((w) => w.includes('passkeys need https')), warnt, `${url}: ${warnungen.join(' | ')}`);
     } finally {
       await app.stoppen();
     }
@@ -575,18 +575,18 @@ test('Ersteinrichtung ohne .env (0.10): Schlüssel im Datenordner, Einrichtungsc
     for (const f of ['sitzung.schluessel', 'vapid.privat']) assert.strictEqual(fs.statSync(path.join(geheim, f)).mode & 0o777, 0o600, f);
     const schluessel = fs.readFileSync(path.join(geheim, 'sitzung.schluessel'), 'utf8').trim();
     assert.match(schluessel, /^[0-9a-f]{64}$/);
-    assert.ok(zeilen.some((z) => z.includes('Neu erzeugt in') && z.includes('Sitzungsschlüssel, Push-Schlüssel')), zeilen.join(' | '));
+    assert.ok(zeilen.some((z) => z.includes('Newly created in') && z.includes('Session key, Push key')), zeilen.join(' | '));
     assert.ok(!zeilen.join('\n').includes(schluessel), 'Schlüssel nie im Log');
     assert.strictEqual(app.ctx.config.geheimQuellen.sitzung, 'datenordner');
     // im Log nur der Hinweis, nie ein Code (das Journal lesen auch andere) – den Code gibt das Werkzeug auf dem Rechner
-    assert.ok(zeilen.some((z) => z.includes('hex-farm zugang') && z.includes(`${PUBLIC_URL}/login`)), zeilen.join(' | '));
+    assert.ok(zeilen.some((z) => z.includes('hex-farm access') && z.includes(`${PUBLIC_URL}/login`)), zeilen.join(' | '));
     assert.ok(!/[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}/.test(zeilen.join('\n')), 'kein Code im Log');
     const werkzeug = (...arg) => spawnSync(process.execPath, [path.join(__dirname, '..', 'tools', 'zugang-notfall.js'), '--db', datei, ...arg], {
       encoding: 'utf8', env: { PATH: process.env.PATH, PUBLIC_URL },
     });
-    const ein = werkzeug('--nur-einrichtung'); // so ruft install.sh es auf
+    const ein = werkzeug('--setup-only'); // so ruft install.sh es auf
     assert.strictEqual(ein.status, 0, ein.stderr);
-    const code = (/Einrichtungscode:\s+([A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4})/.exec(ein.stdout) || [])[1];
+    const code = (/Setup code:\s+([A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4})/.exec(ein.stdout) || [])[1];
     assert.ok(code, ein.stdout);
 
     const basis = `http://127.0.0.1:${app.server.address().port}`;
@@ -627,8 +627,8 @@ test('Ersteinrichtung ohne .env (0.10): Schlüssel im Datenordner, Einrichtungsc
       encoding: 'utf8', env: { PATH: process.env.PATH, PUBLIC_URL },
     });
     assert.strictEqual(aus.status, 0, aus.stderr);
-    const notfall = (/Notfall-Code:\s+([A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4})/.exec(aus.stdout) || [])[1];
-    assert.ok(notfall && /Code → neuen Passkey anlegen/.test(aus.stdout), aus.stdout);
+    const notfall = (/Emergency code:\s+([A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4})/.exec(aus.stdout) || [])[1];
+    assert.ok(notfall && /code → create a new passkey/.test(aus.stdout), aus.stdout);
     html = await (await fetch(`${basis2}/login`)).text();
     assert.ok(html.includes('<summary>Kein Passkey auf diesem Gerät? Notfall-Anmeldung</summary>') && !html.includes('name="passwort"'));
     r = await browser(basis2).post('/login', { code: notfall });
@@ -654,13 +654,13 @@ test('Werkzeug zugang-notfall.js: ohne Passkey und ohne LOGIN_HASH ein Einrichtu
     // ohne Datenbank (falscher Ordner, keine .env): keine leere neue anlegen, sondern sagen, was fehlt
     let aus = lauf();
     assert.strictEqual(aus.status, 1);
-    assert.match(aus.stderr, /Keine Datenbank unter .*hexfarm\.db – im Ordner mit der \.env von HEX-FARM ausführen \(Installation mit install\.sh: hex-farm zugang\)/);
+    assert.match(aus.stderr, /No database at .*hexfarm\.db – run this in the folder with the \.env of HEX-FARM \(installation with install\.sh: hex-farm access\)/);
     assert.ok(!fs.existsSync(datei));
     require('../src/db').oeffnen(datei).close();
     aus = lauf();
     assert.strictEqual(aus.status, 0, aus.stderr);
-    const code = (/Einrichtungscode:\s+([A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4})/.exec(aus.stdout) || [])[1];
-    assert.ok(code && /Noch kein Passkey angelegt/.test(aus.stdout), aus.stdout);
+    const code = (/Setup code:\s+([A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4})/.exec(aus.stdout) || [])[1];
+    assert.ok(code && /No passkey created yet/.test(aus.stdout), aus.stdout);
     const db = require('../src/db').oeffnen(datei);
     try {
       assert.ok(passkey.zugangsCodeGueltig(db, code, 'einrichtung') && !passkey.notfallCodeGueltig(db, code));
@@ -670,13 +670,13 @@ test('Werkzeug zugang-notfall.js: ohne Passkey und ohne LOGIN_HASH ein Einrichtu
     // mit LOGIN_HASH und ohne Passkey zählt nur das Passwort: kein Code (er hätte keine Wirkung)
     aus = lauf({ LOGIN_HASH: HASH });
     assert.strictEqual(aus.status, 0, aus.stderr);
-    assert.match(aus.stdout, /Noch kein Passkey angelegt\. Anmelden: .*\/login → Passwort → ersten Passkey anlegen\./);
-    assert.ok(!/Notfall-Code:|Einrichtungscode:/.test(aus.stdout));
+    assert.match(aus.stdout, /No passkey created yet\. Sign in: .*\/login → password → create the first passkey\./);
+    assert.ok(!/Emergency code:|Setup code:/.test(aus.stdout));
     // mit Passkey: Notfall-Code, Hinweis „Code + Passwort"
     const db2 = require('../src/db').oeffnen(datei);
     try { passkey.speichern(db2, { credentialId: 'w1', jwk: { kty: 'EC' }, name: 'Mac' }); } finally { db2.close(); }
     aus = lauf({ LOGIN_HASH: HASH });
-    assert.match(aus.stdout, /Notfall-Code:[\s\S]*Code \+ Passwort → neuen Passkey anlegen/);
+    assert.match(aus.stdout, /Emergency code:[\s\S]*code \+ password → create a new passkey/);
   } finally {
     fs.rmSync(ordner, { recursive: true, force: true });
   }

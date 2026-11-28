@@ -1,0 +1,17 @@
+# HEX-FARM product mix – EXAMPLE with made-up products and numbers. Lines starting with # are ignored.
+# Your own file: put it into the data folder (DATA_DIR) as produktmix.csv, then Catalog → "Import product mix"
+# or: node seed/import.js [file.csv]. Repeatable: filled fields overwrite, empty ones leave the catalog unchanged.
+# Columns (separator ;): product; sku (no SKU, no bill of materials); part; quantity (parts per sales unit); material;
+#   grams_each, hours_each, margin_each (contribution margin €) per sales unit; min_stock;
+#   per_plate, grams_plate, minutes_plate, plates (values per plate after slicing);
+#   models (empty = all, otherwise e.g. P2S,A1); pattern (normalised file name to recognise the prints); note.
+# Part values (material … pattern) only go in the FIRST row of a part; further rows only link it to a product.
+# Decimals with a point or a comma. The German column names (produkt, teil, menge …) work too: seed/produktmix.beispiel.csv
+product;sku;part;quantity;material;grams_each;hours_each;margin_each;min_stock;per_plate;grams_plate;minutes_plate;plates;models;pattern;note
+Tool holder;EX-HOLDER-1;Tool holder;1;PLA;85;2.5;4.50;5;2;170;300;1;;tool holder;example: two holders per plate
+Tool holder 3-pack;EX-HOLDER-3;Tool holder;3;;;;;;;;;;;;
+Cable clips 10-pack;EX-CLIP-10;Cable clips 10-pack;1;PETG;40;1.2;2.80;10;1;;;1;;cable clips;
+Plant labels 5-pack;;Plant labels 5-pack;1;PLA;25;0.8;1.90;;1;;;1;P2S,A1;;no SKU: only part and print file, no bill of materials; no pattern: add it in the catalog
+Shelf box large;EX-BOX-L;Shelf box large;1;PETG;420;9;8.20;2;1;;;1;;shelf box l;
+Shelf box large + lid;EX-BOX-LD;Shelf box large;1;;;;;;;;;;;;
+Shelf box large + lid;EX-BOX-LD;Shelf box lid;1;PETG;110;2.5;2.10;;2;;;1;;;

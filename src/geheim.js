@@ -12,6 +12,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { vapidErzeugen } = require('./push/webpush');
+const { t, T } = require('./sprache');
 
 const ORDNER = 'geheim';
 const SITZUNG = 'sitzung.schluessel';
@@ -23,7 +24,7 @@ const CODE_MUSTER = /^[A-Za-z0-9]{4,32}$/;
 function ordnerAnlegen(datenDir) {
   const ordner = path.join(datenDir, ORDNER);
   fs.mkdirSync(ordner, { recursive: true, mode: 0o700 });
-  if (fs.lstatSync(ordner).isSymbolicLink()) throw new Error(`${ORDNER}/ ist ein Verweis – nicht erlaubt`);
+  if (fs.lstatSync(ordner).isSymbolicLink()) throw new Error(t('{pfad} is a link – not allowed', { pfad: `${ORDNER}/` }));
   fs.chmodSync(ordner, 0o700); // auch wenn es ihn schon gab
   return ordner;
 }
@@ -43,10 +44,10 @@ function schreiben(datei, inhalt) {
 function holenOderErzeugen(ordner, name, { erzeugen, gueltig }) {
   const datei = path.join(ordner, name);
   if (fs.existsSync(datei)) {
-    if (fs.lstatSync(datei).isSymbolicLink()) throw new Error(`${path.join(ORDNER, name)} ist ein Verweis – nicht erlaubt`);
+    if (fs.lstatSync(datei).isSymbolicLink()) throw new Error(t('{pfad} is a link – not allowed', { pfad: path.join(ORDNER, name) }));
     fs.chmodSync(datei, 0o600); // vorhandene Datei mit zu offenen Rechten nachziehen
     const wert = fs.readFileSync(datei, 'utf8').trim();
-    if (!gueltig(wert)) throw new Error(`${path.join(ORDNER, name)} ist beschädigt – Datei prüfen oder löschen (dann wird neu erzeugt)`);
+    if (!gueltig(wert)) throw new Error(t('{pfad} is damaged – check or delete the file (it is then created again)', { pfad: path.join(ORDNER, name) }));
     return { wert, neu: false };
   }
   const wert = erzeugen();
@@ -67,10 +68,10 @@ function druckerCodes(datei, fehlerVorgabe = null) {
       if (fs.lstatSync(datei).isSymbolicLink()) throw new Error('Verweis');
       fs.chmodSync(datei, 0o600);
       const roh = JSON.parse(fs.readFileSync(datei, 'utf8'));
-      if (!roh || typeof roh !== 'object' || Array.isArray(roh)) throw new Error('kein Objekt');
+      if (!roh || typeof roh !== 'object' || Array.isArray(roh)) throw new Error('not an object');
       for (const [id, code] of Object.entries(roh)) if (typeof code === 'string' && CODE_MUSTER.test(code)) codes[id] = code;
     } catch (e) {
-      fehler = `${path.join(ORDNER, CODES)} ist beschädigt – Datei prüfen (enthält die Zugangscodes aus dem Drucker-Formular)`;
+      fehler = t('{pfad} is damaged – check the file (it holds the access codes from the printer form)', { pfad: path.join(ORDNER, CODES) });
     }
   }
   const speichern = (neu) => {
@@ -84,7 +85,7 @@ function druckerCodes(datei, fehlerVorgabe = null) {
     get: (id) => (Object.prototype.hasOwnProperty.call(codes, id) ? codes[id] : ''),
     setzen(id, code) {
       const c = String(code ?? '').trim();
-      if (!CODE_MUSTER.test(c)) throw new Error('Zugangscode: 4 bis 32 Buchstaben oder Ziffern (LAN-Code vom Drucker-Display).');
+      if (!CODE_MUSTER.test(c)) throw new Error(t('Access code: 4 to 32 letters or digits (LAN code from the printer display).'));
       speichern({ ...codes, [id]: c });
     },
     entfernen(id) {
@@ -118,28 +119,28 @@ function einrichten({ datenDir, sessionSecret = '', vapidPrivat = '', fluechtig 
   try {
     ordner = ordnerAnlegen(datenDir);
   } catch (e) {
-    fehler.push(`Ordner ${path.join(datenDir, ORDNER)} nicht anlegbar: ${e.message}`);
+    fehler.push(t('Folder {pfad} cannot be created: {fehler}', { pfad: path.join(datenDir, ORDNER), fehler: e.message }));
   }
   const holen = (name, art, text) => {
     try {
       const x = holenOderErzeugen(ordner, name, art);
-      if (x.neu) neu.push(text);
+      if (x.neu) neu.push(text); // englisch – fürs Log
       return x.wert;
     } catch (e) {
-      fehler.push(`${text}: ${e.message}`);
+      fehler.push(`${t(text)}: ${e.message}`);
       return '';
     }
   };
   if (ordner && !sitzung && !ohneSitzung) {
-    sitzung = holen(SITZUNG, SITZUNG_ART, 'Sitzungsschlüssel');
+    sitzung = holen(SITZUNG, SITZUNG_ART, T('Session key'));
     if (sitzung) quellen.sitzung = 'datenordner';
   }
   if (ordner && !vapid) {
-    vapid = holen(VAPID, VAPID_ART, 'Push-Schlüssel');
+    vapid = holen(VAPID, VAPID_ART, T('Push key'));
     if (vapid) quellen.vapid = 'datenordner';
   }
   const codes = ordner ? druckerCodes(path.join(ordner, CODES))
-    : druckerCodes(null, `Zugangscodes können nicht gespeichert werden (Ordner ${ORDNER} fehlt) – in die .env eintragen`);
+    : druckerCodes(null, t('Access codes cannot be saved (folder {ordner} missing) – enter them in the .env', { ordner: ORDNER }));
   if (ordner && codes.fehler) fehler.push(codes.fehler);
   return { SESSION_SECRET: sitzung, VAPID_PRIVAT: vapid, codes, quellen, neu, fehler };
 }

@@ -13,18 +13,20 @@ npm run dev                    # alle Drucker simuliert (seed/demo-drucker.json)
 npm test                       # alle Tests, auch die Veröffentlichungs-Prüfung (bricht bei Funden ab)
 ```
 
-- `SIM_TEMPO=600 npm run dev` spielt die Simulation im Zeitraffer ab: 10 Sim-Minuten pro echter Sekunde.
+- `SIM_SPEED=600 npm run dev` spielt die Simulation im Zeitraffer ab: 10 Sim-Minuten pro echter Sekunde.
 - `node tools/sim-verlauf.js 30` schreibt 30 Tage simulierten Verlauf nach `data-dev` (für Statistik, Protokoll, Wartung).
 - **Passkey ausprobieren:** `http://localhost:3100` verwenden, nicht `127.0.0.1` – für Chrome ist localhost ein sicherer
-  Ursprung. Mit `LOGIN_AUS=1` lassen sich Passkeys unter *Einstellungen → Zugang & Geräte* anlegen. Für den echten Ablauf
-  mit `LOGIN_AUS=0` starten und den Einrichtungscode mit `DATEN_DIR=./data-dev node tools/zugang-notfall.js` holen (er steht
+  Ursprung. Mit `LOGIN_OFF=1` lassen sich Passkeys unter *Einstellungen → Zugang & Geräte* anlegen. Für den echten Ablauf
+  mit `LOGIN_OFF=0` starten und den Einrichtungscode mit `DATA_DIR=./data-dev node tools/zugang-notfall.js` holen (er steht
   nie im Log).
+- `UI_LANGUAGE=de npm run dev` zeigt die deutsche Oberfläche (sonst gilt die Wahl unter *Settings → Appearance*).
 - Die Entwicklungsdaten liegen in `data-dev/` (nicht in git).
 
 ## Screenshots und Oberflächen-Prüfung
 
 ```bash
-npm run screenshots            # docs/bilder/*.webp – Desktop und Handy, dunkles Design
+npm run screenshots            # docs/bilder/*.webp – Desktop und Handy, dunkles Design, englisch
+npm run screenshots -- --sprache de   # dasselbe auf Deutsch → docs/bilder/de/
 node tools/ui-pruefung.js      # prüft alle Seiten einer laufenden Simulation in Chrome (Handy/Desktop, hell/dunkel)
 ```
 
@@ -58,7 +60,7 @@ Zusatzpakete.
 1. **Nur lesen.** Bei Bambu erlaubt `src/drucker/nurLesen.js` nur `pushall` und `get_version`, bei Moonraker nur GET auf eine
    feste Liste von Pfaden. Tests stellen sicher, dass `.publish(` nirgends sonst vorkommt. *Einstellungen → Nur-Lese-Nachweis*
    zeigt jede Nachricht, die an einen Drucker ging.
-2. **Geheimnisse nur auf dem HEX-FARM-Rechner**, in der `.env` oder in `<DATEN_DIR>/geheim/` – nie in Datenbank, git, Log oder Seite.
+2. **Geheimnisse nur auf dem HEX-FARM-Rechner**, in der `.env` oder in `<DATA_DIR>/geheim/` – nie in Datenbank, git, Log oder Seite.
 3. **Ausgehend nur Drucker, Bedarfsquelle und Push.** `fetch(` steht in `src/` nur in `src/packstation/lesen.js` und
    `nurLesen.js`, `https` nur in `src/push/webpush.js` (beides prüfen Tests).
 4. **Die Oberfläche lädt nichts von außen.** Jeder Text ist escapt, die CSP lässt nur eigene Skripte zu.

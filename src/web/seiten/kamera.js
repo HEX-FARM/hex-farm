@@ -8,6 +8,7 @@
 //  :id wird nur gegen die bekannte Druckerliste geprüft und nie in Pfade
 //  oder URLs eingesetzt.
 // ============================================================
+const { t } = require('../../sprache');
 
 // sitzungPruefMs: wie oft ein laufender Live-Stream die Sitzung nachprüft (Tests: kürzer)
 function routen(app, ctx, { sitzungPruefMs = 20000 } = {}) {
@@ -32,15 +33,15 @@ function routen(app, ctx, { sitzungPruefMs = 20000 } = {}) {
   app.get('/kamera/status.json', (req, res) => {
     const k = dienst();
     res.set('Cache-Control', 'no-store');
-    if (!k) return res.status(503).json({ ok: false, meldung: 'Kamera-Dienst nicht geladen' });
+    if (!k) return res.status(503).json({ ok: false, meldung: t('Camera service not loaded') });
     return res.json({ ok: true, ...k.status() });
   });
 
   app.get('/kamera/:id/bild.jpg', async (req, res, next) => {
     const id = bekannteId(req);
-    if (!id) return text(res, 404, 'Unbekannter Drucker');
+    if (!id) return text(res, 404, t('Unknown printer'));
     const k = dienst();
-    if (!k) return text(res, 503, 'Kamera-Dienst nicht geladen');
+    if (!k) return text(res, 503, t('Camera service not loaded'));
     try {
       const bild = await k.bild(id);
       if (res.headersSent || res.writableEnded) return undefined;
@@ -55,9 +56,9 @@ function routen(app, ctx, { sitzungPruefMs = 20000 } = {}) {
   // Warum kein Bild? Kurzer Text für die Druckerseite – startet keine Verbindung
   app.get('/kamera/:id/grund', (req, res) => {
     const id = bekannteId(req);
-    if (!id) return text(res, 404, 'Unbekannter Drucker');
+    if (!id) return text(res, 404, t('Unknown printer'));
     const k = dienst();
-    if (!k) return text(res, 503, 'Kamera-Dienst nicht geladen');
+    if (!k) return text(res, 503, t('Camera service not loaded'));
     return text(res, 200, typeof k.grund === 'function' ? k.grund(id) : k.hinweis(id));
   });
 
@@ -67,9 +68,9 @@ function routen(app, ctx, { sitzungPruefMs = 20000 } = {}) {
 
   app.get('/kamera/:id/live', (req, res, next) => {
     const id = bekannteId(req);
-    if (!id) return text(res, 404, 'Unbekannter Drucker');
+    if (!id) return text(res, 404, t('Unknown printer'));
     const k = dienst();
-    if (!k) return text(res, 503, 'Kamera-Dienst nicht geladen');
+    if (!k) return text(res, 503, t('Camera service not loaded'));
     try {
       k.live(id, req, res);
       // Sitzung während des Streams alle 20 s nachprüfen (Passkey entfernt → Ende)
@@ -91,9 +92,9 @@ function routen(app, ctx, { sitzungPruefMs = 20000 } = {}) {
 
   app.post('/kamera/:id/freigeben', (req, res, next) => {
     const id = bekannteId(req);
-    if (!id) return text(res, 404, 'Unbekannter Drucker');
+    if (!id) return text(res, 404, t('Unknown printer'));
     const k = dienst();
-    if (!k) return text(res, 503, 'Kamera-Dienst nicht geladen');
+    if (!k) return text(res, 503, t('Camera service not loaded'));
     try {
       k.freigeben(id);
     } catch (e) {

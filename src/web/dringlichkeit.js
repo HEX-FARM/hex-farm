@@ -11,17 +11,18 @@
 //  eintrag = { drucker, zustand, ampel, gruppe?, seit? }  (seit = ms seit Statuswechsel)
 // ============================================================
 const { nichtEingerichtet, meldungRot } = require('../drucker/normalform');
+const { T } = require('../sprache');
 
 const GRUPPEN = ['stoerung', 'abnehmen', 'pause', 'offline', 'frei', 'druckt', 'ohne'];
 const RANG = Object.fromEntries(GRUPPEN.map((g, i) => [g, i]));
 const BRAUCHT_DICH = new Set(['stoerung', 'abnehmen', 'pause', 'offline', 'frei']);
 
 // Ampel: Zähler-Chips oben auf der Übersicht (Reihenfolge = Anzeige) mit den Gruppen, die sie zeigen.
-// Zugleich die Positivliste für ?filter= (alte Filter von Lesezeichen führen auf ihre Ampel).
+// Zugleich die Positivliste für ?filter= (alte Filter von Lesezeichen führen auf ihre Ampel). Namen mit t() anzeigen.
 const CHIPS = [
-  ['stoerung', 'Störung', ['stoerung', 'offline']],
-  ['dich', 'Braucht dich', ['abnehmen', 'pause', 'frei']],
-  ['druckt', 'Druckt', ['druckt']],
+  ['stoerung', T('Fault'), ['stoerung', 'offline']],
+  ['dich', T('Needs you'), ['abnehmen', 'pause', 'frei']],
+  ['druckt', T('Printing'), ['druckt']],
 ];
 const AMPEL = Object.fromEntries(CHIPS.flatMap(([id, , gruppen]) => gruppen.map((g) => [g, id])));
 const FILTER = CHIPS.map(([id]) => id);

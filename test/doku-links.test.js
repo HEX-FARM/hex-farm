@@ -42,5 +42,17 @@ test('Doku: englische und deutsche Fassung verweisen aufeinander; alle Screensho
     assert.ok(t(de).includes(path.relative(path.dirname(de), en).split(path.sep).join('/')), `${de} → ${en}`);
   }
   const alle = DOKU.map((f) => fs.readFileSync(path.join(WURZEL, f), 'utf8')).join('\n');
-  for (const bild of fs.readdirSync(path.join(WURZEL, 'docs', 'bilder'))) assert.ok(alle.includes(bild), `${bild} wird nirgends gezeigt`);
+  // englische Bilder in docs/bilder/, deutsche in docs/bilder/de/ – je Sprache derselbe Satz, jedes Bild wird gezeigt
+  const bilder = (ordner) => fs.readdirSync(path.join(WURZEL, 'docs', ...ordner)).filter((f) => f.endsWith('.webp')).sort();
+  assert.deepStrictEqual(bilder(['bilder', 'de']), bilder(['bilder']), 'deutsche und englische Screenshots: dieselben Dateien');
+  for (const bild of bilder(['bilder'])) {
+    assert.ok(alle.includes(`bilder/${bild}`), `bilder/${bild} wird nirgends gezeigt`);
+    assert.ok(alle.includes(`bilder/de/${bild}`), `bilder/de/${bild} wird nirgends gezeigt`);
+  }
+  // die deutsche Doku zeigt die deutschen Bilder, die englische die englischen
+  for (const datei of DOKU) {
+    const text = fs.readFileSync(path.join(WURZEL, datei), 'utf8');
+    const deutsch = datei === 'README.de.md' || datei.startsWith('docs/de/');
+    for (const m of text.matchAll(/bilder\/((?:de\/)?)[a-z-]+\.webp/g)) assert.strictEqual(Boolean(m[1]), deutsch, `${datei}: ${m[0]}`);
+  }
 });

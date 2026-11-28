@@ -21,7 +21,7 @@ const GRUPPE = '239.255.255.250';
 // N7 = P2S, N9 = A2L: an echten Druckern beobachtet
 const MODELLE = { 'BL-P001': 'X1 Carbon', 'BL-P002': 'X1', C13: 'X1E', C11: 'P1P', C12: 'P1S', N1: 'A1 mini', N2S: 'A1', N7: 'P2S', N9: 'A2L', O1D: 'H2D' };
 
-const HILFE = 'Aufruf: node tools/drucker-finden.js [--sekunden 30] [--json]   (hört nur zu, sendet nichts)';
+const HILFE = 'Usage: node tools/drucker-finden.js [--seconds 30] [--json]   (only listens, sends nothing)';
 
 // Text aus dem Netz für das Terminal: ohne Steuerzeichen (ESC-Folgen könnten die Anzeige fälschen), gekürzt
 const sauber = (t) => String(t || '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, '').slice(0, 80);
@@ -41,7 +41,7 @@ function ankuendigungLesen(text, absender = '') {
     ip: /^\d{1,3}(\.\d{1,3}){3}$/.test(k.location || '') ? k.location : sauber(absender),
     seriennummer: sauber(k.usn),
     modellCode: code,
-    modell: Object.hasOwn(MODELLE, code) ? MODELLE[code] : (code ? `unbekannt (${code})` : '?'),
+    modell: Object.hasOwn(MODELLE, code) ? MODELLE[code] : (code ? `unknown (${code})` : '?'),
     name: sauber(k['devname.bambu.com']),
     verbindung: sauber(k['devconnect.bambu.com']),
     signal: sauber(k['devsignal.bambu.com']),
@@ -80,31 +80,31 @@ function finden({ sekunden = 30, ports = PORTS, gruppe = GRUPPE } = {}) {
 async function main(argv = process.argv.slice(2)) {
   const a = { sekunden: 30, json: false };
   for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === '--sekunden') {
+    if (argv[i] === '--seconds' || argv[i] === '--sekunden') {
       a.sekunden = Math.max(1, Math.min(600, Number(argv[i + 1]) || 30));
       i += 1;
     } else if (argv[i] === '--json') {
       a.json = true;
     } else {
       console.log(HILFE);
-      process.exit(argv[i] === '--hilfe' || argv[i] === '-h' ? 0 : 2);
+      process.exit(argv[i] === '--help' || argv[i] === '--hilfe' || argv[i] === '-h' ? 0 : 2);
     }
   }
-  if (!a.json) console.log(`Höre ${a.sekunden} s auf Ankündigungen von Bambu-Druckern (sendet nichts) …`);
+  if (!a.json) console.log(`Listening ${a.sekunden} s for announcements of Bambu printers (sends nothing) …`);
   const { drucker, probleme } = await finden({ sekunden: a.sekunden });
   if (a.json) {
     console.log(JSON.stringify(drucker, null, 2));
     return;
   }
-  for (const p of probleme) console.log(`  Hinweis: ${p}`);
+  for (const p of probleme) console.log(`  Note: ${p}`);
   if (!drucker.length) {
-    console.log('Keine Ankündigung gehört. Mögliche Gründe: Drucker aus, dieser Rechner hängt in einem anderen Netz/WLAN'
-      + ' (z. B. Gastnetz oder Geräte-Isolation), oder der Router lässt Multicast nicht durch.');
+    console.log('No announcement heard. Possible reasons: printers off, this computer is in another network/Wi-Fi'
+      + ' (e.g. guest network or device isolation), or the router does not pass multicast.');
     process.exitCode = 1;
     return;
   }
-  const spalten = [['IP', 'ip', 16], ['Seriennummer', 'seriennummer', 20], ['Modell', 'modell', 18], ['Name', 'name', 18], ['Verbindung', 'verbindung', 12], ['Signal', 'signal', 7]];
-  console.log(`Gefunden: ${drucker.length}`);
+  const spalten = [['IP', 'ip', 16], ['Serial number', 'seriennummer', 20], ['Model', 'modell', 18], ['Name', 'name', 18], ['Connection', 'verbindung', 12], ['Signal', 'signal', 7]];
+  console.log(`Found: ${drucker.length}`);
   console.log(`  ${spalten.map(([t, , b]) => t.padEnd(b)).join('')}`);
   for (const d of drucker) console.log(`  ${spalten.map(([, f, b]) => String(d[f] || '–').padEnd(b)).join('')}`);
 }

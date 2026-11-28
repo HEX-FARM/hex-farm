@@ -16,9 +16,9 @@ function migrieren(db, { bis = Infinity } = {}) {
     .sort();
   const hoechste = Math.max(0, ...dateien.map((f) => parseInt(f.slice(0, 3), 10)));
   if (stand > hoechste) {
-    // z. B. nach „install.sh --zurueck“ auf eine Version vor einer Migration: läuft weiter (neue Spalten und Tabellen
+    // z. B. nach „install.sh --rollback“ auf eine Version vor einer Migration: läuft weiter (neue Spalten und Tabellen
     // stören die alte Version nicht), aber sichtbar im Log
-    console.warn(`Datenbank ist neuer (Stand ${stand}) als diese Version (bis ${hoechste}) – bei Problemen wieder auf die neuere Version.`);
+    console.warn(`The database is newer (version ${stand}) than this release (up to ${hoechste}) – go back to the newer release if there are problems.`);
   }
   if (!dateien.some((f) => parseInt(f.slice(0, 3), 10) > stand)) return;
   // Migrationen können fragen, ob die Datenbank eben erst entstanden ist (Stand vor diesem Lauf, 0 = neu), z. B. 013
@@ -106,7 +106,7 @@ function backupPlanen(db, datenDir, log = console) {
         alte.slice(0, Math.max(0, alte.length - 14)).forEach((f) => fs.unlinkSync(path.join(ordner, f)));
       }
     } catch (e) {
-      log.error('Backup fehlgeschlagen:', e.message);
+      log.error('Backup failed:', e.message);
     }
   };
   pruefen();

@@ -30,6 +30,10 @@ const warteschlange = require('./warteschlange');
 const { einstellung } = require('../db');
 const vorgaben = require('../vorgaben');
 const { materialRest } = require('../filament/spulen');
+const { t, T } = require('../sprache');
+
+// Status eines Auftrags in Meldungen – deutsch die Schlüssel selbst
+const STATUS_WORT = { gestartet: T('started'), fertig: T('finished'), verworfen: T('discarded') };
 
 const { spulenMaterialLaden, SPITZE_SQL } = warteschlange;
 const VORSCHLAG_MAX_MS = 5 * 60000; // älter: kein Backup-Vorschlag auf der Karte
@@ -43,9 +47,9 @@ function druckdateienLaden(db) {
   const dateien = db.prepare('SELECT * FROM druckdatei ORDER BY name, id').all();
   const teile = db.prepare('SELECT druckdatei_id, teil_id, stueck_platte FROM druckdatei_teil').all();
   const jeDatei = new Map(dateien.map((d) => [d.id, { ...d, teile: [] }]));
-  for (const t of teile) {
-    const d = jeDatei.get(t.druckdatei_id);
-    if (d) d.teile.push({ teil_id: t.teil_id, stueck_platte: t.stueck_platte });
+  for (const tl of teile) {
+    const d = jeDatei.get(tl.druckdatei_id);
+    if (d) d.teile.push({ teil_id: tl.teil_id, stueck_platte: tl.stueck_platte });
   }
   return [...jeDatei.values()];
 }
@@ -122,10 +126,10 @@ function erstellen(ctx) {
   // neuer geplanter Auftrag, hinten in der Warteschlange; druckerZiel: nur dieser Drucker (muss passen)
   function auftragAnlegen(druckdateiId, platten = 1, { druckerZiel = null } = {}) {
     const dd = db.prepare('SELECT id, name, aktiv, modelle, platten, material FROM druckdatei WHERE id = ?').get(Number(druckdateiId));
-    if (!dd) throw new Error('Druckdatei nicht gefunden');
-    if (dd.aktiv === 0) throw new Error(`${dd.name} ist deaktiviert`);
+    if (!dd) throw new Error(t('Print file not found'));
+    if (dd.aktiv === 0) throw new Error(t('{name} is deactivated', { name: dd.name }));
     const n = Number(platten);
-    if (!Number.isInteger(n) || n < 1 || n > 999) throw new Error('Platten muss eine ganze Zahl zwischen 1 und 999 sein');
+    if (!Number.isInteger(n) || n < 1 || n > 999) throw new Error(t('Plates must be a whole number between 1 and 999'));
     const ziel = warteschlange.zielPruefen(db, dd, druckerZiel);
     return Number(st.neu.run({
       druckdatei_id: dd.id, platten: n, status: 'geplant', drucker_id: null, job_id: null, erstellt: jetzt(), gestartet: null,
@@ -135,14 +139,14 @@ function erstellen(ctx) {
 
   // Einen Lauf (1 Platte, bei PrintFlow-Dateien bis zu druckdatei.platten) von Auftrag a an druckerId
   // starten, der Rest bleibt geplant → id des gestarteten Auftrags
-  function laufStarten(a, druckerId, t, { jobId = null, gestartet = t, verknuepfung = null } = {}) {
+  function laufStarten(a, druckerId, tl, { jobId = null, gestartet = tl, verknuepfung = null } = {}) {
     const dd = db.prepare('SELECT platten FROM druckdatei WHERE id = ?').get(a.druckdatei_id);
     const lauf = Math.min(a.platten, druckplan.plattenJeLauf(dd || { platten: 1 }));
     if (a.platten > lauf) {
       db.prepare('UPDATE druckauftrag SET platten = platten - ? WHERE id = ?').run(lauf, a.id);
       return Number(st.neu.run({
         druckdatei_id: a.druckdatei_id, platten: lauf, status: 'gestartet', drucker_id: druckerId, job_id: jobId,
-        erstellt: t, gestartet, reihenfolge: null, drucker_ziel: a.drucker_ziel || null, verknuepfung,
+        erstellt: tl, gestartet, reihenfolge: null, drucker_ziel: a.drucker_ziel || null, verknuepfung,
       }).lastInsertRowid);
     }
     db.prepare("UPDATE druckauftrag SET status = 'gestartet', drucker_id = ?, gestartet = ?, job_id = ?, verknuepfung = ? WHERE id = ?")
@@ -156,26 +160,26 @@ function erstellen(ctx) {
   // → { id (gestarteter Auftrag), vorherigeFertig, job_id (sofort verknüpfter laufender Druck) | null }
   function gestartetAn(auftragId, druckerId) {
     const a = st.auftrag.get(Number(auftragId));
-    if (!a) throw new Error('Auftrag nicht gefunden');
-    if (a.status !== 'geplant') throw new Error(`Auftrag ist bereits ${a.status}`);
+    if (!a) throw new Error(t('Job not found'));
+    if (a.status !== 'geplant') throw new Error(t('Job is already {status}', { status: STATUS_WORT[a.status] ? t(STATUS_WORT[a.status]) : a.status }));
     const drucker = db.prepare('SELECT id, name FROM drucker WHERE id = ?').get(String(druckerId || ''));
-    if (!drucker) throw new Error('Drucker nicht gefunden');
-    const t = jetzt();
+    if (!drucker) throw new Error(t('Printer not found'));
+    const nun = jetzt();
     return db.transaction(() => {
       const job = st.laufend.get(drucker.id);
       const verknuepft = job ? db.prepare(`SELECT * FROM druckauftrag WHERE status = 'gestartet' AND job_id = ?
         ORDER BY (id = ?) DESC, id LIMIT 1`).get(job.id, job.auftrag_id ?? -1) : null;
       if (verknuepft && verknuepft.druckdatei_id === a.druckdatei_id) {
-        throw new Error(`${drucker.name} druckt diese Datei schon als Auftrag #${verknuepft.id} – den nächsten Druck nimmt die Warteschlange von selbst`);
+        throw new Error(t('{name} is already printing this file as job #{id} – the queue takes the next print by itself', { name: drucker.name, id: verknuepft.id }));
       }
       // druckt er gerade ohne Auftrag – Datei (noch) unbekannt oder dieselbe –, ist es dieser Druck
       const sofort = Boolean(job && !job.auftrag_id && !verknuepft && (job.druckdatei_id == null || job.druckdatei_id === a.druckdatei_id));
       const vorherige = db.prepare(`UPDATE druckauftrag SET status = 'fertig', beendet = ?
         WHERE drucker_id = ? AND status = 'gestartet'
-          AND (job_id IS NULL OR job_id NOT IN (SELECT id FROM job WHERE ergebnis = 'laeuft'))`).run(t, drucker.id).changes;
+          AND (job_id IS NULL OR job_id NOT IN (SELECT id FROM job WHERE ergebnis = 'laeuft'))`).run(nun, drucker.id).changes;
       // Datei noch unbekannt (P2S: Name kommt nach) → 'geraten': passt der Name später nicht, zurück in die Warteschlange
-      const id = laufStarten(a, drucker.id, t, sofort
-        ? { jobId: job.id, gestartet: job.start ?? t, verknuepfung: job.druckdatei_id == null ? 'geraten' : null } : {});
+      const id = laufStarten(a, drucker.id, nun, sofort
+        ? { jobId: job.id, gestartet: job.start ?? nun, verknuepfung: job.druckdatei_id == null ? 'geraten' : null } : {});
       if (sofort) st.jobVerknuepfen.run(id, job.id);
       return { id, vorherigeFertig: vorherige, job_id: sofort ? job.id : null };
     })();
@@ -189,7 +193,7 @@ function erstellen(ctx) {
   function verwerfen(auftragId) {
     const r = db.prepare(`UPDATE druckauftrag SET status = 'verworfen', beendet = ?
       WHERE id = ? AND status IN ('geplant', 'gestartet')`).run(jetzt(), Number(auftragId));
-    if (!r.changes) throw new Error('Auftrag nicht gefunden oder schon abgeschlossen');
+    if (!r.changes) throw new Error(t('Job not found or already finished'));
     return true;
   }
 
@@ -214,18 +218,18 @@ function erstellen(ctx) {
     if (!drucker) return null;
     const laeuft = job.ergebnis === 'laeuft';
     const vor = (job.start ?? job.ende ?? jetzt()) + ANGELEGT_TOLERANZ_MS;
-    const t = jetzt();
+    const nun = jetzt();
     return db.transaction(() => {
       if (laeuft) {
         const eben = db.prepare(`SELECT id FROM druckauftrag WHERE drucker_id = ? AND status = 'gestartet' AND job_id IS NULL
-          AND gestartet >= ?`).all(job.drucker_id, t - druckplan.EBEN_GESTARTET_MS);
+          AND gestartet >= ?`).all(job.drucker_id, nun - druckplan.EBEN_GESTARTET_MS);
         for (const e of eben) st.zurSpitze.run(e.id);
       }
       const a = warteschlange.passenderAuftrag(db, drucker, job.druckdatei_id, { vor });
       if (!a) return null;
-      const id = laufStarten(st.auftrag.get(a.id), job.drucker_id, t,
-        { jobId: job.id, gestartet: job.start ?? t, verknuepfung: 'warteschlange' });
-      if (!laeuft) db.prepare("UPDATE druckauftrag SET status = 'fertig', beendet = ? WHERE id = ?").run(job.ende ?? t, id);
+      const id = laufStarten(st.auftrag.get(a.id), job.drucker_id, nun,
+        { jobId: job.id, gestartet: job.start ?? nun, verknuepfung: 'warteschlange' });
+      if (!laeuft) db.prepare("UPDATE druckauftrag SET status = 'fertig', beendet = ? WHERE id = ?").run(job.ende ?? nun, id);
       st.jobVerknuepfen.run(id, job.id);
       return { auftrag_id: id, aus: a.id, status: laeuft ? 'gestartet' : 'fertig' };
     })();
@@ -333,8 +337,8 @@ function erstellen(ctx) {
   }
 
   // im Hintergrund neu rechnen (nach der laufenden Arbeit, höchstens alle VORSCHLAG_ABSTAND_MS)
-  function neuRechnenPlanen(t) {
-    if (neuGeplant || (letzteFreie && t - letzteFreie.zeit < VORSCHLAG_ABSTAND_MS)) return;
+  function neuRechnenPlanen(tl) {
+    if (neuGeplant || (letzteFreie && tl - letzteFreie.zeit < VORSCHLAG_ABSTAND_MS)) return;
     neuGeplant = setImmediate(() => {
       neuGeplant = null;
       try {

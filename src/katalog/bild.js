@@ -17,6 +17,7 @@ const path = require('path');
 const crypto = require('crypto');
 const zip = require('./zip');
 const { crc32 } = require('../util/crc32');
+const { t } = require('../sprache');
 
 const PNG_SIGNATUR = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -28,18 +29,18 @@ const istZip = (buf) => Buffer.isBuffer(buf) && buf.length >= 4 && buf[0] === 0x
   && ((buf[2] === 3 && buf[3] === 4) || (buf[2] === 5 && buf[3] === 6));
 
 function pngPruefen(buf) {
-  if (!istPng(buf)) throw new Error('Kein PNG-Bild');
-  if (buf.length > MAX_BYTES) throw new Error(`Bild zu groß (${Math.ceil(buf.length / 1024)} KB, erlaubt ${MAX_BYTES / 1024 / 1024} MB)`);
+  if (!istPng(buf)) throw new Error(t('Not a PNG image'));
+  if (buf.length > MAX_BYTES) throw new Error(t('Image too large ({kb} KB, allowed {mb} MB)', { kb: Math.ceil(buf.length / 1024), mb: MAX_BYTES / 1024 / 1024 }));
   // erster Block muss IHDR mit 13 Bytes sein: Signatur(8) Länge(4) Typ(4) Daten(13) CRC(4)
   if (buf.length < 33 || buf.readUInt32BE(8) !== 13 || buf.toString('latin1', 12, 16) !== 'IHDR') {
-    throw new Error('PNG beschädigt (IHDR fehlt)');
+    throw new Error(t('PNG damaged (IHDR missing)'));
   }
-  if (crc32(buf.subarray(12, 29)) !== buf.readUInt32BE(29)) throw new Error('PNG beschädigt (IHDR-Prüfsumme)');
+  if (crc32(buf.subarray(12, 29)) !== buf.readUInt32BE(29)) throw new Error(t('PNG damaged (IHDR checksum)'));
   const breite = buf.readUInt32BE(16);
   const hoehe = buf.readUInt32BE(20);
-  if (breite < 1 || hoehe < 1) throw new Error('PNG beschädigt (Größe 0)');
+  if (breite < 1 || hoehe < 1) throw new Error(t('PNG damaged (size 0)'));
   if (breite > MAX_KANTE || hoehe > MAX_KANTE) {
-    throw new Error(`Bild zu groß (${breite}×${hoehe} px, erlaubt höchstens ${MAX_KANTE}×${MAX_KANTE})`);
+    throw new Error(t('Image too large ({breite}×{hoehe} px, at most {max}×{max} allowed)', { breite, hoehe, max: MAX_KANTE }));
   }
   return { breite, hoehe };
 }
@@ -62,27 +63,27 @@ function vorschauWaehlen(liste) {
 }
 
 function pngAusUpload(buf) {
-  if (!Buffer.isBuffer(buf) || !buf.length) throw new Error('Leere Datei');
+  if (!Buffer.isBuffer(buf) || !buf.length) throw new Error(t('Empty file'));
   if (istPng(buf)) return buf;
   if (istZip(buf)) {
     let png;
     try {
       const liste = zip.eintraege(buf);
       const wahl = vorschauWaehlen(liste);
-      if (!wahl) throw new Error('Keine Vorschau in der .3mf gefunden (Metadata/plate_1.png) – Datei in Bambu Studio/Orca slicen und die geslicte .3mf hochladen');
+      if (!wahl) throw new Error(t('No preview found in the .3mf (Metadata/plate_1.png) – slice the file in Bambu Studio/Orca and upload the sliced .3mf'));
       png = zip.eintragEntpacken(buf, wahl, { maxEntpackt: MAX_BYTES });
     } catch (e) {
-      if (e instanceof zip.ZipFehler) throw new Error(`.3mf nicht lesbar: ${e.message}`);
+      if (e instanceof zip.ZipFehler) throw new Error(t('.3mf not readable: {fehler}', { fehler: e.message }));
       throw e;
     }
-    if (!istPng(png)) throw new Error('Vorschau in der .3mf ist kein PNG');
+    if (!istPng(png)) throw new Error(t('The preview in the .3mf is not a PNG'));
     return png;
   }
-  throw new Error('Weder PNG noch .3mf – bitte die geslicte .3mf oder ein PNG hochladen');
+  throw new Error(t('Neither PNG nor .3mf – please upload the sliced .3mf or a PNG'));
 }
 
 function idPruefen(id) {
-  if (!Number.isSafeInteger(id) || id < 1) throw new Error('Ungültige Druckdatei-ID');
+  if (!Number.isSafeInteger(id) || id < 1) throw new Error(t('Invalid print file ID'));
   return id;
 }
 

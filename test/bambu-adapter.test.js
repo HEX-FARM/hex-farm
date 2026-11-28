@@ -353,7 +353,7 @@ test('Funkstille: erst nachfragen (pushall), dann neu verbinden – mit wachsend
     await bisWahr(() => pushalls() > vorher, 2000);
     assert.strictEqual(fake.verbindungen, 1, 'nach der Nachfrage noch keine Neuverbindung');
     await bisWahr(() => fake.verbindungen >= 2, 5000);
-    assert.ok(fehler.some((e) => /keine Daten/.test(e.message)));
+    assert.ok(fehler.some((e) => /no data/.test(e.message)));
     assert.ok(adapter.stilleFaktor >= 2, 'nächste Funkstille wartet länger');
     const i = zustaende.indexOf(alt);
     assert.ok(zustaende.slice(i).filter((z) => z.online).every((z) => z.veraltet), 'wieder online, aber stumm → weiter veraltet');
@@ -391,7 +391,7 @@ test('S7: kaputtes, tief verschachteltes JSON und werfende Zuhörer bringen den 
   const z = await warteAuf(adapter, (x) => x.prozent === 8, 3000, 'weiter verarbeitet');
   assert.strictEqual(z.online, true);
   assert.ok(fehler.some((e) => /zu tief/.test(e.message)), fehler.map((e) => e.message).join(' | '));
-  assert.ok(fehler.some((e) => /kein JSON/.test(e.message)));
+  assert.ok(fehler.some((e) => /not JSON/.test(e.message)));
   assert.ok(fehler.some((e) => /Zuhörer kaputt/.test(e.message)));
   assert.ok(zuTief(JSON.parse(`${'['.repeat(70)}${']'.repeat(70)}`)));
   assert.ok(!zuTief(VOLL), 'echte Nachrichten sind flach genug');

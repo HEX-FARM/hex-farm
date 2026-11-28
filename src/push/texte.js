@@ -17,62 +17,63 @@
 // ============================================================
 const hms = require('../drucker/hms');
 const { dauerKurz, uhrzeit } = require('../web/format');
+const { t, T } = require('../sprache');
 
 const NL = '\n';
 const FEHLSTART_MIN = 15;              // fehlgeschlagen bei ≤ 1 % und kürzer → „Fehlstart"
 const ENDE_PRUEFEN_MIN = 30;           // „fertig" nach weniger als … Minuten …
 const ENDE_PRUEFEN_KATALOG_MIN = 120;  // … bei einem Teil, das laut Katalog mindestens so lange dauert
-const OHNE_TEXT = 'Fehler ohne Beschreibung.';
+const OHNE_TEXT = T('Error without description.');
 
 // ---- Grund, kurz (Zeile 1) ----
 // Eigene Kurzfassungen für häufige Gründe; sonst der erste Satz aus Bambus Text
 const KURZ = {
-  '0500_806E': 'Gegenstand auf dem Heizbett.',
-  '0300_8017': 'Gegenstand auf dem Heizbett.',
-  '0300_8003': 'Spaghetti erkannt (KI).',
-  '0C00_0300_0008': 'Spaghetti erkannt (KI).',
-  '0300_8002': 'Erste Schicht fehlerhaft.',
-  '0C00_8001': 'Erste Schicht fehlerhaft.',
-  '0300_800A': 'Filamentstau im Auswurf (KI).',
-  '0C00_8005': 'Abfallschacht voll.',
-  '0300_8016': 'Düse verstopft.',
-  '0300_4006': 'Düse verstopft.',
-  '0300_801C': 'Extruder evtl. verstopft.',
-  '0300_800D': 'Extruder fördert nicht richtig.',
-  '0300_801A': 'Extruder fördert nicht richtig.',
-  '0300_8019': 'Keine Druckplatte eingelegt.',
-  '0500_8061': 'Keine Druckplatte erkannt.',
-  '0300_8011': 'Falsche Druckplatte.',
-  '0500_8051': 'Falsche Druckplatte.',
-  '0300_8006': 'Plattenmarkierung nicht erkannt.',
-  '0500_8062': 'Plattenmarkierung nicht erkannt.',
-  '0500_808C': 'Druckplatte verrutscht.',
-  '0500_8099': 'Druck verrutscht/umgefallen (KI).',
-  '0300_8007': 'Stromausfall während des Drucks.',
-  '0300_800F': 'Tür offen.',
-  '0300_8042': 'Tür offen.',
-  '0300_8008': 'Düsentemperatur gestört.',
-  '0300_8009': 'Heizbett-Temperatur gestört.',
-  '0300_0100_0001': 'Heizbett-Temperatur gestört.',
-  '0300_8010': 'Hotend-Lüfter gestört.',
-  '0300_4000': 'Z-Achse: Homing fehlgeschlagen.',
-  '0300_4002': 'Bett-Nivellierung fehlgeschlagen.',
-  '0500_4008': 'Druckstart fehlgeschlagen.',
-  '07FF_8010': 'Filament klemmt.',
-  '07FF_6000_0001': 'Filament klemmt.',
-  '12FF_8010': 'Filament klemmt.',
-  '12FF_8000_0001': 'Filament klemmt.',
-  '07FF_8011': 'Rolle leer.',
-  '07FF_8030': 'Rolle leer.',
-  '07FF_C030': 'Rolle leer.',
-  '0300_8004': 'Rolle leer.',
-  '0300_8015': 'Rolle leer.',
-  '07FF_2000_0001': 'Rolle leer.',
-  '07FF_2000_0002': 'Rolle leer.',
-  '12FF_8011': 'Rolle leer.',
-  '12FF_C030': 'Rolle leer.',
-  '12FF_2000_0001': 'Rolle leer.',
-  '12FF_2000_0002': 'Rolle leer.',
+  '0500_806E': T('Object on the heatbed.'),
+  '0300_8017': T('Object on the heatbed.'),
+  '0300_8003': T('Spaghetti detected (AI).'),
+  '0C00_0300_0008': T('Spaghetti detected (AI).'),
+  '0300_8002': T('First layer faulty.'),
+  '0C00_8001': T('First layer faulty.'),
+  '0300_800A': T('Filament jam at the chute (AI).'),
+  '0C00_8005': T('Waste chute full.'),
+  '0300_8016': T('Nozzle clogged.'),
+  '0300_4006': T('Nozzle clogged.'),
+  '0300_801C': T('Extruder possibly clogged.'),
+  '0300_800D': T('Extruder is not feeding properly.'),
+  '0300_801A': T('Extruder is not feeding properly.'),
+  '0300_8019': T('No build plate inserted.'),
+  '0500_8061': T('No build plate detected.'),
+  '0300_8011': T('Wrong build plate.'),
+  '0500_8051': T('Wrong build plate.'),
+  '0300_8006': T('Plate marker not recognised.'),
+  '0500_8062': T('Plate marker not recognised.'),
+  '0500_808C': T('Build plate shifted.'),
+  '0500_8099': T('Print shifted/fell over (AI).'),
+  '0300_8007': T('Power loss during the print.'),
+  '0300_800F': T('Door open.'),
+  '0300_8042': T('Door open.'),
+  '0300_8008': T('Nozzle temperature fault.'),
+  '0300_8009': T('Heatbed temperature fault.'),
+  '0300_0100_0001': T('Heatbed temperature fault.'),
+  '0300_8010': T('Hotend fan fault.'),
+  '0300_4000': T('Z axis: homing failed.'),
+  '0300_4002': T('Bed levelling failed.'),
+  '0500_4008': T('Print start failed.'),
+  '07FF_8010': T('Filament stuck.'),
+  '07FF_6000_0001': T('Filament stuck.'),
+  '12FF_8010': T('Filament stuck.'),
+  '12FF_8000_0001': T('Filament stuck.'),
+  '07FF_8011': T('Spool empty.'),
+  '07FF_8030': T('Spool empty.'),
+  '07FF_C030': T('Spool empty.'),
+  '0300_8004': T('Spool empty.'),
+  '0300_8015': T('Spool empty.'),
+  '07FF_2000_0001': T('Spool empty.'),
+  '07FF_2000_0002': T('Spool empty.'),
+  '12FF_8011': T('Spool empty.'),
+  '12FF_C030': T('Spool empty.'),
+  '12FF_2000_0001': T('Spool empty.'),
+  '12FF_2000_0002': T('Spool empty.'),
 };
 // HMS ohne den Schwere-Teil: 0300_0100_0001_0001 → 0300_0100_0001
 const ohneSchwere = (c) => String(c).toUpperCase().replace(/^(\w{4}_\w{4})_\w{4}_(\w{4})$/, '$1_$2');
@@ -88,9 +89,10 @@ function ersterSatz(text, n = 45) {
 function grundKurz(f, modell = null) {
   if (!f) return null;
   const c = String(f.code || '').toUpperCase();
-  return KURZ[c] || KURZ[ohneSchwere(c)] || ersterSatz(f.text) || ersterSatz(hms.hmsText(c, modell)) || OHNE_TEXT;
+  const eigen = KURZ[c] || KURZ[ohneSchwere(c)];
+  return eigen ? t(eigen) : ersterSatz(f.text) || ersterSatz(hms.hmsText(c, modell)) || t(OHNE_TEXT);
 }
-const ohneText = (f, modell) => Boolean(f) && grundKurz(f, modell) === OHNE_TEXT;
+const ohneText = (f, modell) => Boolean(f) && grundKurz(f, modell) === t(OHNE_TEXT);
 
 // ---- Rolle leer / Filament klemmt (nur während eines Drucks ein Anlass, siehe melder.js) ----
 // 07FF: externe Rolle (P2S/A2L), 070x: AMS, 12FF: Spulenhalter des A1
@@ -104,8 +106,8 @@ const istKlemmt = (f) => Boolean(f && f.code)
   && (KLEMMT.has(String(f.code).toUpperCase()) || KLEMMT_HMS.some((re) => re.test(f.code)));
 
 // ---- Bausteine ----
-const kurz = (t, n) => {
-  const s = String(t ?? '').replace(/\s+/g, ' ').trim();
+const kurz = (tl, n) => {
+  const s = String(tl ?? '').replace(/\s+/g, ' ').trim();
   return s.length > n ? `${s.slice(0, n - 1)}…` : s;
 };
 const dateiOhneEndung = (d) => String(d || '').split(/[\\/]/).pop().replace(/(\.(gcode|flow|3mf|gco|bgcode))+$/i, '').trim();
@@ -113,15 +115,15 @@ const STANDARDNAME = [/^\d+(?:[.,]\d+)?\s*mm\s+layer\b/i, /^(plate|platte)[\s_-]
 const istStandardName = (d) => STANDARDNAME.some((re) => re.test(dateiOhneEndung(d)));
 const dauer = (minuten) => (minuten == null || !Number.isFinite(minuten) ? null : dauerKurz(minuten));
 const prozent = (p) => `${p == null || !Number.isFinite(Number(p)) ? 0 : Math.max(0, Math.min(100, Math.round(Number(p))))} %`;
-const fakten = (...t) => t.filter((x) => x != null && x !== '').join(' · ');
+const fakten = (...tl) => tl.filter((x) => x != null && x !== '').join(' · ');
 const zeilen = (a, b) => [a, b].filter(Boolean).join(NL);
 
 // Teil: Katalog > echter Dateiname > „Druck"; „2× " bei mehreren Teilen je Druck
 function teilText({ teil = null, stueck = null, datei = null } = {}) {
   const standard = datei ? istStandardName(datei) : false;
   if (teil) return `${Number(stueck) > 1 ? `${stueck}× ` : ''}${kurz(String(teil).replace(/-Satz$/, ''), 28)}${standard ? '?' : ''}`;
-  if (!datei || standard) return 'Druck';
-  return kurz(dateiOhneEndung(datei), 28) || 'Druck';
+  if (!datei || standard) return t('Print');
+  return kurz(dateiOhneEndung(datei), 28) || t('Print');
 }
 
 // „Ende prüfen": Teil dauert laut Katalog ≥ 2 h, „fertig" kam nach < 30 min – Startfehler oder falsches FINISH.
@@ -131,14 +133,14 @@ const endePruefen = (k = {}) => k.referenzMin >= ENDE_PRUEFEN_KATALOG_MIN && k.l
 // Bett beim Melden (abkuehlen): kalt → „, Bett 34 °C", nach der Höchstwartezeit → „, Bett noch 41 °C"
 function bettText(b) {
   if (!b || b.grad == null || !Number.isFinite(Number(b.grad))) return '';
-  if (b.kalt) return `, Bett ${Math.round(b.grad)} °C`;
-  return `, Bett noch ${Math.round(b.grad)} °C`;
+  if (b.kalt) return `, ${t('bed {grad} °C', { grad: Math.round(b.grad) })}`;
+  return `, ${t('bed still {grad} °C', { grad: Math.round(b.grad) })}`;
 }
 
 // nächster Auftrag der Warteschlange { teil, rest } → „Dose 30x20 (noch 3 Platten)" | null
 function danachText(d) {
   if (!d || !d.teil) return null;
-  return `${kurz(String(d.teil).replace(/-Satz$/, ''), 28)}${Number(d.rest) > 1 ? ` (noch ${d.rest} Platten)` : ''}`;
+  return `${kurz(String(d.teil).replace(/-Satz$/, ''), 28)}${Number(d.rest) > 1 ? ` (${t('{n} plates left', { n: d.rest })})` : ''}`;
 }
 
 // bis 8 Zeichen ganz, sonst das erste Wort; eine Nummer am Ende bleibt, damit „Ender-5 Max"
@@ -159,34 +161,34 @@ const titel = (drucker, wort) => `${kurzname((drucker && (drucker.name || drucke
 //       bett ({ grad, kalt } beim Melden nach dem Abkühlen | null) }
 function jobText(job, drucker, k = {}) {
   if (!job) return null;
-  const t = teilText({ teil: k.teil, stueck: k.stueck, datei: job.datei });
+  const tl = teilText({ teil: k.teil, stueck: k.stueck, datei: job.datei });
   const lauf = dauer(k.laufzeitMin);
-  const nach = lauf ? `nach ${lauf}` : null;
+  const nach = lauf ? t('after {dauer}', { dauer: lauf }) : null;
   if (job.ergebnis === 'fertig') {
     if (endePruefen(k)) {
-      return { titel: titel(drucker, 'Ende prüfen'), dringend: false,
-        text: zeilen(`Fertig gemeldet ${nach || 'sofort'}.`, `${t.replace(/\?$/, '')} dauert ca. ${dauer(k.referenzMin)}.`) };
+      return { titel: titel(drucker, t('Check the end')), dringend: false,
+        text: zeilen(t('Reported done {wann}.', { wann: nach || t('right away') }), t('{teil} takes about {dauer}.', { teil: tl.replace(/\?$/, ''), dauer: dauer(k.referenzMin) })) };
     }
     const danach = danachText(k.danach);
     if (drucker && drucker.printflow) {
-      return { titel: titel(drucker, 'Serie fertig'), dringend: false,
-        text: zeilen(`${t}${lauf ? ` in ${lauf}` : ''}.`, danach ? `Teile entnehmen, als Nächstes: ${danach}.` : 'Teile entnehmen, neue Serie starten.') };
+      return { titel: titel(drucker, t('Series done')), dringend: false,
+        text: zeilen(`${tl}${lauf ? ` ${t('in {dauer}', { dauer: lauf })}` : ''}.`, danach ? t('Take out the parts, next: {danach}.', { danach }) : t('Take out the parts, start a new series.')) };
     }
-    return { titel: titel(drucker, 'Platte abnehmen'), dringend: false,
-      text: zeilen(`${t} fertig${nach ? ` ${nach}` : ''}${bettText(k.bett)}.`,
-        danach ? `„Platte ist leer“ tippen, als Nächstes: ${danach}.` : 'Danach „Platte ist leer“ tippen.') };
+    return { titel: titel(drucker, t('Clear plate')), dringend: false,
+      text: zeilen(`${t('{teil} done', { teil: tl })}${nach ? ` ${nach}` : ''}${bettText(k.bett)}.`,
+        danach ? t('Tap “Plate is clear”, next: {danach}.', { danach }) : t('Then tap “Plate is clear”.')) };
   }
   if (job.ergebnis === 'abgebrochen') {
-    return { titel: titel(drucker, 'abgebrochen'), dringend: false,
-      text: zeilen('Platte abnehmen.', fakten(t, prozent(job.prozent_max), nach)) };
+    return { titel: titel(drucker, t('cancelled')), dringend: false,
+      text: zeilen(t('Clear the plate.'), fakten(tl, prozent(job.prozent_max), nach)) };
   }
   if (job.ergebnis === 'fehlgeschlagen') {
     const fehlstart = (Number(job.prozent_max) || 0) <= 1 && (k.laufzeitMin == null || k.laufzeitMin < FEHLSTART_MIN);
     const g = k.grund || null;
     const modell = drucker && drucker.modell;
-    const code = g && ohneText(g, modell) ? `Code ${g.code}` : null;
-    return { titel: titel(drucker, fehlstart ? 'Fehlstart' : 'fehlgeschlagen'), dringend: true,
-      text: zeilen(g ? grundKurz(g, modell) : 'Kein Grund gemeldet.', fakten(t, fehlstart ? null : prozent(job.prozent_max), nach, code)) };
+    const code = g && ohneText(g, modell) ? t('Code {code}', { code: g.code }) : null;
+    return { titel: titel(drucker, fehlstart ? t('Failed start') : t('failed')), dringend: true,
+      text: zeilen(g ? grundKurz(g, modell) : t('No reason reported.'), fakten(tl, fehlstart ? null : prozent(job.prozent_max), nach, code)) };
   }
   return null; // 'unbekannt': ohne Meldung
 }
@@ -197,34 +199,34 @@ function rolleText(drucker, neu, k = {}, { leer = true } = {}) {
   const fakt = fakten(teilText(k), prozent(neu.prozent));
   if (leer) {
     const r = k.rolle ? [k.rolle.material, k.rolle.farbe].filter(Boolean).join(' ') : '';
-    return { titel: titel(drucker, 'Rolle leer'), dringend: true, text: zeilen(`${r || 'Neue Rolle'} einlegen, fortsetzen.`, fakt) };
+    return { titel: titel(drucker, t('Spool empty')), dringend: true, text: zeilen(r ? t('Load {rolle}, resume.', { rolle: r }) : t('Load a new spool, resume.'), fakt) };
   }
-  return { titel: titel(drucker, 'Filament klemmt'), dringend: true, text: zeilen('Zuführung prüfen, fortsetzen.', fakt) };
+  return { titel: titel(drucker, t('Filament stuck')), dringend: true, text: zeilen(t('Check the feed, resume.'), fakt) };
 }
 
 function stoerungText(drucker, neu, grund, k = {}) {
   const modell = drucker && drucker.modell;
   // Störung heißt: der Drucker steht deswegen (normalform.meldungRot) – pausiert oder nach einem Abbruch
-  const lage = neu.status === 'pause' ? 'pausiert' : null;
-  const code = ohneText(grund, modell) ? `Code ${grund.code}` : null; // sonst ließe er sich nicht nachschlagen
-  return { titel: titel(drucker, 'Störung'), dringend: true,
+  const lage = neu.status === 'pause' ? t('on pause') : null;
+  const code = ohneText(grund, modell) ? t('Code {code}', { code: grund.code }) : null; // sonst ließe er sich nicht nachschlagen
+  return { titel: titel(drucker, t('Fault')), dringend: true,
     text: zeilen(grundKurz(grund, modell), lage ? fakten(teilText(k), prozent(neu.prozent), lage, code) : code) };
 }
 
 function pauseText(drucker, neu, k = {}, { geplant = false } = {}) {
   const rest = dauer(neu.restMin);
-  return { titel: titel(drucker, 'Pause'), dringend: false,
-    text: zeilen(geplant ? 'Pause aus der Druckdatei.' : 'Am Drucker fortsetzen.', fakten(teilText(k), prozent(neu.prozent), rest ? `noch ${rest}` : null)) };
+  return { titel: titel(drucker, t('Pause')), dringend: false,
+    text: zeilen(geplant ? t('Pause from the print file.') : t('Resume on the printer.'), fakten(teilText(k), prozent(neu.prozent), rest ? t('{dauer} left', { dauer: rest }) : null)) };
 }
 
 // k = { teil, stueck, datei, prozent } des letzten Stands, in dem der Druck lief
 function offlineText(drucker, seit, k = {}) {
-  return { titel: titel(drucker, 'Offline'), dringend: false,
-    text: zeilen(`Seit ${uhrzeit(seit)} keine Verbindung.`, `Lief: ${fakten(teilText(k), prozent(k.prozent))}`) };
+  return { titel: titel(drucker, t('Offline')), dringend: false,
+    text: zeilen(t('No connection since {zeit}.', { zeit: uhrzeit(seit) }), t('Was running: {fakten}', { fakten: fakten(teilText(k), prozent(k.prozent)) })) };
 }
 
-const testText = () => ({ titel: 'HEX-FARM: Testmeldung', dringend: false,
-  text: zeilen('Push kommt auf diesem Gerät an.', 'Zeile 2: Teil · 47 % · nach 2 h 06') });
+const testText = () => ({ titel: t('HEX-FARM: test notification'), dringend: false,
+  text: zeilen(t('Push arrives on this device.'), t('Line 2: part · 47 % · after 2 h 06')) });
 
 module.exports = {
   NL, KURZ, FEHLSTART_MIN, grundKurz, ersterSatz, istRolleLeer, istKlemmt, istStandardName, teilText, danachText, bettText, endePruefen, kurzname, titel,

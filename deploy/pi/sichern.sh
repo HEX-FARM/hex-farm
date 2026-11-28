@@ -17,7 +17,7 @@ MUSTER='20[0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]*'
 pruefsumme() { if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
 
 if [ ! -f "$CODE/package.json" ]; then
-  echo "-- Sicherung: kein HEX-FARM unter $CODE – nichts zu sichern (erste Installation)."
+  echo "-- backup: no HEX-FARM at $CODE – nothing to back up (first installation)."
   exit 0
 fi
 VERSION="$(cd "$CODE" && node -p "require('./package.json').version" 2>/dev/null || echo '?')"
@@ -30,10 +30,10 @@ ARBEIT="$ABLAGE/.neu-$STEMPEL" # erst am Ende umbenennen: ein Abbruch hinterläs
 DB="$DATEN/hexfarm.db"
 
 if [ "$PROBE" = 1 ]; then
-  echo "== Sicherung (Probe – ändert nichts): HEX-FARM $VERSION"
-  echo "  [probe] $CODE → $ZIEL/code (ohne node_modules, .env)"
-  [ -f "$DB" ] && echo "  [probe] $DB → $ZIEL/hexfarm.db (Online-Backup)" || echo "  [probe] keine Datenbank unter $DB"
-  echo "  [probe] ältere Stände über $BEHALTEN hinaus löschen"
+  echo "== Backup (dry run – changes nothing): HEX-FARM $VERSION"
+  echo "  [dry-run] $CODE → $ZIEL/code (without node_modules, .env)"
+  [ -f "$DB" ] && echo "  [dry-run] $DB → $ZIEL/hexfarm.db (online backup)" || echo "  [dry-run] no database at $DB"
+  echo "  [dry-run] delete older states beyond $BEHALTEN"
   exit 0
 fi
 
@@ -48,7 +48,7 @@ if [ -f "$DB" ]; then
     const Database = require('better-sqlite3');
     const [quelle, ziel] = process.argv.slice(1);
     const db = new Database(quelle, { readonly: true, fileMustExist: true });
-    db.backup(ziel).then(() => db.close()).catch((e) => { console.error('Backup fehlgeschlagen: ' + e.message); process.exit(1); });
+    db.backup(ziel).then(() => db.close()).catch((e) => { console.error('Backup failed: ' + e.message); process.exit(1); });
   " "$DB" "$ARBEIT/hexfarm.db")
   DB_TEXT="Datenbank $(( $(wc -c < "$ARBEIT/hexfarm.db") / 1024 )) KB"
 fi
@@ -67,8 +67,8 @@ ANZAHL="$(find "$ABLAGE" -mindepth 1 -maxdepth 1 -type d -name "$MUSTER" | wc -l
 if [ "$ANZAHL" -gt "$BEHALTEN" ]; then
   find "$ABLAGE" -mindepth 1 -maxdepth 1 -type d -name "$MUSTER" | sort | head -n "$((ANZAHL - BEHALTEN))" | while IFS= read -r alt; do
     rm -rf -- "$alt"
-    echo "   alte Sicherung entfernt: $(basename "$alt")"
+    echo "   old backup removed: $(basename "$alt")"
   done
 fi
-echo "== Sicherung $STEMPEL · HEX-FARM $VERSION · Code, $DB_TEXT → $ZIEL"
-echo "   Rückweg (vom Mac): ssh -t <pi> bash hex-farm/deploy/pi/zurueck.sh $STEMPEL"
+echo "== Backup $STEMPEL · HEX-FARM $VERSION · code, $DB_TEXT → $ZIEL"
+echo "   Way back (from the Mac): ssh -t <pi> bash hex-farm/deploy/pi/zurueck.sh $STEMPEL"

@@ -42,18 +42,26 @@
 // ============================================================
 
 const { PAUSEN_CODES } = require('./hms');
+const { t, T, DE } = require('../sprache');
 
+// Anzeige mit t(STATUS[status])
 const STATUS = {
-  offline: 'OFFLINE',
-  bereit: 'BEREIT',
-  vorbereiten: 'VORBEREITEN',
-  druckt: 'DRUCKT',
-  pause: 'PAUSE',
-  fertig: 'FERTIG – PLATTE ABNEHMEN',
-  fehler: 'FEHLER',
-  unbekannt: 'UNBEKANNT',
-  manuell: 'MANUELL',               // ohne Live-Anbindung (z. B. Ender-5 Max ohne Root)
+  offline: T('OFFLINE'),
+  bereit: T('READY'),
+  vorbereiten: T('PREPARING'),
+  druckt: T('PRINTING'),
+  pause: T('PAUSED'),
+  fertig: T('DONE – CLEAR PLATE'),
+  fehler: T('ERROR'),
+  unbekannt: T('UNKNOWN'),
+  manuell: T('MANUAL'),               // ohne Live-Anbindung (z. B. Ender-5 Max ohne Root)
 };
+// klein geschrieben für Tabellen (Statusverlauf) – deutsch die Schlüssel selbst
+const STATUS_WORT = {
+  offline: T('offline'), bereit: T('ready'), vorbereiten: T('preparing'), druckt: T('printing'), pause: T('paused'),
+  fertig: T('finished'), fehler: T('error'), unbekannt: T('unknown'), manuell: T('manual'),
+};
+const statusWort = (s) => (STATUS_WORT[s] ? t(STATUS_WORT[s]) : String(s ?? ''));
 
 function leererZustand(id) {
   return {
@@ -77,12 +85,20 @@ function leererZustand(id) {
 }
 
 // Ampel je Drucker: rot | gelb | gruen | grau
-// Adapter verbindet sich nicht, weil Angaben fehlen (IP, Seriennummer, Code)
-const NICHT_EINGERICHTET = 'Nicht eingerichtet: ';
-const nichtEingerichtet = (z) => Boolean(z && !z.online && typeof z.hinweis === 'string' && z.hinweis.startsWith(NICHT_EINGERICHTET));
+// Adapter verbindet sich nicht, weil Angaben fehlen (IP, Seriennummer, Code): Hinweis „Not set up: IP address missing"
+// (deutsch „Nicht eingerichtet: …"). Erkannt in beiden Sprachen – ein Hinweis von vor dem Umschalten zählt weiter.
+const EINRICHTEN = T('Not set up: {fehlt}');
+const PRAEFIXE = [EINRICHTEN, DE[EINRICHTEN] || EINRICHTEN].map((s) => s.slice(0, s.indexOf('{fehlt}')));
+const nichtEingerichtetText = (fehlt) => t(EINRICHTEN, { fehlt });
+const praefix = (h) => (typeof h === 'string' ? PRAEFIXE.find((p) => h.startsWith(p)) : undefined);
+const nichtEingerichtet = (z) => Boolean(z && !z.online && praefix(z.hinweis) !== undefined);
+// was fehlt („IP address missing") – ohne den Satzanfang
+const wasFehlt = (h) => { const p = praefix(h); return p === undefined ? String(h ?? '') : h.slice(p.length); };
 // „Als bekannt markieren" auf der Karte (offline): fester Text, den der Manager beim Wiederkommen
-// des Druckers selbst entfernt – sonst blieben Störungen dauerhaft gedämpft (grau/gelb statt rot)
+// des Druckers selbst entfernt – sonst blieben Störungen dauerhaft gedämpft (grau/gelb statt rot).
+// Steht so in der Datenbank (drucker.bekannt_hinweis) – angezeigt wird bekanntText().
 const BEKANNT_AUS = 'Bewusst ausgeschaltet';
+const bekanntText = (h) => (h === BEKANNT_AUS ? t('Switched off on purpose') : String(h ?? ''));
 
 // Rot nur, solange der Drucker steht: gestoppt (Fehler) oder pausiert, ohne dass ein Pausen-Code (Pause aus der
 // Druckdatei, am Drucker pausiert) die Pause erklärt. Druckt er weiter, ist er fertig oder frei, ist jede Meldung
@@ -123,4 +139,6 @@ function gesamtAmpel(ampeln) {
   return schlechteste === 'grau' ? 'gruen' : schlechteste;
 }
 
-module.exports = { STATUS, leererZustand, ampelFuer, meldungRot, gesamtAmpel, NICHT_EINGERICHTET, nichtEingerichtet, BEKANNT_AUS };
+module.exports = {
+  STATUS, statusWort, leererZustand, ampelFuer, meldungRot, gesamtAmpel, nichtEingerichtet, nichtEingerichtetText, wasFehlt, BEKANNT_AUS, bekanntText,
+};

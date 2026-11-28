@@ -54,10 +54,10 @@ test('Tabelle: HMS_TEXTE vor Datenordner, sonst keine; kaputte Dateien werden ge
   q = hms.tabelleLaden({ datei: eigen, datenDir: d });
   assert.strictEqual(q.art, 'Datenordner', 'kaputtes HMS_TEXTE → weiter zum Datenordner');
   assert.strictEqual(q.fehler.length, 1);
-  assert.match(q.fehler[0], /^HMS_TEXTE: /);
+  assert.match(q.fehler[0], /^HMS_TEXTS: /);
   schreiben(eigen, { hms: {} });
-  assert.match(hms.tabelleLaden({ datei: eigen, datenDir: d }).fehler[0], /^HMS_TEXTE: keine Meldungstabelle/);
-  assert.deepStrictEqual(hms.tabelleLaden({ datei: path.join(d, 'fehlt.json'), datenDir: d }).fehler, ['HMS_TEXTE: Datei nicht gefunden']);
+  assert.match(hms.tabelleLaden({ datei: eigen, datenDir: d }).fehler[0], /^HMS_TEXTS: keine Meldungstabelle/);
+  assert.deepStrictEqual(hms.tabelleLaden({ datei: path.join(d, 'fehlt.json'), datenDir: d }).fehler, ['HMS_TEXTS: Datei nicht gefunden']);
 
   // Datenordner ohne Datei → keine (Bambus Tabelle liegt seit 0.9.1 nicht mehr im Code)
   q = hms.tabelleLaden({ datei: '', datenDir: ordner() });
@@ -144,7 +144,7 @@ test('Server: lädt die Tabelle aus seinem Datenordner, meldet die Quelle im Log
   try {
     const html = await (await fetch(`http://127.0.0.1:${app.server.address().port}/einstellungen`)).text();
     assert.match(html, /<div class="zeile" id="meldungstexte"><span>Meldungstexte \(Bambu-Tabelle\)<\/span><span>Datenordner · Stand 2099-01-01 · 2 Codes<\/span><\/div>/);
-    assert.ok(zeilen.includes('Meldungstexte: Datenordner (Stand 2099-01-01).'), zeilen.join('\n'));
+    assert.ok(zeilen.includes('Message texts: data folder (as of 2099-01-01, 2 codes).'), `Log englisch, auch bei deutscher Oberfläche:\n${zeilen.join('\n')}`);
   } finally {
     await app.stoppen();
   }
@@ -154,8 +154,8 @@ test('Server: lädt die Tabelle aus seinem Datenordner, meldet die Quelle im Log
   const app2 = starten({ PORT: 0, DB_DATEI: ':memory:', DATEN_DIR: d, HMS_TEXTE: kaputt, SIM_ALLE: true, LOGIN_AUS: true, DRUCKER_DATEI: '', log });
   try {
     const html = await (await fetch(`http://127.0.0.1:${app2.server.address().port}/einstellungen`)).text();
-    assert.ok(html.includes('<div class="warn">Meldungstexte: HMS_TEXTE: keine Meldungstabelle'), 'Fehler sichtbar');
-    assert.ok(zeilen.some((z) => z.startsWith('WARN Meldungstexte: HMS_TEXTE: keine Meldungstabelle')));
+    assert.ok(html.includes('<div class="warn">Meldungstexte: HMS_TEXTS: keine Meldungstabelle'), 'Fehler sichtbar');
+    assert.ok(zeilen.some((z) => z.startsWith('WARN Message texts: HMS_TEXTS: keine Meldungstabelle')));
   } finally {
     await app2.stoppen();
   }
@@ -221,16 +221,16 @@ test('Ab Werk keine Druckerliste: DRUCKER_DATEI leer = kein Drucker; die Demo-Li
   }
   assert.ok(!fs.existsSync(path.join(WURZEL, 'seed', 'drucker.json')), 'alte Liste umbenannt');
   const pkg = JSON.parse(fs.readFileSync(path.join(WURZEL, 'package.json'), 'utf8'));
-  assert.match(pkg.scripts.dev, /DRUCKER_DATEI=\.\/seed\/demo-drucker\.json/);
+  assert.match(pkg.scripts.dev, /PRINTERS_FILE=\.\/seed\/demo-drucker\.json/);
 });
 
 test('Bedarfsquelle: ab Werk „Bedarfsquelle", eigener Name per BEDARFSQUELLE_NAME (geprüft, sonst Vorgabe)', () => {
   const name = require('../src/packstation/name');
-  assert.deepStrictEqual([name.NAME, name.AUSWAHL, name.KURZ], ['Bedarfsquelle', 'Bedarfsquelle (HTTP)', 'HTTP']);
+  assert.deepStrictEqual([name.name(), name.auswahl(), name.kurz()], ['Bedarfsquelle', 'Bedarfsquelle (HTTP)', 'HTTP']);
   assert.strictEqual(name.nameAus(' Packstation '), 'Packstation');
   assert.strictEqual(name.nameAus('Lager 2'), 'Lager 2');
   for (const boese of ['<b>x</b>', '„x“', 'x'.repeat(31), '', ' ', '-x']) assert.strictEqual(name.nameAus(boese), 'Bedarfsquelle', boese);
-  const skript = `const n = require(${JSON.stringify(path.join(WURZEL, 'src', 'packstation', 'name'))}); process.stdout.write(JSON.stringify([n.NAME, n.AUSWAHL, n.KURZ]))`;
+  const skript = `const n = require(${JSON.stringify(path.join(WURZEL, 'src', 'packstation', 'name'))}); process.stdout.write(JSON.stringify([n.name(), n.auswahl(), n.kurz()]))`;
   const aus = execFileSync(process.execPath, ['-e', skript], { cwd: ordner(), env: { ...process.env, BEDARFSQUELLE_NAME: 'Packstation' } }).toString();
   assert.deepStrictEqual(JSON.parse(aus), ['Packstation', 'Packstation', 'Packstation'], 'eigener Name steht für sich');
 });

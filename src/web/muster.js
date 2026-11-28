@@ -15,15 +15,16 @@
 // ============================================================
 const { esc } = require('./rahmen');
 const { symbol } = require('./symbole');
+const { t, tx } = require('../sprache');
 
 const TOENE = ['ok', 'warn', 'fehler', 'info', 'neutral', 'gold'];
-const ton = (t) => (TOENE.includes(t) ? t : 'neutral');
+const ton = (wert) => (TOENE.includes(wert) ? wert : 'neutral');
 
 // zurueck: { href, text } – Link über dem Titel (z. B. Detailseite → „Drucker")
 // aktionen: fertiges HTML (kopfLink, Formulare)
 function seitenKopf({ symbol: sym = '', titel = '', unterzeile = '', unterzeileHtml = '', aktionen = '', zurueck = null } = {}) {
   const zur = zurueck && zurueck.href
-    ? `<a class="sk-zurueck" href="${esc(zurueck.href)}">${symbol('zurueck')}${esc(zurueck.text || 'Zurück')}</a>` : '';
+    ? `<a class="sk-zurueck" href="${esc(zurueck.href)}">${symbol('zurueck')}${esc(zurueck.text || t('Back'))}</a>` : '';
   const unter = unterzeileHtml || (unterzeile ? esc(unterzeile) : '');
   return `<header class="seitenkopf"><div class="sk-text">${zur}`
     + `<h1 class="sk-titel">${sym ? symbol(sym, { groesse: 28 }) : ''}<span>${esc(titel)}</span></h1>`
@@ -56,25 +57,25 @@ const mikroLabel = (text, { ebene = 0 } = {}) => (ebene === 3 || ebene === 4
 
 // label: Name für eine Kapsel nur mit Symbol (z. B. Kamera) – sonst reicht der Text
 // klasse: zusätzliche Klasse (nur a-z, 0-9, -), z. B. um eine Kapsel an einer Stelle auszublenden
-function pill({ ton: t = 'neutral', symbol: sym = '', text = '', titel = '', href = '', label = '', klasse = '' } = {}) {
+function pill({ ton: tonWert = 'neutral', symbol: sym = '', text = '', titel = '', href = '', label = '', klasse = '' } = {}) {
   const inhalt = `${sym ? symbol(sym, { groesse: 14 }) : ''}${text ? `<span>${esc(text)}</span>` : ''}`
     + `${!text && label ? `<span class="vh">${esc(label)}</span>` : ''}`;
   const titelAttr = titel ? ` title="${esc(titel)}"` : '';
-  const k = `pill ton-${ton(t)}${klasse ? ` ${String(klasse).replace(/[^a-z0-9 -]/gi, '')}` : ''}`;
+  const k = `pill ton-${ton(tonWert)}${klasse ? ` ${String(klasse).replace(/[^a-z0-9 -]/gi, '')}` : ''}`;
   return href
     ? `<a class="${k}" href="${esc(href)}"${titelAttr}>${inhalt}</a>`
     : `<span class="${k}"${titelAttr}>${inhalt}</span>`;
 }
 
 // gleicher Aufbau wie die Statistik-Kacheln (l = Beschriftung, w = Wert, u = Unterzeile)
-function kpiKachel({ symbol: sym = '', ton: t = 'neutral', label = '', wert = '', unter = '' } = {}) {
-  return `<div class="kpi-kachel">${sym ? `<span class="kpi-sym ton-${ton(t)}">${symbol(sym)}</span>` : ''}`
+function kpiKachel({ symbol: sym = '', ton: tonWert = 'neutral', label = '', wert = '', unter = '' } = {}) {
+  return `<div class="kpi-kachel">${sym ? `<span class="kpi-sym ton-${ton(tonWert)}">${symbol(sym)}</span>` : ''}`
     + `<div class="kpi-text"><div class="l">${esc(label)}</div><div class="w">${esc(wert)}</div>`
     + `${unter ? `<div class="u">${esc(unter)}</div>` : ''}</div></div>`;
 }
 
 // teile: [{ symbol, zahl, text, ton, href }] – leere Einträge fallen weg
-function zusammenfassung(teile = [], { label = 'Zusammenfassung' } = {}) {
+function zusammenfassung(teile = [], { label = t('Summary') } = {}) {
   const teil = (x) => {
     const klasse = `zf-teil${x.ton ? ` zf-${ton(x.ton)}` : ''}`;
     const inhalt = `${x.symbol ? symbol(x.symbol) : ''}<b>${esc(x.zahl)}</b> <span class="zf-text">${esc(x.text)}</span>`;
@@ -87,7 +88,7 @@ function zusammenfassung(teile = [], { label = 'Zusammenfassung' } = {}) {
 // für Sprungmarken auf derselben Seite aktuell: 'location')
 // sprungmarken: app.js setzt aria-current beim Scrollen auf den Abschnitt, der gerade oben steht
 // klasse: zusätzliche Klasse (nur a-z, 0-9, -), z. B. für eine Leiste, die oben stehen bleibt
-function reiter(eintraege = [], { label = 'Unterbereiche', aktuell = 'page', klasse = '', sprungmarken = false } = {}) {
+function reiter(eintraege = [], { label = t('Subsections'), aktuell = 'page', klasse = '', sprungmarken = false } = {}) {
   const wert = ['page', 'location', 'true'].includes(aktuell) ? aktuell : 'page';
   const k = String(klasse || '').replace(/[^a-z0-9 -]/gi, '').trim();
   return `<nav class="reiter${k ? ` ${k}` : ''}" aria-label="${esc(label)}"${sprungmarken ? ' data-sprungmarken' : ''}>`
@@ -108,9 +109,9 @@ function leer({ symbol: sym = 'info', text = '', aktion = null } = {}) {
 function themaWahl() {
   const knopf = (wert, sym, text) => `<button type="button" data-thema-wert="${wert}" aria-pressed="${wert === 'system'}">`
     + `${symbol(sym)}${text}</button>`;
-  return `<div class="segment thema-wahl" role="group" aria-label="Darstellung">`
-    + `${knopf('system', 'thema', 'System')}${knopf('hell', 'sonne', 'Hell')}${knopf('dunkel', 'mond', 'Dunkel')}</div>`
-    + '<noscript><p class="klein">Umschalten braucht JavaScript – ohne gilt die Einstellung des Geräts.</p></noscript>';
+  return `<div class="segment thema-wahl" role="group" aria-label="${esc(t('Appearance'))}">`
+    + `${knopf('system', 'thema', esc(t('System')))}${knopf('hell', 'sonne', esc(t('Light')))}${knopf('dunkel', 'mond', esc(t('Dark')))}</div>`
+    + `<noscript><p class="klein">${tx('Switching needs JavaScript – without it, the device setting applies.')}</p></noscript>`;
 }
 
 module.exports = {

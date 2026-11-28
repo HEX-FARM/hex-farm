@@ -12,22 +12,22 @@ if [ -z "${ZIEL:-}" ] && [ -f deploy/pi/lokal.env ]; then
   ZIEL="$(grep -E '^ZIEL=' deploy/pi/lokal.env | tail -1 | cut -d= -f2- || true)"
 fi
 if [ -z "${ZIEL:-}" ]; then
-  echo "Kein Ziel: ZIEL=<ssh-ziel> setzen oder in deploy/pi/lokal.env eintragen – nichts übertragen." >&2
+  echo "No target: set ZIEL=<ssh-target> or enter it in deploy/pi/lokal.env – nothing transferred." >&2
   exit 2
 fi
 PROBE=${PROBE:-0}
 RSYNC_PROBE=""
 if [ "$PROBE" = 1 ]; then
-  echo "-- Probe: Sicherung auf $ZIEL (nur zeigen) …"
+  echo "-- dry run: backup on $ZIEL (show only) …"
   if ! ssh "$ZIEL" 'bash -s -- --probe' < deploy/pi/sichern.sh; then
-    echo "Sicherungs-Probe fehlgeschlagen." >&2
+    echo "Backup dry run failed." >&2
     exit 1
   fi
   RSYNC_PROBE="-n"
 else
-  echo "-- Sicherung auf $ZIEL (Code und Datenbank, die letzten 3 bleiben) …"
+  echo "-- backup on $ZIEL (code and database, the last 3 are kept) …"
   if ! ssh "$ZIEL" 'bash -s' < deploy/pi/sichern.sh; then
-    echo "Sicherung fehlgeschlagen – nichts übertragen." >&2
+    echo "Backup failed – nothing transferred." >&2
     exit 1
   fi
 fi
@@ -37,9 +37,9 @@ rsync -av --delete $RSYNC_PROBE \
   ./ "$ZIEL:hex-farm/"
 echo
 if [ "$PROBE" = 1 ]; then
-  echo "== Probe fertig – nichts übertragen, nichts gesichert."
+  echo "== Dry run done – nothing transferred, nothing backed up."
 else
-  echo "Übertragen nach $ZIEL:~/hex-farm. Jetzt auf dem Pi installieren bzw. aktualisieren:"
+  echo "Transferred to $ZIEL:~/hex-farm. Now install or update on the Pi:"
   echo "  ssh -t $ZIEL bash hex-farm/deploy/pi/installieren.sh"
-  echo "Rückweg (Stempel siehe Sicherung oben):  ssh -t $ZIEL bash hex-farm/deploy/pi/zurueck.sh <Stempel>"
+  echo "Way back (stamp: see the backup above):  ssh -t $ZIEL bash hex-farm/deploy/pi/zurueck.sh <stamp>"
 fi

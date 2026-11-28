@@ -13,6 +13,10 @@ const { einstellung } = require('../../db');
 const { gesamtAmpel } = require('../../drucker/normalform');
 const { seitenKopf, kpiKachel, pill } = require('../muster');
 const { leiste } = require('../abzeichen');
+const { t, tx, tn, aktuell } = require('../../sprache');
+
+// „24.11" bzw. „24/11" aus YYYY-MM-DD
+const tagMonat = (ymd) => `${ymd.slice(8, 10)}${aktuell() === 'de' ? '.' : '/'}${ymd.slice(5, 7)}`;
 
 const ZEITRAEUME = [7, 30, 90];
 const prozent = (a) => (a == null ? '–' : `${zahl(a * 100)} %`);
@@ -53,11 +57,11 @@ function widget({ titel, zusatz = '', inhalt, breit = false }) {
 }
 
 // Zeitraum als Segment aus Links (geht ohne JavaScript); der gewählte trägt aria-current="page"
-const zeitraumWahl = (tage) => `<div class="segment zeitraum-wahl" role="group" aria-label="Zeitraum">${ZEITRAEUME.map((t) => `<a href="/statistik?tage=${t}"`
-  + `${t === tage ? ' aria-current="page"' : ''}>${t} Tage</a>`).join('')}</div>`;
+const zeitraumWahl = (tage) => `<div class="segment zeitraum-wahl" role="group" aria-label="${esc(t('Time range'))}">${ZEITRAEUME.map((tl) => `<a href="/statistik?tage=${tl}"`
+  + `${tl === tage ? ' aria-current="page"' : ''}>${tx('{n} days', { n: tl })}</a>`).join('')}</div>`;
 
 function tabelle(kopf, zeilen) {
-  return `<details class="tabelle-ansicht"><summary>Als Tabelle</summary><div class="breit"><table class="tabelle">
+  return `<details class="tabelle-ansicht"><summary>${tx('As a table')}</summary><div class="breit"><table class="tabelle">
     <thead><tr>${kopf.map((k, i) => `<th${i ? '' : ' class="l"'}>${esc(k)}</th>`).join('')}</tr></thead>
     <tbody>${zeilen.map((z) => `<tr>${z.map((w) => `<td>${esc(w)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
 }
@@ -69,94 +73,94 @@ function seiteStatistik(ctx, tage, { jetzt = Date.now() } = {}) {
 
   // Daten erst seit … (HEX-FARM lief noch nicht den ganzen Zeitraum): die Anteile zählen ab da
   const datenSeit = s.datenSeit > s.zeitraum.von ? s.datenSeit : null;
-  const abSeit = (d) => (d.seit > s.zeitraum.von ? ` (seit ${datum(d.seit)})` : '');
+  const abSeit = (d) => (d.seit > s.zeitraum.von ? ` (${t('since {datum}', { datum: datum(d.seit) })})` : '');
 
   const auslastung = balkenH(
     s.auslastung.map((d) => (d.live ? {
       label: d.name, wert: d.anteil24, text: `${prozent(d.anteil24)} · ${zahl(d.stunden)} h`,
-      titel: `${d.name}: ${zahl(d.stunden, 1)} Druckstunden = ${prozent(d.anteil24)} von 24 h${abSeit(d)}, ${prozent(d.anteilSoll)} vom Soll`,
-    } : { label: d.name, wert: 0, text: 'ohne Live-Daten', titel: `${d.name}: keine Live-Daten – zählt nicht in den Durchschnitt` })),
-    { max: 1, ziel: soll, zielText: `Soll ${betriebsstunden} h/Tag`, format: prozent, beschreibung: 'Auslastung je Drucker als Anteil von 24 Stunden' },
+      titel: t('{name}: {h} print hours = {anteil} of 24 h{seit}, {soll} of the target', { name: d.name, h: zahl(d.stunden, 1), anteil: prozent(d.anteil24), seit: abSeit(d), soll: prozent(d.anteilSoll) }),
+    } : { label: d.name, wert: 0, text: t('no live data'), titel: t('{name}: no live data – does not count towards the average', { name: d.name }) })),
+    { max: 1, ziel: soll, zielText: t('Target {h} h/day', { h: betriebsstunden }), format: prozent, beschreibung: t('Utilisation per printer as a share of 24 hours') },
   );
 
   const stundenTag = saeulen(
-    s.stundenJeTag.map((t) => ({ label: t.tag.slice(8, 10) + '.' + t.tag.slice(5, 7), wert: t.stunden, titel: `${t.tag}: ${zahl(t.stunden, 1)} Druckstunden` })),
-    { format: (v) => zahl(v), einheit: ' h', beschreibung: 'Druckstunden je Tag, alle Drucker' },
+    s.stundenJeTag.map((tl) => ({ label: tagMonat(tl.tag), wert: tl.stunden, titel: t('{tag}: {h} print hours', { tag: tl.tag, h: zahl(tl.stunden, 1) }) })),
+    { format: (v) => zahl(v), einheit: ' h', beschreibung: t('Print hours per day, all printers') },
   );
 
   const teile = balkenH(
-    s.teileJeTeil.slice(0, 15).map((t) => ({ label: t.teil, wert: t.stueck, text: `${zahl(t.stueck)} Stk` })),
-    { format: (v) => zahl(v), beschreibung: 'Gedruckte Teile je Teil' },
+    s.teileJeTeil.slice(0, 15).map((tl) => ({ label: tl.teil, wert: tl.stueck, text: t('{n} pcs', { n: zahl(tl.stueck) }) })),
+    { format: (v) => zahl(v), beschreibung: t('Printed parts per part') },
   );
 
   const filament = saeulen(
     s.filamentJeWoche.map((w) => ({ label: w.woche.slice(5), wert: w.gramm / 1000, titel: `${w.woche}: ${gramm(w.gramm)}` })),
-    { format: (v) => zahl(v, v < 10 ? 1 : 0), einheit: ' kg', beschreibung: 'Filamentverbrauch je Kalenderwoche in kg' },
+    { format: (v) => zahl(v, v < 10 ? 1 : 0), einheit: ' kg', beschreibung: t('Filament use per calendar week in kg') },
   );
 
   const e = s.ergebnisse;
   // Kapseln wie im Protokoll (Ton + Symbol, das Wort steht immer dabei)
   const ergebnisZeile = (ton, sym, text, n) => `<tr><td>${pill({ ton, symbol: sym, text })}</td><td>${esc(zahl(n))}</td></tr>`;
-  const kennzahlen = `<div class="kpi-reihe" role="group" aria-label="Statistik in Zahlen">
-    ${kpiKachel({ symbol: 'uhr', ton: 'info', label: 'Druckstunden', wert: zahl(s.druckstunden), unter: `${s.druckerMitLive} Drucker` })}
+  const kennzahlen = `<div class="kpi-reihe" role="group" aria-label="${esc(t('Statistics in figures'))}">
+    ${kpiKachel({ symbol: 'uhr', ton: 'info', label: t('Print hours'), wert: zahl(s.druckstunden), unter: tn(s.druckerMitLive, '{n} printer', '{n} printers') })}
     ${kpiKachel({
-    symbol: 'statistik', ton: 'gold', label: 'Auslastung vom Soll', wert: prozent(s.auslastungGesamt),
-    unter: s.druckerMitLive < s.auslastung.length ? `Ø über ${s.druckerMitLive} Drucker mit Live-Daten` : 'Ø über alle Drucker',
+    symbol: 'statistik', ton: 'gold', label: t('Utilisation of target'), wert: prozent(s.auslastungGesamt),
+    unter: s.druckerMitLive < s.auslastung.length ? t('Ø over {n} printers with live data', { n: s.druckerMitLive }) : t('Ø over all printers'),
   })}
-    ${kpiKachel({ symbol: 'haken', ton: 'ok', label: 'Erfolgsquote', wert: prozent(s.erfolgsquote), unter: `${zahl(e.fertig)} fertig · ${zahl(e.fehlgeschlagen)} fehlgeschlagen` })}
-    ${kpiKachel({ symbol: 'paket', ton: 'neutral', label: 'Teile gedruckt', wert: zahl(s.teileGesamt), unter: `${zahl(s.jobsAnzahl)} Druck${s.jobsAnzahl === 1 ? '' : 'e'}` })}
-    ${kpiKachel({ symbol: 'filament', ton: 'neutral', label: 'Filament verbraucht', wert: filamentText(s.grammGesamt), unter: 'laut Katalog/Drucker' })}
+    ${kpiKachel({ symbol: 'haken', ton: 'ok', label: t('Success rate'), wert: prozent(s.erfolgsquote), unter: t('{fertig} finished · {fehl} failed', { fertig: zahl(e.fertig), fehl: zahl(e.fehlgeschlagen) }) })}
+    ${kpiKachel({ symbol: 'paket', ton: 'neutral', label: t('Parts printed'), wert: zahl(s.teileGesamt), unter: tn(s.jobsAnzahl, '{n} print', '{n} prints', { n: zahl(s.jobsAnzahl) }) })}
+    ${kpiKachel({ symbol: 'filament', ton: 'neutral', label: t('Filament used'), wert: filamentText(s.grammGesamt), unter: t('per catalog/printer') })}
   </div>`;
 
   const inhalt = `
 <style>${VZ_CSS}</style>${STIL}
 ${kennzahlen}
-${s.pruefen ? `<div class="warn">${s.pruefen === 1 ? '1 Druck im Protokoll ist geschätzt und wartet' : `${s.pruefen} Drucke im Protokoll sind geschätzt und warten`} auf Bestätigung → <a href="/protokoll?pruefen=1">Protokoll</a></div>` : ''}
+${s.pruefen ? `<div class="warn">${s.pruefen === 1 ? tx('1 print in the log is estimated and waits for confirmation') : tx('{n} prints in the log are estimated and wait for confirmation', { n: s.pruefen })} → <a href="/protokoll?pruefen=1">${tx('Log')}</a></div>` : ''}
 <div class="widgets">
 ${widget({
-    titel: 'Auslastung je Drucker', zusatz: 'Anteil von 24 h',
-    inhalt: `${auslastung}${tabelle(['Drucker', 'Druckstunden', 'von 24 h', 'vom Soll'], s.auslastung.map((d) => (d.live
+    titel: t('Utilisation per printer'), zusatz: t('share of 24 h'),
+    inhalt: `${auslastung}${tabelle([t('Printer'), t('Print hours'), t('of 24 h'), t('of the target')], s.auslastung.map((d) => (d.live
       ? [d.name, zahl(d.stunden, 1), prozent(d.anteil24), prozent(d.anteilSoll)]
-      : [d.name, '–', 'ohne Live-Daten', '–'])))}`,
+      : [d.name, '–', t('no live data'), '–'])))}`,
   })}
 ${widget({
-    titel: 'Gedruckte Teile', zusatz: 'fertige Drucke',
-    inhalt: s.teileJeTeil.length ? `${teile}${tabelle(['Teil', 'Stück'], s.teileJeTeil.map((t) => [t.teil, zahl(t.stueck)]))}`
-      : '<p class="leer">Noch keine fertigen Drucke mit zugeordneter Druckdatei.</p>',
+    titel: t('Printed parts'), zusatz: t('finished prints'),
+    inhalt: s.teileJeTeil.length ? `${teile}${tabelle([t('Part'), t('Pieces')], s.teileJeTeil.map((tl) => [tl.teil, zahl(tl.stueck)]))}`
+      : `<p class="leer">${tx('No finished prints with an assigned print file yet.')}</p>`,
   })}
 ${widget({
-    titel: 'Druckstunden je Tag', zusatz: 'alle Drucker', breit: true,
-    inhalt: `${stundenTag}${tabelle(['Tag', 'Druckstunden'], s.stundenJeTag.map((t) => [t.tag, zahl(t.stunden, 1)]))}`,
+    titel: t('Print hours per day'), zusatz: t('all printers'), breit: true,
+    inhalt: `${stundenTag}${tabelle([t('Day'), t('Print hours')], s.stundenJeTag.map((tl) => [tl.tag, zahl(tl.stunden, 1)]))}`,
   })}
 ${widget({
-    titel: 'Filament je Kalenderwoche', zusatz: 'kg',
-    inhalt: s.filamentJeWoche.length ? filament : '<p class="leer">Noch kein Verbrauch erfasst.</p>',
+    titel: t('Filament per calendar week'), zusatz: 'kg',
+    inhalt: s.filamentJeWoche.length ? filament : `<p class="leer">${tx('No use recorded yet.')}</p>`,
   })}
 ${widget({
-    titel: 'Ergebnisse', zusatz: 'Drucke im Zeitraum',
+    titel: t('Results'), zusatz: t('prints in the time range'),
     inhalt: `<table class="tabelle ergebnisse"><tbody>
-    ${ergebnisZeile('ok', 'haken', 'fertig', e.fertig)}
-    ${ergebnisZeile('fehler', 'kreuz', 'fehlgeschlagen', e.fehlgeschlagen)}
-    ${ergebnisZeile('fehler', 'kreuz', 'abgebrochen', e.abgebrochen)}
-    ${ergebnisZeile('neutral', 'frage', 'unbekannt (Ende nicht beobachtet)', e.unbekannt)}
+    ${ergebnisZeile('ok', 'haken', t('finished'), e.fertig)}
+    ${ergebnisZeile('fehler', 'kreuz', t('failed'), e.fehlgeschlagen)}
+    ${ergebnisZeile('fehler', 'kreuz', t('cancelled'), e.abgebrochen)}
+    ${ergebnisZeile('neutral', 'frage', t('unknown (end not observed)'), e.unbekannt)}
   </tbody></table>`,
   })}
 ${widget({
-    titel: 'Druckzeit: echt gegen Katalog', zusatz: 'Minuten je Platte', breit: true,
-    inhalt: s.abweichung.length ? `<div class="breit"><table class="tabelle karten-handy"><thead><tr><th>Druckdatei</th><th>Katalog min/Platte</th><th>echt Ø</th><th>Abweichung</th><th>Drucke</th></tr></thead><tbody>
+    titel: t('Print time: real versus catalog'), zusatz: t('minutes per plate'), breit: true,
+    inhalt: s.abweichung.length ? `<div class="breit"><table class="tabelle karten-handy"><thead><tr><th>${tx('Print file')}</th><th>${tx('Catalog min/plate')}</th><th>${tx('real Ø')}</th><th>${tx('Deviation')}</th><th>${tx('Prints')}</th></tr></thead><tbody>
     ${s.abweichung.map((a) => `<tr class="${a.prozent != null && Math.abs(a.prozent) > 0.15 ? 'pruefen' : ''}"><td>${esc(a.name)}</td>
-      <td data-label="Katalog min/Platte">${esc(zahl(a.soll))}</td><td data-label="echt Ø">${esc(zahl(a.ist))}</td>`
-      + `<td data-label="Abweichung">${a.prozent == null ? '–' : esc(`${a.prozent > 0 ? '+' : ''}${zahl(a.prozent * 100)} %`)}</td>`
-      + `<td data-label="Drucke">${esc(zahl(a.n))}</td></tr>`).join('')}
-  </tbody></table></div><p class="klein">Mehr als 15 % Abweichung ist markiert – dann im Katalog die Minuten je Platte anpassen, sonst stimmt der Druckplan nicht.</p>`
-      : '<p class="leer">Noch keine fertigen Drucke mit beobachtetem Start.</p>',
+      <td data-label="${esc(t('Catalog min/plate'))}">${esc(zahl(a.soll))}</td><td data-label="${esc(t('real Ø'))}">${esc(zahl(a.ist))}</td>`
+      + `<td data-label="${esc(t('Deviation'))}">${a.prozent == null ? '–' : esc(`${a.prozent > 0 ? '+' : ''}${zahl(a.prozent * 100)} %`)}</td>`
+      + `<td data-label="${esc(t('Prints'))}">${esc(zahl(a.n))}</td></tr>`).join('')}
+  </tbody></table></div><p class="klein">${tx('More than 15 % deviation is marked – then adjust the minutes per plate in the catalog, otherwise the print plan is off.')}</p>`
+      : `<p class="leer">${tx('No finished prints with an observed start yet.')}</p>`,
   })}
 </div>`;
   return rahmen('statistik', inhalt, {
-    titel: 'HEX-FARM · Statistik', ...leiste(ctx, { protokoll: s.pruefen }),
+    titel: `HEX-FARM · ${t('Statistics')}`, ...leiste(ctx, { protokoll: s.pruefen }),
     kopf: seitenKopf({
-      symbol: 'statistik', titel: 'Statistik',
-      unterzeile: `${datenSeit ? `Daten seit ${datum(datenSeit)}` : `seit ${datum(s.zeitraum.von)}`} · Soll ${betriebsstunden} Druckstunden je Drucker und Tag`,
+      symbol: 'statistik', titel: t('Statistics'),
+      unterzeile: `${datenSeit ? t('Data since {datum}', { datum: datum(datenSeit) }) : t('since {datum}', { datum: datum(s.zeitraum.von) })} · ${t('Target {h} print hours per printer and day', { h: betriebsstunden })}`,
       aktionen: zeitraumWahl(tage),
     }),
   });
@@ -168,20 +172,20 @@ function kachelDaten(ctx, { jetzt = Date.now() } = {}) {
   const s = berechnen(ctx.db, { tage: 1, jetzt, betriebsstunden: Number(einstellung(ctx.db, 'betriebsstunden', '20')) || 20 });
   const druckt = liste.filter((e) => e.zustand.status === 'druckt').length;
   const zeilen = [
-    `${druckt} von ${liste.length} Druckern druck${druckt === 1 ? 't' : 'en'}`,
-    `Heute: ${zahl(s.druckstunden, 1)} Druckstunden, ${zahl(s.teileGesamt)} Teil${s.teileGesamt === 1 ? '' : 'e'}`,
+    tn(druckt, '{n} of {gesamt} printers is printing', '{n} of {gesamt} printers are printing', { gesamt: liste.length }),
+    t('Today: {h} print hours, {teile}', { h: zahl(s.druckstunden, 1), teile: tn(s.teileGesamt, '{n} part', '{n} parts', { n: zahl(s.teileGesamt) }) }),
   ];
   const hinweise = [];
   for (const e of liste) {
-    if (e.ampel === 'rot') hinweise.push(`${e.drucker.name}: ${e.zustand.online ? 'Fehler' : 'offline'}`);
-    else if (e.zustand.status === 'fertig') hinweise.push(`${e.drucker.name}: Platte abnehmen`);
+    if (e.ampel === 'rot') hinweise.push(`${e.drucker.name}: ${e.zustand.online ? t('Error') : t('offline')}`);
+    else if (e.zustand.status === 'fertig') hinweise.push(`${e.drucker.name}: ${t('Clear plate')}`);
   }
   const filament = ctx.dienste.filament && typeof ctx.dienste.filament.warnungen === 'function'
     ? ctx.dienste.filament.warnungen() : [];
   for (const w of filament) hinweise.push(typeof w === 'string' ? w : w.text || String(w));
   let ampel = gesamtAmpel(liste.map((e) => e.ampel));
   if (ampel === 'gruen' && filament.length) ampel = 'gelb';
-  return { titel: 'Druckfarm', ampel, zeilen, hinweise };
+  return { titel: t('Print farm'), ampel, zeilen, hinweise };
 }
 
 function routen(app, ctx) {

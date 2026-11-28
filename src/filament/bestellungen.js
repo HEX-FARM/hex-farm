@@ -12,6 +12,7 @@
 // ============================================================
 const vorgaben = require('../vorgaben');
 const { zahlLesen } = require('../util/zahl');
+const { t, locale } = require('../sprache');
 
 const TAG = 86400000;
 const KG_MAX = 10000;
@@ -42,14 +43,14 @@ function jeMaterial(db) {
 
 function anlegen(db, { material: m, kg, bestellt = null, erwartet = null, notiz = null } = {}, jetzt = Date.now()) {
   const code = material(m);
-  if (!/^[A-Z0-9][A-Z0-9 +-]{0,19}$/.test(code)) throw new Error('Material: z. B. PETG.');
+  if (!/^[A-Z0-9][A-Z0-9 +-]{0,19}$/.test(code)) throw new Error(t('Material: e.g. PETG.'));
   const menge = zahlLesen(kg);
-  if (!(menge > 0 && menge <= KG_MAX)) throw new Error(`Menge: Kilogramm von 0,1 bis ${KG_MAX.toLocaleString('de-DE')}, z. B. 250.`);
+  if (!(menge > 0 && menge <= KG_MAX)) throw new Error(t('Amount: kilograms from {min} to {max}, e.g. 250.', { min: (0.1).toLocaleString(locale()), max: KG_MAX.toLocaleString(locale()) }));
   const am = bestellt == null ? jetzt : Number(bestellt);
-  if (!Number.isFinite(am) || am < FRUEHESTENS) throw new Error('Bestelldatum stimmt nicht.');
-  if (am > jetzt + ZUKUNFT_MS) throw new Error('Das Bestelldatum liegt in der Zukunft.');
+  if (!Number.isFinite(am) || am < FRUEHESTENS) throw new Error(t('The order date is not valid.'));
+  if (am > jetzt + ZUKUNFT_MS) throw new Error(t('The order date is in the future.'));
   const kommt = erwartet == null ? am + vorgaben.lieferzeitTage(db) * TAG : Number(erwartet);
-  if (!Number.isFinite(kommt) || kommt < am) throw new Error('Die Lieferung kann nicht vor der Bestellung kommen.');
+  if (!Number.isFinite(kommt) || kommt < am) throw new Error(t('The delivery cannot come before the order.'));
   const g = Math.round(menge * 1000);
   const text = String(notiz ?? '').trim().replace(/\s+/g, ' ').slice(0, NOTIZ_MAX) || null;
   const id = Number(db.prepare(`INSERT INTO filament_bestellung (material, menge_g, offen_g, bestellt, erwartet, notiz)

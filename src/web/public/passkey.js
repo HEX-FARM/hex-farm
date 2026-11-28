@@ -9,6 +9,15 @@
 (function () {
   'use strict';
 
+  // Texte: Deutsch liefert die Seite in <script id="texte"> (src/web/rahmen.js), sonst gilt der englische Text
+  var TEXTE = (function () {
+    try { var el = document.getElementById('texte'); return el ? JSON.parse(el.textContent) : {}; } catch (e) { return {}; }
+  })();
+  function t(text, werte) {
+    var s = Object.prototype.hasOwnProperty.call(TEXTE, text) ? TEXTE[text] : text;
+    return werte ? s.replace(/\{(\w+)\}/g, function (m, k) { return Object.prototype.hasOwnProperty.call(werte, k) ? String(werte[k]) : m; }) : s;
+  }
+
   function b64uZuPuffer(s) {
     var p = s.replace(/-/g, '+').replace(/_/g, '/');
     while (p.length % 4) p += '=';
@@ -47,10 +56,10 @@
     meldungEl.style.color = fehler ? 'var(--rot)' : '';
   }
   function fehlerText(e) {
-    if (!e) return 'Unbekannter Fehler';
-    if (e.name === 'NotAllowedError') return 'Abgebrochen oder Zeit abgelaufen – bitte erneut versuchen.';
-    if (e.name === 'InvalidStateError') return 'Auf diesem Gerät gibt es schon einen HEX-FARM-Passkey.';
-    if (e.name === 'SecurityError') return 'Passkeys gehen nur unter der richtigen Adresse (https bzw. localhost).';
+    if (!e) return t('Unknown error');
+    if (e.name === 'NotAllowedError') return t('Cancelled or timed out – please try again.');
+    if (e.name === 'InvalidStateError') return t('There already is a HEX-FARM passkey on this device.');
+    if (e.name === 'SecurityError') return t('Passkeys only work at the right address (https or localhost).');
     return e.message || String(e);
   }
 
@@ -93,7 +102,7 @@
     return post('/api/passkey/anmelden/start').then(function (j) {
       return navigator.credentials.get(anfrageOptionen(j.optionen));
     }).then(function (cred) {
-      if (!cred) throw new Error('Kein Passkey gewählt.');
+      if (!cred) throw new Error(t('No passkey chosen.'));
       var daten = assertionJson(cred);
       daten.weiter = weiter || '/';
       return post('/api/passkey/anmelden/ende', daten);
@@ -105,7 +114,7 @@
     return post('/api/passkey/bestaetigen/start').then(function (j) {
       if (j.frisch) return true;
       return navigator.credentials.get(anfrageOptionen(j.optionen)).then(function (cred) {
-        if (!cred) throw new Error('Kein Passkey gewählt.');
+        if (!cred) throw new Error(t('No passkey chosen.'));
         return post('/api/passkey/bestaetigen/ende', assertionJson(cred));
       });
     });
@@ -129,7 +138,7 @@
       };
       return navigator.credentials.create({ publicKey: p });
     }).then(function (cred) {
-      if (!cred) throw new Error('Kein Passkey angelegt.');
+      if (!cred) throw new Error(t('No passkey created.'));
       var r = cred.response;
       return post('/api/passkey/registrieren/ende', {
         id: cred.id, type: cred.type, name: name,
@@ -148,9 +157,9 @@
     if (!nutzbar) knopf.disabled = true;
     knopf.addEventListener('click', function () {
       knopf.disabled = true;
-      zeigen('Touch ID bestätigen …');
+      zeigen(t('Confirm with Touch ID …'));
       anmelden(knopf.getAttribute('data-weiter')).then(function (j) {
-        zeigen('Angemeldet.');
+        zeigen(t('Signed in.'));
         window.location.href = j.weiter || '/';
       }).catch(function (e) {
         zeigen(fehlerText(e), true);
@@ -173,12 +182,12 @@
       if (b && b.disabled) return;
       if (b) b.disabled = true;
       var name = (neu.querySelector('input[name="name"]') || {}).value || 'Passkey';
-      zeigen(stufeNoetig ? 'Erst mit einem vorhandenen Passkey bestätigen …' : 'Touch ID bestätigen …');
+      zeigen(stufeNoetig ? t('First confirm with an existing passkey …') : t('Confirm with Touch ID …'));
       (stufeNoetig ? bestaetigen() : Promise.resolve(true)).then(function () {
-        zeigen('Neuen Passkey anlegen – Touch ID bestätigen …');
+        zeigen(t('Create a new passkey – confirm with Touch ID …'));
         return registrieren(name);
       }).then(function (j) {
-        zeigen('Passkey angelegt.');
+        zeigen(t('Passkey created.'));
         window.location.href = j.weiter || '/geraete';
       }).catch(function (f) {
         zeigen(fehlerText(f), true);
@@ -198,7 +207,7 @@
     var frage = f.getAttribute('data-bestaetigen');
     if (frage && !window.confirm(frage)) return;
     if (!nutzbar) {
-      window.alert('Diese Änderung braucht eine Bestätigung mit Passkey – das geht nur über ' + (sollOrigin || 'https') + '.');
+      window.alert(t('This change needs a confirmation with a passkey – that only works via {adresse}.', { adresse: sollOrigin || 'https' }));
       return;
     }
     f.setAttribute('data-laeuft', '1');
@@ -209,7 +218,7 @@
     }).catch(function (fehler) {
       f.removeAttribute('data-laeuft');
       Array.prototype.forEach.call(knoepfe, function (b) { b.disabled = false; });
-      window.alert('Nicht bestätigt: ' + fehlerText(fehler));
+      window.alert(t('Not confirmed: {fehler}', { fehler: fehlerText(fehler) }));
     });
   }, true);
 }());

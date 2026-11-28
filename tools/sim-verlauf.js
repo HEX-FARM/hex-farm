@@ -52,15 +52,15 @@ function verlaufSchreiben(d, { tage = 30, jetzt = Date.now(), zufall = zufallsfo
 
 if (require.main === module) {
   const tage = parseInt(process.argv[2], 10) || 30;
-  const datei = path.resolve(__dirname, '..', process.env.DATEN_DIR || 'data-dev', 'hexfarm.db');
+  const datei = path.resolve(__dirname, '..', process.env.DATA_DIR || process.env.DATEN_DIR || 'data-dev', 'hexfarm.db');
   if (!/data-dev/.test(datei) && !process.argv.includes('--ja')) {
-    console.error(`Abbruch: ${datei} ist keine Entwicklungsdatenbank (data-dev).`);
+    console.error(`Aborted: ${datei} is not a development database (data-dev).`);
     process.exit(1);
   }
   const d = db.oeffnen(datei);
   db.druckerSeeden(d, path.join(__dirname, '..', 'seed', 'demo-drucker.json'));
   const n = verlaufSchreiben(d, { tage });
-  console.log(`${n} simulierte Jobs über ${tage} Tage in ${datei} geschrieben.`);
+  console.log(`${n} simulated jobs over ${tage} days written to ${datei}.`);
   d.close();
 }
 

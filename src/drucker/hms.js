@@ -57,6 +57,7 @@
 const fs = require('fs');
 const path = require('path');
 const OHNE_TEXT = require('./hms_ohne_text');
+const { t, T } = require('../sprache');
 
 // ---- Bambus Tabelle (siehe Kopf) ----
 const LEER = Object.freeze({ hms: Object.freeze({}), fehler: Object.freeze({}), stand: null });
@@ -68,16 +69,16 @@ function tabelleLesen(datei) {
   const st = fs.statSync(datei);
   const alt = ZWISCHENSPEICHER.get(datei);
   if (alt && alt.mtimeMs === st.mtimeMs && alt.size === st.size) return alt.tabelle;
-  const t = JSON.parse(fs.readFileSync(datei, 'utf8'));
-  if (!t || typeof t !== 'object' || !t.hms || typeof t.hms !== 'object' || !t.fehler || typeof t.fehler !== 'object') {
-    throw new Error('keine Meldungstabelle (Teile „hms“ und „fehler“ fehlen)');
+  const tl = JSON.parse(fs.readFileSync(datei, 'utf8'));
+  if (!tl || typeof tl !== 'object' || !tl.hms || typeof tl.hms !== 'object' || !tl.fehler || typeof tl.fehler !== 'object') {
+    throw new Error(t('not a message table (parts “hms” and “fehler” missing)'));
   }
-  ZWISCHENSPEICHER.set(datei, { mtimeMs: st.mtimeMs, size: st.size, tabelle: t });
-  return t;
+  ZWISCHENSPEICHER.set(datei, { mtimeMs: st.mtimeMs, size: st.size, tabelle: tl });
+  return tl;
 }
 
 // → { art: 'HMS_TEXTE' | 'Datenordner' | 'keine', datei, stand, codes, fehler: [Text] }
-function tabelleLaden({ datei = process.env.HMS_TEXTE, datenDir } = {}) {
+function tabelleLaden({ datei = process.env.HMS_TEXTS || process.env.HMS_TEXTE, datenDir } = {}) {
   const ordner = datenDir === undefined ? require('../config').DATEN_DIR : datenDir;
   const kandidaten = [];
   if (datei && String(datei).trim()) kandidaten.push({ art: 'HMS_TEXTE', datei: path.resolve(String(datei).trim()) });
@@ -85,16 +86,16 @@ function tabelleLaden({ datei = process.env.HMS_TEXTE, datenDir } = {}) {
   const fehler = [];
   for (const k of kandidaten) {
     if (!fs.existsSync(k.datei)) {
-      if (k.art === 'HMS_TEXTE') fehler.push('HMS_TEXTE: Datei nicht gefunden');
+      if (k.art === 'HMS_TEXTE') fehler.push(t('HMS_TEXTS: file not found'));
       continue;
     }
     try {
-      const t = tabelleLesen(k.datei);
-      TABELLE = t;
-      QUELLE = { art: k.art, datei: k.datei, stand: t.stand || null, codes: Object.keys(t.hms).length + Object.keys(t.fehler).length, fehler };
+      const tl = tabelleLesen(k.datei);
+      TABELLE = tl;
+      QUELLE = { art: k.art, datei: k.datei, stand: tl.stand || null, codes: Object.keys(tl.hms).length + Object.keys(tl.fehler).length, fehler };
       return QUELLE;
     } catch (e) {
-      fehler.push(`${k.art}: ${e.message}`);
+      fehler.push(`${k.art === 'HMS_TEXTE' ? 'HMS_TEXTS' : t('Data folder')}: ${e.message}`);
     }
   }
   TABELLE = LEER;
@@ -132,16 +133,16 @@ const AMS_BUCHSTABE = ['A', 'B', 'C', 'D'];
 // Feste Texte (Schlüssel: fertiger Code-String)
 const TEXTE = {
   // print_error
-  '0300_400C': 'Druck abgebrochen',
-  '0500_400E': 'Druck abgebrochen',
-  '07FF_8010': 'Externe Rolle: Filament klemmt oder ist verheddert',
-  '07FF_8011': 'Externe Rolle: Filament ausgegangen',
-  '07FF_8030': 'Externe Rolle: Filament aufgebraucht',
+  '0300_400C': T('Print cancelled'),
+  '0500_400E': T('Print cancelled'),
+  '07FF_8010': T('External spool: filament stuck or tangled'),
+  '07FF_8011': T('External spool: filament ran out'),
+  '07FF_8030': T('External spool: filament used up'),
   // HMS
-  '07FF_2000_0002_0001': 'Externe Spule: Filament aufgebraucht',
-  '07FF_2000_0002_0002': 'Externe Rolle: kein Filament eingelegt',
-  '07FF_6000_0002_0001': 'Externe Rolle: Filament verheddert oder klemmt',
-  '0C00_0300_0003_0008': 'Mögliche Spaghetti-Fehldrucke erkannt (KI-Überwachung)',
+  '07FF_2000_0002_0001': T('External reel: filament used up'),
+  '07FF_2000_0002_0002': T('External spool: no filament loaded'),
+  '07FF_6000_0002_0001': T('External spool: filament tangled or stuck'),
+  '0C00_0300_0003_0008': T('Possible spaghetti failure detected (AI monitoring)'),
 };
 
 // print_error-Stufen (siehe Kopf)
@@ -183,16 +184,16 @@ function tabellenText(codeString, modell = null) {
   const tab = tabelle();
   const teil = schluessel.length === 16 ? tab.hms : tab.fehler;
   if (!teil || !Object.prototype.hasOwnProperty.call(teil, schluessel)) return OHNE_TEXT.has(schluessel) ? '' : undefined;
-  const t = teil[schluessel];
-  if (typeof t === 'string') return t;
+  const tl = teil[schluessel];
+  if (typeof tl === 'string') return tl;
   const m = typeof modell === 'string' ? modell.toUpperCase() : '';
-  return (m && typeof t[m] === 'string' ? t[m] : t['*']) || '';
+  return (m && typeof tl[m] === 'string' ? tl[m] : tl['*']) || '';
 }
 
 function hmsText(codeString, modell = null) {
   if (typeof codeString !== 'string') return null;
   const c = codeString.toUpperCase();
-  if (TEXTE[c]) return TEXTE[c];
+  if (TEXTE[c]) return t(TEXTE[c]);
   for (const m of MUSTER) {
     const treffer = c.match(m.re);
     if (treffer) return m.text(treffer);
@@ -287,9 +288,9 @@ function eintragAusCode(code, modell = null) {
   }
   const creality = /^CREALITY_(\d+)$/.exec(c);
   let text = null;
-  if (creality) text = `Creality meldet Fehler ${creality[1]}`;
-  else if (c === 'CREALITY') text = 'Creality meldet einen Fehler';
-  else if (c === 'KLIPPER') text = 'Klipper meldet einen Fehler';
+  if (creality) text = t('Creality reports error {code}', { code: creality[1] });
+  else if (c === 'CREALITY') text = t('Creality reports an error');
+  else if (c === 'KLIPPER') text = t('Klipper reports an error');
   return c ? { code: String(code).trim(), text, stufe: null, art: 'fehler' } : null;
 }
 

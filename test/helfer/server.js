@@ -3,6 +3,7 @@
 // server.address().port aber gleich nach starten(). Ein Test, der die Adresse prüft, übergibt HOST selbst.
 const server = require('../../src/server');
 
-const starten = (uebersteuern = {}) => server.starten({ HOST: '', ...uebersteuern });
+// Sprache: Deutsch wie die übrigen Tests (test/helfer/deutsch.js), außer ein Test übergibt UI_LANGUAGE selbst.
+const starten = (uebersteuern = {}) => server.starten({ HOST: '', UI_LANGUAGE: 'de', ...uebersteuern });
 
 module.exports = { starten };

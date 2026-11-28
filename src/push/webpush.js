@@ -12,13 +12,14 @@
 // ============================================================
 const crypto = require('crypto');
 const https = require('https');
+const { t } = require('../sprache');
 
 class PushFehler extends Error {}
 
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
 function ausB64u(wert, name) {
   if (typeof wert !== 'string' || !wert || wert.length > 400 || !/^[A-Za-z0-9_-]+={0,2}$/.test(wert)) {
-    throw new PushFehler(`${name} ist kein base64url`);
+    throw new PushFehler(t('{name} is not base64url', { name }));
   }
   return Buffer.from(wert.replace(/=+$/, ''), 'base64url');
 }
@@ -33,42 +34,42 @@ const ERLAUBTE_HOSTS = [
 ];
 
 function endpunktPruefen(endpoint) {
-  if (typeof endpoint !== 'string' || !endpoint || endpoint.length > 2048) throw new PushFehler('Endpunkt fehlt oder ist zu lang');
-  if (/[\s\\]/.test(endpoint)) throw new PushFehler('Endpunkt enthält unerlaubte Zeichen');
+  if (typeof endpoint !== 'string' || !endpoint || endpoint.length > 2048) throw new PushFehler(t('Endpoint missing or too long'));
+  if (/[\s\\]/.test(endpoint)) throw new PushFehler(t('Endpoint contains forbidden characters'));
   let u;
-  try { u = new URL(endpoint); } catch (e) { throw new PushFehler('Endpunkt ist keine URL'); }
-  if (u.protocol !== 'https:') throw new PushFehler('Endpunkt muss https sein');
-  if (u.username || u.password || endpoint.slice(8).split(/[/?#]/)[0].includes('@')) throw new PushFehler('Endpunkt darf keine Zugangsdaten enthalten');
+  try { u = new URL(endpoint); } catch (e) { throw new PushFehler(t('Endpoint is not a URL')); }
+  if (u.protocol !== 'https:') throw new PushFehler(t('Endpoint must be https'));
+  if (u.username || u.password || endpoint.slice(8).split(/[/?#]/)[0].includes('@')) throw new PushFehler(t('Endpoint must not contain credentials'));
   // auch ein ausdrückliches „:443" ablehnen (URL würde es still entfernen)
   if (u.port || /^https:\/\/[^/?#]*:/i.test(endpoint)) throw new PushFehler('Endpunkt darf keinen Port angeben');
-  if (!ERLAUBTE_HOSTS.some((r) => r.test(u.hostname))) throw new PushFehler(`Push-Dienst nicht erlaubt: ${u.hostname.slice(0, 80)}`);
+  if (!ERLAUBTE_HOSTS.some((r) => r.test(u.hostname))) throw new PushFehler(t('Push service not allowed: {host}', { host: u.hostname.slice(0, 80) }));
   return u;
 }
 
 // Abo aus dem Browser prüfen → { endpoint, p256dh, auth } (base64url)
 function aboPruefen(eingabe) {
-  if (!eingabe || typeof eingabe !== 'object') throw new PushFehler('Abo fehlt');
+  if (!eingabe || typeof eingabe !== 'object') throw new PushFehler(t('Subscription missing'));
   const keys = eingabe.keys && typeof eingabe.keys === 'object' ? eingabe.keys : {};
   const url = endpunktPruefen(eingabe.endpoint);
   const p256dh = ausB64u(keys.p256dh, 'p256dh');
   const auth = ausB64u(keys.auth, 'auth');
-  if (p256dh.length !== 65 || p256dh[0] !== 0x04) throw new PushFehler('p256dh muss ein unkomprimierter P-256-Schlüssel sein (65 Byte, 0x04)');
+  if (p256dh.length !== 65 || p256dh[0] !== 0x04) throw new PushFehler(t('p256dh must be an uncompressed P-256 key (65 bytes, 0x04)'));
   try {
     crypto.createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: b64u(p256dh.subarray(1, 33)), y: b64u(p256dh.subarray(33)) }, format: 'jwk' });
   } catch (e) {
-    throw new PushFehler('p256dh liegt nicht auf P-256');
+    throw new PushFehler(t('p256dh is not on P-256'));
   }
-  if (auth.length !== 16) throw new PushFehler('auth muss 16 Byte lang sein');
+  if (auth.length !== 16) throw new PushFehler(t('auth must be 16 bytes long'));
   return { endpoint: url.href, p256dh: b64u(p256dh), auth: b64u(auth) };
 }
 
 // ---- VAPID ----
 
 function vapidSchluessel(privatB64u) {
-  const d = ausB64u(String(privatB64u || '').trim(), 'VAPID_PRIVAT');
-  if (d.length !== 32) throw new PushFehler('VAPID_PRIVAT muss 32 Byte (P-256) lang sein');
+  const d = ausB64u(String(privatB64u || '').trim(), 'VAPID_PRIVATE');
+  if (d.length !== 32) throw new PushFehler(t('VAPID_PRIVATE must be 32 bytes (P-256) long'));
   const ecdh = crypto.createECDH('prime256v1');
-  try { ecdh.setPrivateKey(d); } catch (e) { throw new PushFehler('VAPID_PRIVAT ist kein gültiger P-256-Schlüssel'); }
+  try { ecdh.setPrivateKey(d); } catch (e) { throw new PushFehler(t('VAPID_PRIVATE is not a valid P-256 key')); }
   const pub = ecdh.getPublicKey(); // 65 Byte, 0x04 || x || y
   const privateKey = crypto.createPrivateKey({
     key: { kty: 'EC', crv: 'P-256', d: b64u(d), x: b64u(pub.subarray(1, 33)), y: b64u(pub.subarray(33)) },
@@ -123,9 +124,9 @@ function ableiten({ uaPublic, authSecret, salt, asPrivat = null }) {
 function verschluesseln({ p256dh, auth, klartext, salt = crypto.randomBytes(16), asPrivat = null }) {
   const uaPublic = Buffer.isBuffer(p256dh) ? p256dh : ausB64u(p256dh, 'p256dh');
   const authSecret = Buffer.isBuffer(auth) ? auth : ausB64u(auth, 'auth');
-  if (uaPublic.length !== 65 || uaPublic[0] !== 0x04) throw new PushFehler('p256dh ungültig');
-  if (authSecret.length !== 16) throw new PushFehler('auth ungültig');
-  if (!Buffer.isBuffer(salt) || salt.length !== 16) throw new PushFehler('salt muss 16 Byte sein');
+  if (uaPublic.length !== 65 || uaPublic[0] !== 0x04) throw new PushFehler(t('p256dh invalid'));
+  if (authSecret.length !== 16) throw new PushFehler(t('auth invalid'));
+  if (!Buffer.isBuffer(salt) || salt.length !== 16) throw new PushFehler(t('salt must be 16 bytes'));
   const text = Buffer.isBuffer(klartext) ? klartext : Buffer.from(String(klartext), 'utf8');
   if (text.length > MAX_KLARTEXT) throw new PushFehler('Nachricht zu lang');
   const { asPublic, cek, nonce } = ableiten({ uaPublic, authSecret, salt, asPrivat });
@@ -159,7 +160,7 @@ function httpsAnfrage(url, { headers, body, timeoutMs = 10000, agent }) {
       antwort.on('close', abschluss);
       antwort.on('error', (e) => ende(abbruch, e));
     });
-    anfrage.on('timeout', () => anfrage.destroy(new Error(`Zeitüberschreitung (${timeoutMs / 1000} s)`)));
+    anfrage.on('timeout', () => anfrage.destroy(new Error(t('Timeout ({n} s)', { n: timeoutMs / 1000 }))));
     anfrage.on('error', (e) => ende(abbruch, e));
     anfrage.end(body);
   });
@@ -170,8 +171,8 @@ function wartezeit(wert, jetzt = Date.now()) {
   let ms = 60000;
   if (/^\d{1,7}$/.test(String(wert || '').trim())) ms = Number(wert) * 1000;
   else if (wert) {
-    const t = Date.parse(wert);
-    if (Number.isFinite(t)) ms = t - jetzt;
+    const tl = Date.parse(wert);
+    if (Number.isFinite(tl)) ms = tl - jetzt;
   }
   return Math.min(3600000, Math.max(60000, ms));
 }
@@ -196,7 +197,7 @@ async function senden(abo, nutzlast, {
   schluessel, kontakt, ttl = 3600, dringlichkeit = 'normal', thema = null,
   anfrage = httpsAnfrage, warte = (ms) => new Promise((r) => { setTimeout(r, ms).unref(); }), jetzt = Date.now(),
 } = {}) {
-  if (!schluessel || !kontakt) throw new PushFehler('VAPID nicht eingerichtet');
+  if (!schluessel || !kontakt) throw new PushFehler(t('VAPID not set up'));
   const url = endpunktPruefen(abo && abo.endpoint);
   const klartext = typeof nutzlast === 'string' ? nutzlast : JSON.stringify(nutzlast);
   const body = verschluesseln({ p256dh: abo.p256dh, auth: abo.auth, klartext });

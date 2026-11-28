@@ -17,12 +17,13 @@ const auth = require('../auth');
 const { datumZeit } = require('../format');
 const { zugang } = require('../../config');
 const melder = require('../../push/melder');
+const { t, tx, th, T } = require('../../sprache');
 
 const SW_DATEI = path.join(__dirname, '..', 'public', 'sw.js');
 
 const STATUS_TEXT = {
-  gesendet: 'gesendet', test: 'Test', aus: 'Anlass aus', ruhezeit: 'Ruhezeit', grenze: 'Obergrenze',
-  keine_abos: 'kein Gerät', fehler: 'Fehler',
+  gesendet: T('sent'), test: T('Test'), aus: T('reason off'), ruhezeit: T('Quiet hours'), grenze: T('Limit'),
+  keine_abos: T('no device'), fehler: T('Error'),
 };
 
 const hostVon = (url) => {
@@ -32,62 +33,60 @@ const hostVon = (url) => {
 function abschnitt(ctx) {
   const p = ctx.dienste && ctx.dienste.push;
   const z = zugang(ctx.config);
-  if (!p) return karte({ titel: 'Push-Meldungen', id: 'push', inhalt: '<p class="leer">Push-Dienst nicht geladen.</p>' });
+  if (!p) return karte({ titel: t('Push notifications'), id: 'push', inhalt: `<p class="leer">${tx('Push service not loaded.')}</p>` });
   const e = p.einstellungen();
   const abos = p.abos();
   const meldungen = p.meldungen(15);
   // eine Zeile je Gerät (am Handy eine Karte: Name oben, darunter beschriftet)
   const aboZeile = (a) => `<tr class="${a.aktiv ? '' : 'pruefen'}">
-      <td>${esc(a.geraet || 'Gerät')}${a.aktiv ? '' : ' <span class="klein">(aus)</span>'}
+      <td>${esc(a.geraet || t('Device'))}${a.aktiv ? '' : ` <span class="klein">(${tx('off')})</span>`}
         <div class="klein mono">${esc(hostVon(a.endpoint))}</div>
-        ${a.sitzung_beendet ? `<div class="klein">angelegt in einer inzwischen beendeten Sitzung – öffnest du die Einstellungen
-          auf diesem Gerät, ist der Hinweis weg; kennst du das Gerät nicht: entfernen</div>` : ''}</td>
-      <td class="l" data-label="seit">${esc(datumZeit(a.erstellt))}</td>
-      <td class="l" data-label="zuletzt zugestellt">${a.zuletzt_ok ? esc(datumZeit(a.zuletzt_ok)) : '–'}</td>
-      <td class="l klein${a.letzter_fehler ? '' : ' leer-zelle'}" data-label="Fehler">${esc(a.letzter_fehler || '')}</td>
-      <td class="l aktionen-zelle"><form method="post" action="/einstellungen/push/abo/${a.id}/entfernen" data-bestaetigen="Gerät aus der Push-Liste entfernen?">
-        <button class="klein aus" type="submit">Entfernen</button></form></td></tr>`;
+        ${a.sitzung_beendet ? `<div class="klein">${tx('added in a session that has ended since – if you open the settings on this device, the note goes away; if you do not know the device: remove it')}</div>` : ''}</td>
+      <td class="l" data-label="${esc(t('since'))}">${esc(datumZeit(a.erstellt))}</td>
+      <td class="l" data-label="${esc(t('last delivered'))}">${a.zuletzt_ok ? esc(datumZeit(a.zuletzt_ok)) : '–'}</td>
+      <td class="l klein${a.letzter_fehler ? '' : ' leer-zelle'}" data-label="${esc(t('Error'))}">${esc(a.letzter_fehler || '')}</td>
+      <td class="l aktionen-zelle"><form method="post" action="/einstellungen/push/abo/${a.id}/entfernen" data-bestaetigen="${esc(t('Remove the device from the push list?'))}">
+        <button class="klein aus" type="submit">${tx('Remove')}</button></form></td></tr>`;
 
   return karte({
-    titel: 'Push-Meldungen', anzahl: abos.length || null, id: 'push',
+    titel: t('Push notifications'), anzahl: abos.length || null, id: 'push',
     attribute: { 'data-vapid': p.oeffentlicherSchluessel || '', 'data-origin': z.origin },
     inhalt: `
-  ${p.bereit ? '' : `<div class="warn">Push ist aus: ${esc(p.grund)} Danach HEX-FARM neu starten.</div>`}
-  <p class="klein">Meldungen kommen auch, wenn HEX-FARM geschlossen ist.
-    <b>iPhone</b> (ab iOS 16.4): HEX-FARM in Safari öffnen → Teilen → „Zum Home-Bildschirm“, die App von dort starten und hier einschalten.
-    <b>Mac</b>: in Chrome einschalten (Chrome muss laufen).
-    Der Inhalt ist Ende-zu-Ende verschlüsselt; HEX-FARM spricht dafür nur mit dem Push-Dienst des Geräts (iPhone: Apple, Chrome: Google).</p>
-  ${mikroLabel('Dieses Gerät', { ebene: 3 })}
+  ${p.bereit ? '' : `<div class="warn">${tx('Push is off: {grund} Then restart HEX-FARM.', { grund: t(p.grund) })}</div>`}
+  <p class="klein">${tx('Notifications arrive even when HEX-FARM is closed.')}
+    <b>iPhone</b> ${tx('(from iOS 16.4): open HEX-FARM in Safari → Share → “Add to Home Screen”, start the app from there and switch it on here.')}
+    <b>Mac</b>: ${tx('switch it on in Chrome (Chrome has to be running).')}
+    ${tx('The content is end-to-end encrypted; for this HEX-FARM only talks to the push service of the device (iPhone: Apple, Chrome: Google).')}</p>
+  ${mikroLabel(t('This device'), { ebene: 3 })}
   <p id="push-status" class="klein" role="status" aria-live="polite"></p>
   <div class="push-knoepfe">
-    <button type="button" id="push-an" class="klein gold"${p.bereit ? '' : ' disabled'}>Push auf diesem Gerät einschalten</button>
-    <button type="button" id="push-test" class="klein haupt"${p.bereit ? '' : ' disabled'}>Testmeldung senden</button>
-    <button type="button" id="push-aus" class="klein zweit"${p.bereit ? '' : ' disabled'}>Auf diesem Gerät ausschalten</button>
+    <button type="button" id="push-an" class="klein gold"${p.bereit ? '' : ' disabled'}>${tx('Switch on push on this device')}</button>
+    <button type="button" id="push-test" class="klein haupt"${p.bereit ? '' : ' disabled'}>${tx('Send a test notification')}</button>
+    <button type="button" id="push-aus" class="klein zweit"${p.bereit ? '' : ' disabled'}>${tx('Switch off on this device')}</button>
   </div>
-  ${mikroLabel('Geräte', { ebene: 3 })}
-  ${abos.length ? `<div class="breit"><table class="tabelle karten-handy"><thead><tr><th>Gerät</th><th class="l">seit</th><th class="l">zuletzt zugestellt</th>
-    <th class="l">Fehler</th><th class="l"><span class="vh">Aktion</span></th></tr></thead><tbody>${abos.map(aboZeile).join('')}</tbody></table></div>`
-    : leer({ symbol: 'glocke', text: 'Noch kein Gerät angemeldet.' })}
-  ${mikroLabel('Anlässe', { ebene: 3 })}
-  ${e.neuAufgeteilt ? `<div class="warn">Seit Version 0.4.0 sind die Anlässe neu aufgeteilt: „Fehlschlag / Fehlstart“ und „Abgebrochen (eigener Abbruch)“
-    sind getrennt, „Rolle leer“ und „Filament klemmt“ gehören zu „Pause, …“ (bisher kamen sie als „Störung“). Bitte die Haken einmal prüfen und speichern.</div>` : ''}
+  ${mikroLabel(t('Devices'), { ebene: 3 })}
+  ${abos.length ? `<div class="breit"><table class="tabelle karten-handy"><thead><tr><th>${tx('Device')}</th><th class="l">${tx('since')}</th><th class="l">${tx('last delivered')}</th>
+    <th class="l">${tx('Error')}</th><th class="l"><span class="vh">${tx('Action')}</span></th></tr></thead><tbody>${abos.map(aboZeile).join('')}</tbody></table></div>`
+    : leer({ symbol: 'glocke', text: t('No device signed up yet.') })}
+  ${mikroLabel(t('Reasons'), { ebene: 3 })}
+  ${e.neuAufgeteilt ? `<div class="warn">${tx('Since version 0.4.0 the reasons are split differently: “Failed / failed start” and “Cancelled (own cancel)” are separate, “Spool empty” and “Filament stuck” belong to “Pause, …” (so far they came as “Fault”). Please check the boxes once and save.')}</div>` : ''}
   <form method="post" action="/einstellungen/push" class="push-anlaesse">
     <div class="haken-liste">
-    ${melder.KATEGORIEN.map((k) => `<label class="haken"><input type="checkbox" name="kat_${esc(k.name)}"${e.kategorien[k.name] ? ' checked' : ''}> ${esc(k.titel)}</label>`).join('')}
+    ${melder.KATEGORIEN.map((k) => `<label class="haken"><input type="checkbox" name="kat_${esc(k.name)}"${e.kategorien[k.name] ? ' checked' : ''}> ${esc(t(k.titel))}</label>`).join('')}
     </div>
     <div class="ruhezeit einsatz">
-      <label class="haken"><input type="checkbox" name="ruhe_an"${e.ruhe.an ? ' checked' : ''}> Ruhezeit</label>
-      <label>von<input name="ruhe_von" value="${esc(e.ruhe.von)}" pattern="[0-2][0-9]:[0-5][0-9]" inputmode="numeric"></label>
-      <label>bis<input name="ruhe_bis" value="${esc(e.ruhe.bis)}" pattern="[0-2][0-9]:[0-5][0-9]" inputmode="numeric"></label>
-      <label class="haken dringend"><input type="checkbox" name="ruhe_dringend"${e.ruhe.dringendTrotzdem ? ' checked' : ''}> Dringendes auch in der Ruhezeit (Störung, Fehlschlag, Rolle leer, Filament klemmt)</label>
+      <label class="haken"><input type="checkbox" name="ruhe_an"${e.ruhe.an ? ' checked' : ''}> ${tx('Quiet hours')}</label>
+      <label>${tx('from')}<input name="ruhe_von" value="${esc(e.ruhe.von)}" pattern="[0-2][0-9]:[0-5][0-9]" inputmode="numeric"></label>
+      <label>${tx('to')}<input name="ruhe_bis" value="${esc(e.ruhe.bis)}" pattern="[0-2][0-9]:[0-5][0-9]" inputmode="numeric"></label>
+      <label class="haken dringend"><input type="checkbox" name="ruhe_dringend"${e.ruhe.dringendTrotzdem ? ' checked' : ''}> ${tx('Urgent ones also in quiet hours (fault, failed, spool empty, filament stuck)')}</label>
     </div>
-    <div><button class="klein haupt" type="submit">Speichern</button></div>
+    <div><button class="klein haupt" type="submit">${tx('Save')}</button></div>
   </form>
-  <p class="klein">Gleicher Drucker und Anlass höchstens alle 10 Minuten (offline: 60 Minuten; jedes Druckende einzeln), insgesamt höchstens 30 Meldungen je Stunde.
-    Ein Druckende kommt nach etwa 1,5 Minuten – vorher prüft HEX-FARM, ob es wirklich eins war.</p>
-  ${meldungen.length ? `<details><summary>Letzte Meldungen</summary><div class="breit"><table class="tabelle"><tbody>
+  <p class="klein">${tx('Same printer and reason at most every 10 minutes (offline: 60 minutes; every print end on its own), in total at most 30 notifications per hour.')}
+    ${tx('A print end arrives after about 1.5 minutes – before that HEX-FARM checks whether it really was one.')}</p>
+  ${meldungen.length ? `<details><summary>${tx('Recent notifications')}</summary><div class="breit"><table class="tabelle"><tbody>
     ${meldungen.map((m) => `<tr><td>${esc(datumZeit(m.zeit))}</td><td class="l">${esc(m.titel)}<div class="klein">${esc(m.text || '').replace(/\n/g, ' · ')}</div></td>
-      <td class="l klein">${esc(STATUS_TEXT[m.status] || m.status)}${m.empfaenger ? ` · ${m.empfaenger}` : ''}</td></tr>`).join('')}
+      <td class="l klein">${esc(STATUS_TEXT[m.status] ? t(STATUS_TEXT[m.status]) : m.status)}${m.empfaenger ? ` · ${m.empfaenger}` : ''}</td></tr>`).join('')}
   </tbody></table></div></details>` : ''}`,
   });
 }
@@ -99,7 +98,7 @@ function routen(app, ctx) {
   try { sw = fs.readFileSync(SW_DATEI, 'utf8'); } catch (e) { log.error(`[push] ${SW_DATEI} fehlt`); }
 
   app.get('/sw.js', (req, res) => {
-    if (!sw) return res.status(404).send('Nicht gefunden');
+    if (!sw) return res.status(404).send(t('Not found'));
     res.set({
       'Content-Type': 'text/javascript; charset=utf-8',
       'Cache-Control': 'no-cache',
@@ -110,7 +109,7 @@ function routen(app, ctx) {
 
   const json = (fn) => async (req, res) => {
     const p = dienst();
-    if (!p) return res.status(503).json({ ok: false, meldung: 'Push-Dienst nicht geladen.' });
+    if (!p) return res.status(503).json({ ok: false, meldung: t('Push service not loaded.') });
     try {
       return res.json({ ok: true, ...(await fn(p, req)) });
     } catch (e) {
@@ -127,37 +126,37 @@ function routen(app, ctx) {
   app.post('/api/push/abo/loeschen', json((p, req) => ({ geloescht: p.aboLoeschen({ endpoint: req.body && req.body.endpoint }) })));
   app.post('/api/push/test', async (req, res) => {
     const p = dienst();
-    if (!p) return res.status(503).json({ ok: false, meldung: 'Push-Dienst nicht geladen.' });
+    if (!p) return res.status(503).json({ ok: false, meldung: t('Push service not loaded.') });
     try {
       const erg = await p.test();
       return res.status(erg.ok ? 200 : 400).json(erg);
     } catch (e) {
       log.error(`[push] Test: ${e.message}`);
-      return res.status(500).json({ ok: false, meldung: 'Interner Fehler – siehe Log.' });
+      return res.status(500).json({ ok: false, meldung: t('Internal error – see the log.') });
     }
   });
 
   const zurueck = (res, m, f) => res.redirect(`/einstellungen?${m ? `m=${encodeURIComponent(m)}` : `f=${encodeURIComponent(f)}`}#push`);
   app.post('/einstellungen/push', (req, res) => {
     const p = dienst();
-    if (!p) return zurueck(res, null, 'Push-Dienst nicht geladen.');
+    if (!p) return zurueck(res, null, t('Push service not loaded.'));
     try {
       p.einstellungenSpeichern(req.body || {});
-      return zurueck(res, 'Push-Einstellungen gespeichert.');
+      return zurueck(res, t('Push settings saved.'));
     } catch (e) {
       return zurueck(res, null, e.message);
     }
   });
   app.post('/einstellungen/push/abo/:id/entfernen', (req, res) => {
     const p = dienst();
-    if (!p) return zurueck(res, null, 'Push-Dienst nicht geladen.');
+    if (!p) return zurueck(res, null, t('Push service not loaded.'));
     // fremde Geräte (anderer Passkey) nur mit frischer Touch-ID-Bestätigung entfernen
     const abo = ctx.db.prepare('SELECT passkey_id FROM push_abo WHERE id = ?').get(Number(req.params.id));
     const eigenes = abo && req.sitzung && abo.passkey_id && abo.passkey_id === req.sitzung.passkey;
     if (abo && !eigenes && !auth.stufeGueltig(req, ctx.config)) {
-      return zurueck(res, null, 'Fremde Geräte entfernen braucht eine frische Bestätigung mit Touch ID.');
+      return zurueck(res, null, t('Removing other devices needs a fresh confirmation with Touch ID.'));
     }
-    return p.aboLoeschen({ id: Number(req.params.id) }) ? zurueck(res, 'Gerät entfernt.') : zurueck(res, null, 'Gerät nicht gefunden.');
+    return p.aboLoeschen({ id: Number(req.params.id) }) ? zurueck(res, t('Device removed.')) : zurueck(res, null, t('Device not found.'));
   });
 }
 

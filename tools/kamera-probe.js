@@ -35,8 +35,8 @@ function argumente(liste) {
 }
 
 function hilfe(meldung) {
-  if (meldung) console.error(`Fehler: ${meldung}\n`);
-  console.error('Aufruf: HEXFARM_CODE=… node tools/kamera-probe.js --host <IP> --art rtsps|bambu6000 --aus <datei.jpg>'
+  if (meldung) console.error(`Error: ${meldung}\n`);
+  console.error('Usage: HEXFARM_CODE=… node tools/kamera-probe.js --host <IP> --art rtsps|bambu6000 --aus <file.jpg>'
     + ' [--modus live|standbild] [--messen <s>] [--zeit <s>] [--port <n>] [--direkt]');
   process.exit(2);
 }
@@ -62,11 +62,11 @@ function main() {
   const art = a.art;
   const aus = a.aus;
   const code = (process.env.HEXFARM_CODE || '').trim();
-  if (!host || !/^[A-Za-z0-9.:-]+$/.test(host)) hilfe('--host fehlt oder ist ungültig');
-  if (!['rtsps', 'bambu6000'].includes(art)) hilfe('--art muss rtsps oder bambu6000 sein');
-  if (!aus) hilfe('--aus fehlt');
-  if (!code) hilfe('Umgebungsvariable HEXFARM_CODE fehlt');
-  console.error('Hinweis: Dieses Werkzeug prüft das Zertifikat des Druckers NICHT (anders als HEX-FARM selbst) – nur im eigenen, vertrauten Netz benutzen.');
+  if (!host || !/^[A-Za-z0-9.:-]+$/.test(host)) hilfe('--host is missing or invalid');
+  if (!['rtsps', 'bambu6000'].includes(art)) hilfe('--art must be rtsps or bambu6000');
+  if (!aus) hilfe('--aus is missing');
+  if (!code) hilfe('environment variable HEXFARM_CODE is missing');
+  console.error('Note: this tool does NOT check the printer’s certificate (unlike HEX-FARM itself) – use it only in your own, trusted network.');
   const modus = a.modus === 'standbild' ? 'standbild' : 'live';
   const direkt = a.direkt === 'ja';
   const messenS = Math.max(0, parseInt(a.messen, 10) || 0);
@@ -94,7 +94,7 @@ function main() {
     setTimeout(() => process.exit(codeAus), 300);
   };
 
-  console.log(`Verbinde mit ${host} (${art}${art === 'rtsps' ? `, Modus ${modus}, ${direkt ? 'direkt' : 'über TLS-1.2-Proxy'}` : ''}) …`);
+  console.log(`Connecting to ${host} (${art}${art === 'rtsps' ? `, mode ${modus}, ${direkt ? 'direct' : 'via TLS 1.2 proxy'}` : ''}) …`);
   quelle.on('bild', (b) => {
     anzahl += 1;
     groesseSumme += b.length;
@@ -103,37 +103,37 @@ function main() {
       const ziel = path.resolve(aus);
       fs.writeFileSync(ziel, b);
       const g = jpegGroesse(b);
-      console.log(`Erstes Bild nach ${((erstes - start) / 1000).toFixed(1)} s: ${b.length} Bytes`
+      console.log(`First image after ${((erstes - start) / 1000).toFixed(1)} s: ${b.length} bytes`
         + `${g ? `, ${g.breite}×${g.hoehe}` : ''} → ${ziel}`
         + `${quelle.protokoll ? ` (${quelle.protokoll})` : ''}`
         + `${quelle.proxy && quelle.proxy.protokolle.length ? ` (Proxy: ${quelle.proxy.protokolle[0]})` : ''}`);
       if (!messenS) beenden(0);
       else {
-        console.log(`Messe ${messenS} s …`);
+        console.log(`Measuring ${messenS} s …`);
         setTimeout(() => {
           const dauer = (Date.now() - erstes) / 1000;
-          console.log(`${anzahl} Bilder in ${dauer.toFixed(1)} s = ${(anzahl / dauer).toFixed(2)} Bilder/s,`
-            + ` Ø ${Math.round(groesseSumme / anzahl)} Bytes`
-            + `${quelle.verworfen ? `, ${quelle.verworfen} zu schnelle verworfen` : ''}`
-            + `${quelle.rueckfallGrund ? ` (Kopf-Rückfall: ${quelle.rueckfallGrund})` : ''}`);
+          console.log(`${anzahl} images in ${dauer.toFixed(1)} s = ${(anzahl / dauer).toFixed(2)} images/s,`
+            + ` avg ${Math.round(groesseSumme / anzahl)} bytes`
+            + `${quelle.verworfen ? `, ${quelle.verworfen} too fast, dropped` : ''}`
+            + `${quelle.rueckfallGrund ? ` (header fallback: ${quelle.rueckfallGrund})` : ''}`);
           beenden(0);
         }, messenS * 1000);
       }
     }
   });
-  quelle.on('fehler', (e) => console.error(`Fehler: ${maskieren(e.message, [code])}`));
+  quelle.on('fehler', (e) => console.error(`Error: ${maskieren(e.message, [code])}`));
   quelle.on('ende', () => {
     if (!erstes) {
-      console.error('Kein Bild erhalten.');
+      console.error('No image received.');
       beenden(1);
     } else if (!fertig) {
-      console.error('Verbindung beendet.');
+      console.error('Connection ended.');
       beenden(anzahl ? 0 : 1);
     }
   });
   setTimeout(() => {
     if (!erstes) {
-      console.error(`Kein Bild nach ${zeitS} s.`);
+      console.error(`No image after ${zeitS} s.`);
       beenden(1);
     }
   }, zeitS * 1000 + 1000).unref();

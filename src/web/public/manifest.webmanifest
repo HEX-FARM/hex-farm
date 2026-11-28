@@ -1,9 +1,9 @@
 {
   "id": "/",
-  "name": "HEX-FARM Druckfarm",
+  "name": "HEX-FARM print farm",
   "short_name": "HEX-FARM",
-  "description": "Druckfarm-Überwachung",
-  "lang": "de",
+  "description": "Print farm monitoring",
+  "lang": "en",
   "dir": "ltr",
   "start_url": "/",
   "scope": "/",
