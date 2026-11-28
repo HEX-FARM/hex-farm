@@ -160,6 +160,42 @@ test('gepinnterTlsStrom: schreibt erst nach der Prüfung; abgelehnt → nichts g
   }
 });
 
+// Farm 28.11.2026: A1 und A2L blieben nach dem Update auf 0.11.0 offline – der gepinnte Strom gab das CONNECT in
+// 13 TLS-Records weiter (mqtt-packet schreibt es in Teilen), A1/A2L trennen dann sofort; die P2S nehmen es hin.
+// Dieser Broker nimmt wie A1/A2L nur ein CONNECT, das vollständig im ersten Stück steckt.
+test('Bambu: die Anmeldung (CONNECT) kommt in einem Stück an – ein strenger Broker wie A1/A2L lässt den Drucker online', { timeout: 10000 }, async (t) => {
+  const { d, pins } = pinsNeu();
+  const erste = [];
+  const server = tls.createServer({ ...TLS_A, minVersion: 'TLSv1.2', maxVersion: 'TLSv1.2' }, (s) => {
+    s.on('error', () => {});
+    s.once('data', (b) => {
+      erste.push(b.length);
+      let laenge = 0;
+      let faktor = 1;
+      let i = 1;
+      while (i < b.length && i <= 4) {
+        laenge += (b[i] & 0x7f) * faktor;
+        faktor *= 128;
+        if (!(b[i++] & 0x80)) break;
+      }
+      if (b[0] !== 0x10 || b.length < i + laenge) { s.destroy(); return; } // unvollständig → trennen wie A1/A2L
+      s.write(Buffer.from([0x20, 0x02, 0x00, 0x00])); // CONNACK: angenommen
+    });
+  });
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const adapter = new BambuAdapter(
+    { id: 'a1-1', name: 'A1', modell: 'A1', adapter: 'bambu', host: '127.0.0.1', seriennummer: 'SNTEST0002' },
+    { config: { PUSHALL_MIN: 5, tlsPruefen: pins.pruefer() }, code: 'LanCode8', log: still,
+      optionen: { port: server.address().port, backoffStartMs: 50, backoffMaxMs: 200, pruefMs: 20, verbindenTimeoutMs: 2000 } },
+  );
+  adapter.on('fehler', () => {});
+  t.after(async () => { adapter.stop(); await new Promise((ok) => server.close(ok)); d.close(); });
+  adapter.start();
+  assert.ok(await bisWahr(() => adapter.letzterZustand && adapter.letzterZustand.online),
+    `online erwartet – erste Stücke beim Broker: ${erste.join(', ')} Bytes, Hinweis: ${adapter.letzterZustand && adapter.letzterZustand.hinweis}`);
+  assert.ok(erste[0] > 20, 'CONNECT samt Kennung und Code im ersten Stück');
+});
+
 test('Kamera: TLS-Proxy (RTSPS) und Port 6000 senden bei falschem Zertifikat nichts', { timeout: 10000 }, async () => {
   const empfangen = [];
   const server = tls.createServer(TLS_B, (s) => { s.on('data', (b) => empfangen.push(b)); s.on('error', () => {}); });

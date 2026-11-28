@@ -173,16 +173,26 @@ function paketWaechter(max) {
 //   • schreibt erst, wenn pruefen(cert) ok ist – vorher geht kein Byte (also kein Code) an den Drucker
 //   • Fehler VOR dem TLS-Aufbau werden wie bei mqtt.js (rejectUnauthorized:false) nur als „close" gemeldet,
 //     ein abweichendes Zertifikat und zu große Pakete als Fehler mit code (→ mqtt.js 'error')
+//   • ein Paket geht in EINEM Stück raus: mqtt-packet schreibt das CONNECT in ~13 Teilen (gebündelt mit cork) –
+//     einzeln weitergereicht kämen 13 TLS-Records an, und A1/A2L trennen dann sofort (Farm 28.11.2026; die P2S
+//     nehmen es hin). Darum writev und beim Freigeben alles Wartende zusammen, wie bei einem echten TLS-Socket.
 function gepinnterTlsStrom({ host, port, tlsOptionen = {}, pruefen, maxPaket = MAX_PAKET }) {
   const sock = tls.connect({ host, port, ...tlsOptionen });
   const warten = [];
   let frei = false;
   let gesichert = false;
   const waechter = paketWaechter(maxPaket);
+  const senden = (teile, cb) => {
+    const buf = teile.length === 1 ? teile[0] : Buffer.concat(teile);
+    if (frei) sock.write(buf, cb);
+    else warten.push([buf, cb]);
+  };
   const strom = new Duplex({
     write(chunk, enc, cb) {
-      if (frei) sock.write(chunk, cb);
-      else warten.push([chunk, cb]);
+      senden([chunk], cb);
+    },
+    writev(stuecke, cb) {
+      senden(stuecke.map((s) => s.chunk), cb);
     },
     read() {
       if (sock.isPaused()) sock.resume();
@@ -210,7 +220,8 @@ function gepinnterTlsStrom({ host, port, tlsOptionen = {}, pruefen, maxPaket = M
       return;
     }
     frei = true;
-    for (const [chunk, cb] of warten.splice(0)) sock.write(chunk, cb);
+    const alle = warten.splice(0);
+    if (alle.length) sock.write(Buffer.concat(alle.map(([buf]) => buf)), (err) => { for (const [, cb] of alle) cb(err); });
   });
   sock.on('data', (buf) => {
     if (!waechter(buf)) {
