@@ -30,6 +30,6 @@
     "mqtt": "^5.16.0"
   },
   "devDependencies": {
-    "aedes": "^0.51.3"
+    "aedes": "^1.2.0"
   }
 }
